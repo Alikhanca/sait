@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>CapEdu Valley — вырасти свой первый проект</title>
+  <meta name="description" content="Пиксельная игра-ферма от capedu.kz: выращивай проекты в зонах CS50, Frontend, Backend, Mobile и Fullstack.">
+  <meta name="theme-color" content="#2a2135">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- главное меню -->
+  <div id="menu" class="menu-screen">
+    <div class="menu-top">
+      <h1 class="logo px">CapEdu Valley</h1>
+      <div class="tagline px">вырасти свой первый проект</div>
+    </div>
+    <div class="menu-buttons">
+      <button class="btn orange big px" id="btn-play">Играть</button>
+      <button class="btn big px" id="btn-continue">Продолжить</button>
+      <button class="btn big px" id="btn-leaders">Лидеры</button>
+      <button class="btn big px" id="btn-settings">Настройки</button>
+    </div>
+    <a class="corner left px" href="https://capedu.kz" target="_blank" rel="noopener">capedu.kz</a>
+    <span class="corner right px">v0.1 · хакатон</span>
+  </div>
+
+  <div id="hud" class="hidden"></div>
+  <div id="toasts"></div>
+
+  <div id="touch" class="hidden">
+    <div id="joy"><i></i></div>
+    <button id="t-bag" class="tbtn px">I</button>
+    <button id="t-act" class="tbtn big px">E</button>
+  </div>
+
+  <div id="sleep" class="hidden"><b class="px"></b></div>
+  <div id="overlay" class="hidden"></div>
+
+  <noscript>Для игры нужен JavaScript.</noscript>
+  <script src="js/sprites.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/minigames.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

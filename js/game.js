@@ -1,0 +1,562 @@
+/* CapEdu Valley — игровой цикл, отрисовка, управление, взаимодействия */
+(function () {
+  const CV = window.CV, W = CV.world, T = CV.T, P = CV.P;
+  const ui = CV.ui, $ = ui.$;
+  const cv = document.getElementById('game');
+  const ctx = cv.getContext('2d');
+  const [low, lx] = CV.gfx.mk(16, 16);
+  let S = 3, VW = 0, VH = 0, mode = 'menu', time = 0, saveT = 0;
+  const cam = { x: 0, y: 0 };
+  const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false };
+  let particles = [], target = null, fade = 0;
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.floor(innerWidth * dpr), h = Math.floor(innerHeight * dpr);
+    cv.width = w; cv.height = h;
+    S = h > w * 1.1 ? Math.max(1, Math.round(w / (15 * T))) : Math.max(1, Math.round(Math.min(w / (24 * T), h / (13.5 * T))));
+    VW = Math.ceil(w / S); VH = Math.ceil(h / S);
+    low.width = VW; low.height = VH;
+    lx.imageSmoothingEnabled = false; ctx.imageSmoothingEnabled = false;
+    CV.dpr = dpr;
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  /* ---------- NPC ---------- */
+  const NPCS = [
+    { id: 'aidar', name: 'Ментор Айдар', tag: 'cs50', x: 198, y: 216, bg: '#d8ccf5' },
+    { id: 'madina', name: 'Ментор Мадина', tag: 'frontend', x: 146, y: 298, bg: '#fbd9b0' },
+    { id: 'erlan', name: 'Ментор Ерлан', tag: 'backend', x: 662, y: 216, bg: '#c6ece6' },
+    { id: 'asel', name: 'Ментор Асель', tag: 'mobile', x: 588, y: 416, bg: '#f9cfe0' },
+  ];
+  NPCS.forEach(n => { n.dir = 0; W.solids.push({ x: n.x - 6, y: n.y - 5, w: 12, h: 6 }); });
+
+  /* ---------- ввод ---------- */
+  const keys = new Set();
+  const joy = { x: 0, y: 0 };
+  addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') { if (ui.top()) ui.key(e); return; }
+    if (ui.top()) { ui.key(e); if (e.key !== 'F5' && e.key !== 'F12') e.preventDefault(); return; }
+    if (mode !== 'game') return;
+    keys.add(e.code);
+    const c = e.code;
+    if (c === 'KeyE' || c === 'Space' || c === 'Enter') { act(); e.preventDefault(); }
+    else if (c === 'KeyI' || c === 'Tab') { ui.inventory(); CV.sfx('click'); e.preventDefault(); }
+    else if (c === 'Escape') { ui.pause(); CV.sfx('click'); }
+    else if (/^Digit[1-8]$/.test(c)) { CV.state.sel = +c.slice(5) - 1; CV.sfx('select'); CV.hud.update(); }
+    else if (c.startsWith('Arrow')) e.preventDefault();
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  addEventListener('wheel', e => {
+    if (mode !== 'game' || ui.top()) return;
+    const s = CV.state; s.sel = (s.sel + (e.deltaY > 0 ? 1 : 7)) % 8; CV.hud.update();
+  }, { passive: true });
+
+  // сенсорное управление
+  (function () {
+    const pad = $('#joy'), knob = $('#joy i');
+    let id = null, ox = 0, oy = 0;
+    pad.addEventListener('pointerdown', e => { id = e.pointerId; const r = pad.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; pad.setPointerCapture(id); move(e); });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
+    const end = e => { if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
+    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+    function move(e) {
+      let dx = e.clientX - ox, dy = e.clientY - oy;
+      const L = Math.hypot(dx, dy), max = 40;
+      if (L > max) { dx = dx / L * max; dy = dy / L * max; }
+      knob.style.transform = `translate(${dx}px,${dy}px)`;
+      joy.x = Math.abs(dx) > 8 ? dx / max : 0; joy.y = Math.abs(dy) > 8 ? dy / max : 0;
+    }
+    $('#t-act').addEventListener('pointerdown', e => { e.preventDefault(); if (!ui.top()) act(); });
+    $('#t-bag').addEventListener('pointerdown', e => { e.preventDefault(); if (!ui.top()) ui.inventory(); });
+  })();
+  function updateTouch() {
+    const st = CV.settings.touch;
+    const on = st === 'on' || (st === 'auto' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
+    $('#touch').classList.toggle('hidden', !(on && mode === 'game'));
+    document.body.classList.toggle('touch', on);
+  }
+
+  /* ---------- игровые действия ---------- */
+  const DIRV = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+  function plotPos(i) { const p = W.plots[i]; return { x: p.tx * T + 8, y: p.ty * T + 8 }; }
+  function selectItem(id) { const i = CV.state.inv.findIndex(s => s && s.id === id); if (i >= 0 && i < 8) { CV.state.sel = i; CV.hud.update(); } }
+  function hasSel(id) { const it = CV.state.inv[CV.state.sel]; return it && it.id === id; }
+
+  function targets() {
+    const s = CV.state, L = [];
+    for (const n of NPCS) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
+    const B = W.buildings;
+    L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: 'Библиотека: задача', act: () => CV.mini.sort() });
+    L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Шахта: чинить сервер', act: () => CV.mini.server() });
+    L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
+    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : 'Фонтан', act: fountain });
+    L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
+    L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: 'Сундук', act: shop });
+    W.plots.forEach((p, i) => {
+      const st = s.plots[i], pp = plotPos(i);
+      L.push({ x: pp.x, y: pp.y, r: 9, plot: i, label: st.s >= 4 ? 'Собрать' : st.s < 0 ? 'Посадить' : 'Полить', act: () => plotAct(i) });
+    });
+    W.rocks.forEach(rk => { if (!rk.broken) L.push({ x: rk.x, y: rk.y - 3, r: 12, label: 'Разбить', act: () => breakRock(rk) }); });
+    return L;
+  }
+  function findTarget() {
+    const d = DIRV[pl.dir];
+    const fx = pl.x + d[0] * 11, fy = pl.y - 3 + d[1] * 11;
+    let best = null, bd = 1e9;
+    for (const t of targets()) {
+      const dist = Math.hypot(t.x - fx, t.y - fy);
+      if (dist < t.r && dist < bd) { bd = dist; best = t; }
+    }
+    return best;
+  }
+  function act() {
+    if (CV.paused) return;
+    const t = findTarget();
+    if (t) t.act();
+  }
+
+  function plotAct(i) {
+    const s = CV.state, p = s.plots[i];
+    if (p.s >= 4) {
+      p.s = -1; p.wet = false;
+      s.harvested++;
+      CV.addItem('sunflower');
+      CV.sfx('coin');
+      burst(i, P.yellow);
+      const r = CV.reward({ stars: 20, coins: 10, xp: { frontend: 30 } });
+      if (s.harvested % 3 === 0) {
+        const first = s.projects.frontend === 0;
+        s.projects.frontend++;
+        CV.reward({ stars: 80, xp: { frontend: first ? 40 : 20 } });
+        ui.result({ win: true, title: 'Фронтенд-проект вырос!', stats: [[String(s.harvested), 'компонентов'], [String(s.projects.frontend), 'проектов']], text: 'Три компонента — и интерфейс готов. Так и собирают сайты: из маленьких переиспользуемых кусочков.', reward: '+80 очков · +XP Frontend', onClose: () => afterProject('frontend') });
+      } else ui.toast('Компонент собран! ' + r);
+    } else if (p.s < 0) {
+      if (CV.count('seed') <= 0) { ui.toast('Семена закончились. Купи в сундуке у сада или спроси Мадину', '#c24470'); CV.sfx('bad'); return; }
+      if (!CV.useEnergy(2)) return;
+      selectItem('seed');
+      CV.takeItem('seed');
+      p.s = 0; p.wet = false;
+      CV.sfx('plant'); burst(i, P.soilL);
+      ui.toast('Идея посажена. Теперь полей её лейкой');
+      CV.save();
+    } else {
+      selectItem('can');
+      CV.mini.water(p, i);
+    }
+    CV.hud.update();
+  }
+
+  function breakRock(rk) {
+    if (!CV.useEnergy(3)) return;
+    selectItem('pickaxe');
+    rk.broken = true; rk.solid.off = true;
+    CV.state.rocks.push(rk.id);
+    CV.sfx('rock');
+    for (let i = 0; i < 12; i++) particles.push({ x: rk.x, y: rk.y - 4, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 50, l: 0.6, c: i % 2 ? P.stone : P.stoneD });
+    const coins = 5 + Math.floor(Math.random() * 11);
+    if (Math.random() < 0.25) { CV.addItem('gem'); ui.toast('Внутри кристалл! +' + coins + ' монет', P.teal); }
+    else ui.toast('+' + coins + ' монет');
+    CV.reward({ coins });
+  }
+
+  function shop() {
+    const s = CV.state;
+    const m = ui.open('shop', `<h3 class="px">${CV.iconHTML('chest', 'sm')} Сундук сада</h3>
+      <p>Здесь можно купить семена идей и продать находки.</p>
+      <button class="btn orange px" data-b>Купить 3 семени · 15 ${CV.iconHTML('coin', 'xs')}</button>
+      <button class="btn px" data-g>Продать кристаллы (${CV.count('gem')}) · 25 ${CV.iconHTML('coin', 'xs')}</button>
+      <button class="btn ghost px" data-x>Закрыть</button>`);
+    m.el.querySelector('[data-b]').onclick = () => {
+      if (s.coins < 15) { ui.toast('Не хватает монет. Реши задачу в любой зоне!', '#c24470'); CV.sfx('bad'); return; }
+      s.coins -= 15; CV.addItem('seed', 3); CV.sfx('coin'); ui.toast('+3 семени идеи'); CV.save(); ui.close(m); shop();
+    };
+    m.el.querySelector('[data-g]').onclick = () => {
+      const n = CV.count('gem'); if (!n) { ui.toast('Кристаллов нет. Разбивай камни киркой'); return; }
+      CV.takeItem('gem', n); s.coins += n * 25; CV.sfx('coin'); CV.hud.update(); CV.save(); ui.close(m); shop();
+    };
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+  }
+
+  function board() {
+    const m = ui.open('board', `<h3 class="px">Доска объявлений</h3>
+      <div class="notes">
+        <div class="note-card"><b class="px">Добро пожаловать!</b><p>CapEdu Valley — долина, где из идей вырастают проекты. В каждой зоне ждёт ментор и задача по своему направлению.</p></div>
+        <div class="note-card"><b class="px">Зоны</b><p><span class="tag" style="background:#8b66d4">CS50</span> Библиотека — алгоритмы<br><span class="tag" style="background:#ef8a3a">Frontend</span> Сад — сажай и поливай идеи<br><span class="tag" style="background:#2fa89a">Backend</span> Шахта — почини сервер<br><span class="tag" style="background:#e8628f">Mobile</span> Мастерская — собери экран<br><span class="tag" style="background:#f2b632">Fullstack</span> Площадь — Demo Day</p></div>
+        <div class="note-card"><b class="px">Управление</b><p>WASD / стрелки — ходить<br>E / Пробел — действие<br>1–8 — выбрать предмет<br>I — рюкзак, Esc — меню</p><p class="hint">Задачи тратят энергию. Энергия восстанавливается во сне.</p></div>
+      </div>
+      <button class="btn green px" data-x>Понятно</button>`);
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+  }
+
+  function fountain() {
+    const s = CV.state;
+    if (s.demoDone) { ui.toast('Demo Day уже пройден! Можно дальше прокачивать навыки', P.yellowD); return; }
+    if (!CV.fullstackOpen()) {
+      const miss = [];
+      if (!s.projects.cs50) miss.push('CS50'); if (!s.projects.frontend) miss.push('Frontend');
+      if (!s.projects.backend) miss.push('Backend'); if (!s.projects.mobile) miss.push('Mobile');
+      ui.toast('Demo Day откроется после проектов в зонах: ' + miss.join(', '), P.yellowD);
+      return;
+    }
+    ui.dialog({ who: 'aidar', name: 'Ментор Айдар', tag: 'fullstack', bg: '#fbe3a0',
+      text: 'Вот и Demo Day! Все менторы собрались у фонтана. Покажешь, что вырастил в долине? Жюри задаст пару вопросов.',
+      options: [{ t: 'Показать проекты!', fn: () => CV.mini.demo() }, { t: 'Ещё не готов' }] });
+  }
+
+  function talk(n) {
+    const s = CV.state;
+    n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
+    const D = (text, options) => ui.dialog({ who: n.id, name: n.name, tag: n.tag, bg: n.bg, text, options });
+    const first = !s.talked[n.id];
+    s.talked[n.id] = true;
+    CV.hud.update();
+    if (n.id === 'aidar') {
+      if (first) {
+        CV.addItem('book');
+        return D('Добро пожаловать в долину! Каждый проект здесь начинается с идеи. Хочешь проверить, как ты думаешь алгоритмами?', [
+          { t: 'Давай задачу!', fn: () => CV.mini.sort() },
+          { t: 'Сначала осмотрюсь', fn: () => D('Конечно! Держи конспект CS50 — он в рюкзаке. Загляни в сад, шахту и мастерскую: там ждут другие менторы. Когда соберёшь проект в каждой зоне, приходи к фонтану на Demo Day.', [{ t: 'Договорились' }]) },
+        ]);
+      }
+      if (CV.fullstackOpen() && !s.demoDone) return D('Ты собрал проект в каждой зоне! Иди к фонтану на площади — начинается Demo Day.', [{ t: 'Иду!' }]);
+      return D(s.projects.cs50 ? 'Ещё одна полка ждёт! С каждым разом книг больше, а очков — тоже.' : 'Книги в библиотеке перепутались. Расставишь их пузырьковой сортировкой?', [
+        { t: 'Давай задачу!', fn: () => CV.mini.sort() }, { t: 'Позже' }]);
+    }
+    if (n.id === 'madina') {
+      let extra = '';
+      if (CV.count('seed') === 0) { CV.addItem('seed', 3); extra = ' Держи ещё три семени!'; }
+      return D('Сад — это фронтенд: из семени идеи вырастает интерфейс. Посади семя на грядку, а потом поливай — каждый полив это вопрос по HTML, CSS или JS. Три подсолнуха — и проект готов!' + extra, [{ t: 'Понятно!' }]);
+    }
+    if (n.id === 'erlan') {
+      return D(s.projects.backend ? 'Сервер работает, но нагрузка растёт. Подежуришь ещё смену?' : 'В шахте гудят сервера, но сегодня что-то сломалось: запросы падают с ошибками. Поможешь починить? Ответь правильно хотя бы на 4 запроса из 6.', [
+        { t: 'Чиню!', fn: () => CV.mini.server() }, { t: 'Позже' }]);
+    }
+    if (n.id === 'asel') {
+      return D(s.projects.mobile ? 'Дизайнер прислал новый макет. Соберёшь ещё один экран?' : 'В мастерской собираем мобильные приложения. Расставь компоненты экрана в правильном порядке — и приложение готово к релизу.', [
+        { t: 'Собираю!', fn: () => CV.mini.app() }, { t: 'Позже' }]);
+    }
+  }
+
+  function afterProject(zone) {
+    CV.hud.update();
+    CV.save();
+    if (CV.fullstackOpen() && !CV.state.demoDone && !CV.state.fsAnnounced) {
+      CV.state.fsAnnounced = true;
+      setTimeout(() => ui.toast('Fullstack открыт! Иди к фонтану на площади — Demo Day', P.yellowD), 300);
+    } else ui.toast('Проект в зоне ' + CV.DIRS[zone].name + ' готов!', CV.DIRS[zone].color);
+  }
+
+  function burst(i, col) {
+    const p = plotPos(i);
+    for (let k = 0; k < 14; k++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 50, vy: -20 - Math.random() * 40, l: 0.7, c: k % 3 ? col : '#fff' });
+  }
+
+  function sleep(forced) {
+    const s = CV.state;
+    ui.closeAll();
+    CV.paused = true;
+    fade = 0.001;
+    CV.sfx('sleep');
+    const scr = $('#sleep');
+    scr.querySelector('b').textContent = forced ? 'Уже поздно — пора спать…' : 'Спокойной ночи…';
+    scr.classList.remove('hidden');
+    requestAnimationFrame(() => scr.classList.add('on'));
+    setTimeout(() => {
+      s.day++; s.minutes = 7 * 60; s.energy = 100;
+      s.plots.forEach(p => { p.wet = false; });
+      CV.save(); CV.hud.update();
+      scr.querySelector('b').textContent = 'День ' + s.day;
+    }, 1300);
+    setTimeout(() => {
+      scr.classList.remove('on');
+      setTimeout(() => { scr.classList.add('hidden'); CV.paused = !!ui.top(); }, 600);
+    }, 2600);
+  }
+
+  /* ---------- режимы ---------- */
+  function startGame(state) {
+    CV.state = state;
+    W.rocks.forEach(rk => { rk.broken = state.rocks.includes(rk.id); rk.solid.off = rk.broken; });
+    Object.assign(pl, state.player);
+    mode = 'game';
+    $('#menu').classList.add('hidden');
+    $('#hud').classList.remove('hidden');
+    CV.hud.build();
+    updateTouch();
+    CV.save();
+    if (!state.talked.aidar) setTimeout(() => ui.toast('Найди ментора Айдара у библиотеки с фиолетовой крышей', P.purple), 600);
+  }
+  function toMenu() {
+    if (CV.state && CV.hasSave()) { CV.state.player = { x: pl.x, y: pl.y, dir: pl.dir }; CV.save(); }
+    mode = 'menu';
+    $('#menu').classList.remove('hidden');
+    $('#hud').classList.add('hidden');
+    $('#btn-continue').disabled = !CV.hasSave();
+    updateTouch();
+  }
+
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, player: pl };
+
+  /* ---------- обновление ---------- */
+  function update(dt) {
+    time += dt;
+    if (mode === 'game' && !CV.paused) {
+      const s = CV.state;
+      let dx = 0, dy = 0;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) dx -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) dx += 1;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
+      if (!dx && !dy) { dx = joy.x; dy = joy.y; }
+      const L = Math.hypot(dx, dy);
+      pl.moving = L > 0.05;
+      if (pl.moving) {
+        const sp = 74 * Math.min(1, L) / L;
+        const mx = dx * sp * dt, my = dy * sp * dt;
+        const box = (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+        if (!box(pl.x + mx, pl.y)) pl.x += mx;
+        if (!box(pl.x, pl.y + my)) pl.y += my;
+        pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+        pl.anim += dt * 7;
+      } else pl.anim = 0;
+      s.minutes += dt * 2;
+      if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
+      if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
+      saveT += dt;
+      if (saveT > 8) { saveT = 0; s.player = { x: pl.x, y: pl.y, dir: pl.dir }; CV.save(); }
+      target = findTarget();
+      for (const n of NPCS) {
+        const d = Math.hypot(pl.x - n.x, pl.y - n.y);
+        if (d < 40) n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
+        else if (d > 60) n.dir = 0;
+      }
+    }
+    particles = particles.filter(p => (p.l -= dt) > 0);
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
+  }
+
+  /* ---------- отрисовка мира ---------- */
+  const shadow = (x, y, w) => { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(Math.round(x), Math.round(y), w, w * 0.38, 0, 0, 7); lx.fill(); };
+  function drawChar(frames, x, y, dir, moving, anim) {
+    const f = moving ? [1, 0, 2, 0][Math.floor(anim) % 4] : 0;
+    shadow(x - cam.x, y - cam.y, 6);
+    lx.drawImage(frames[dir][f], Math.round(x - 9 - cam.x), Math.round(y - 25 - cam.y));
+  }
+
+  function renderWorld() {
+    const s = CV.state;
+    const mw = CV.MW * T, mh = CV.MH * T;
+    cam.x = VW >= mw ? (mw - VW) / 2 : Math.max(0, Math.min(mw - VW, pl.x - VW / 2));
+    cam.y = VH >= mh ? (mh - VH) / 2 : Math.max(0, Math.min(mh - VH, pl.y - 10 - VH / 2));
+    cam.x = Math.round(cam.x); cam.y = Math.round(cam.y);
+    lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
+    lx.drawImage(W.groundCanvas, -cam.x, -cam.y);
+    // блики на воде
+    for (const [tx, ty] of W.waterTiles) {
+      const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
+      if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
+    }
+    // грядки
+    W.plots.forEach((p, i) => lx.drawImage(s.plots[i].wet ? CV.spr.plotWet : CV.spr.plotDry, p.tx * T - cam.x, p.ty * T - cam.y));
+    // объекты по глубине
+    const list = [];
+    for (const o of W.objects) {
+      if (o.kind === 'rock') { const rk = W.rocks.find(r => r.obj === o); if (rk && rk.broken) continue; }
+      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue;
+      list.push(o);
+    }
+    W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: CV.spr.crops[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13 }); });
+    for (const n of NPCS) list.push({ sy: n.y, npc: n });
+    list.push({ sy: pl.y, player: true });
+    list.sort((a, b) => a.sy - b.sy);
+    for (const o of list) {
+      if (o.player) drawChar(CV.chars.player, pl.x, pl.y, pl.dir, pl.moving, pl.anim);
+      else if (o.npc) {
+        const n = o.npc;
+        drawChar(CV.chars[n.id], n.x, n.y, n.dir, false, 0);
+        const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
+        if (need) {
+          const by = Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5), bx = Math.round(n.x - cam.x);
+          lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
+          lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
+        }
+      } else {
+        if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
+        lx.drawImage(o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+        if (o.kind === 'mine') drawMineLights(o);
+        if (o.kind === 'fountain') drawSpray(o);
+      }
+    }
+    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    // время суток
+    const m = s.minutes / 60;
+    let a = 0;
+    if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
+    if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);
+    if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
+    if (m > 17.5) { // тёплые окна
+      for (const b of Object.values(W.buildings)) for (const wx of [17, 63]) {
+        lx.fillStyle = `rgba(255,210,110,${Math.min(0.75, (m - 17.5) / 2)})`;
+        lx.fillRect(b.x + wx + 2 - cam.x, b.y + 57 - cam.y, 12, 10);
+      }
+    }
+  }
+  function drawMineLights(o) {
+    const cols = ['#4ef07a', '#ff5a5a', '#5ac8ff', '#ffd84a'];
+    for (let i = 0; i < 9; i++) {
+      const on = Math.sin(time * (2 + i % 3) + i * 1.9) > 0;
+      if (!on) continue;
+      lx.fillStyle = cols[i % 4];
+      lx.fillRect(Math.round(o.x + 41 + (i * 5) % 14 - cam.x), Math.round(o.y + 61 + Math.floor(i / 3) * 6 - cam.y), 1, 1);
+    }
+  }
+  function drawSpray(o) {
+    const cx = o.x + 29 - cam.x, cy = o.y + 19 - cam.y;
+    lx.fillStyle = P.waterL;
+    for (let i = 0; i < 8; i++) {
+      const t = (time * 1.4 + i / 8) % 1, side = i % 2 ? 1 : -1;
+      const x = cx + side * (3 + t * 10), y = cy + (-6 * t + 22 * t * t) - 2;
+      lx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+  }
+
+  function labelPill(text, x, y, color, fs, dark) {
+    ctx.font = `${fs}px "Press Start 2P", monospace`;
+    const w = ctx.measureText(text).width, pad = fs * 0.7, hgt = fs * 2;
+    const X = Math.round(x - w / 2 - pad), Y = Math.round(y - hgt);
+    const b = Math.max(2, Math.round(fs / 4));
+    ctx.fillStyle = '#2b1a10'; ctx.fillRect(X - b, Y - b, w + pad * 2 + b * 2, hgt + b * 2);
+    ctx.fillStyle = dark ? '#3a2718' : '#fbe7b5'; ctx.fillRect(X, Y, w + pad * 2, hgt);
+    if (color) { ctx.fillStyle = color; ctx.fillRect(X, Y + hgt - b, w + pad * 2, b); }
+    ctx.fillStyle = dark ? '#fbe7b5' : '#2b1a10';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, X + pad, Y + hgt / 2 + 1);
+  }
+
+  function renderLabels() {
+    const fs = Math.max(8, Math.round(2.6 * S * (CV.dpr > 1 ? 1 : 1)));
+    for (const l of W.labels) {
+      const x = (l.x - cam.x) * S, y = (l.y - cam.y) * S;
+      if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
+      labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);
+    }
+    if (target && !CV.paused) {
+      const lift = target.npc ? 30 : target.plot !== undefined ? 14 : 22;
+      labelPill('E — ' + target.label, (target.x - cam.x) * S, (target.y - lift - cam.y) * S, null, fs, true);
+    }
+  }
+
+  /* ---------- главное меню: сцена ---------- */
+  let grassPat = null;
+  function renderMenu() {
+    lx.imageSmoothingEnabled = false;
+    const gy = Math.round(VH * 0.66);
+    const sky = ['#4aa9e6', '#55b1ea', '#62baee', '#70c3f1', '#80cbf3', '#92d4f5'];
+    sky.forEach((c, i) => { lx.fillStyle = c; lx.fillRect(0, Math.floor(gy * i / sky.length), VW, Math.ceil(gy / sky.length) + 1); });
+    // солнце
+    const sx = Math.round(VW * 0.14), sy = Math.round(VH * 0.22);
+    for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= 15) { lx.fillStyle = d > 13.5 ? '#f0a020' : d > 9 ? '#ffd23f' : '#ffe680'; lx.fillRect(sx + x, sy + y, 1, 1); }
+    }
+    // облака
+    for (let i = 0; i < 5; i++) {
+      const w = 34 + (i * 13) % 20, cx = ((i * 97 + time * (4 + i)) % (VW + 80)) - 40, cy = 18 + (i * 37) % Math.max(20, Math.round(gy * 0.45));
+      cloud(Math.round(cx), Math.round(cy), w);
+    }
+    // холмы
+    hills(gy - 14, '#8fd16c', 0.018, 10, 0);
+    hills(gy - 4, '#74c255', 0.03, 8, 2);
+    // трава
+    if (!grassPat) {
+      const [c, x] = CV.gfx.mk(64, 64);
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) CV.tiles.grass(x, i * 16, j * 16, i * 7 + j * 13 + 1);
+      grassPat = lx.createPattern(c, 'repeat');
+    }
+    lx.fillStyle = grassPat; lx.fillRect(0, gy, VW, VH - gy);
+    // тропа
+    const py = Math.round(VH * 0.84);
+    lx.fillStyle = P.path; lx.fillRect(0, py, VW, 18);
+    lx.fillStyle = P.pathD; lx.fillRect(0, py, VW, 1); lx.fillRect(0, py + 17, VW, 1);
+    for (let x = 0; x < VW; x += 7) { lx.fillStyle = (x * 13) % 3 ? P.pathL : P.pathD; lx.fillRect(x + (x % 5), py + 3 + (x * 7) % 12, 1, 1); }
+    // дома и деревья
+    const items = [
+      { img: CV.spr.cottage, x: Math.round(VW * 0.17 - 48), y: py - 88 },
+      { img: CV.spr.menuLib, x: Math.round(VW * 0.83 - 48), y: py - 88 },
+      { img: CV.spr.trees[0], x: Math.round(VW * 0.32 - 17), y: py - 40, sh: 1 },
+      { img: CV.spr.trees[1], x: Math.round(VW * 0.62 - 17), y: py - 38, sh: 1 },
+      { img: CV.spr.trees[2], x: Math.round(VW * 0.96 - 17), y: py - 44, sh: 1 },
+      { img: CV.spr.bushes[0], x: Math.round(VW * 0.03), y: py - 14 },
+      { img: CV.spr.bushes[1], x: Math.round(VW * 0.7), y: py - 13 },
+    ];
+    for (const it of items) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); }
+    // игрок гуляет
+    const span = VW * 0.5, t = (time * 22) % (span * 2);
+    const goingRight = t < span;
+    const px = VW * 0.25 + (goingRight ? t : span * 2 - t);
+    const fr = CV.chars.player[goingRight ? 2 : 1][[1, 0, 2, 0][Math.floor(time * 7) % 4]];
+    shadowAt(px, py + 12, 6);
+    lx.drawImage(fr, Math.round(px - 9), py + 12 - 25);
+    // забор
+    const fy = py + 20;
+    for (let x = 0; x < VW; x += 16) lx.drawImage(CV.spr.fenceH, x, fy);
+    lx.fillStyle = '#5aa63d'; lx.fillRect(0, fy + 18, VW, VH - fy - 18);
+  }
+  function shadowAt(x, y, w) { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(x, y, w, w * 0.38, 0, 0, 7); lx.fill(); }
+  function cloud(x, y, w) {
+    const h = Math.round(w * 0.32);
+    const blobs = [[0.3, 0.55, 0.3], [0.55, 0.4, 0.34], [0.78, 0.6, 0.26]];
+    for (let j = -2; j < h + 2; j++) for (let i = -2; i < w + 2; i++) {
+      let inside = false, edge = false;
+      for (const [bx, by, br] of blobs) {
+        const d = Math.hypot((i - bx * w) / (br * w), (j - by * h) / (br * w * 0.8));
+        if (d <= 1) inside = true; else if (d <= 1.12) edge = true;
+      }
+      if (j > h * 0.75 && inside) { lx.fillStyle = '#d8eefa'; lx.fillRect(x + i, y + j, 1, 1); continue; }
+      if (inside) { lx.fillStyle = '#ffffff'; lx.fillRect(x + i, y + j, 1, 1); }
+      else if (edge && j > h * 0.3) { lx.fillStyle = '#c4e2f4'; lx.fillRect(x + i, y + j, 1, 1); }
+    }
+  }
+  function hills(base, col, f, amp, ph) {
+    lx.fillStyle = col;
+    for (let x = 0; x < VW; x++) {
+      const y = Math.round(base - amp - Math.sin(x * f + ph) * amp - Math.sin(x * f * 2.7 + ph * 3) * amp * 0.4);
+      lx.fillRect(x, y, 1, VH);
+    }
+  }
+
+  /* ---------- цикл ---------- */
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+    last = now;
+    update(dt);
+    if (mode === 'menu') renderMenu(); else renderWorld();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(low, 0, 0, VW * S, VH * S);
+    if (mode === 'game') renderLabels();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- кнопки меню ---------- */
+  $('#btn-play').onclick = () => {
+    CV.sfx('click');
+    const go = () => ui.askName(name => startGame(CV.newState(name)));
+    if (CV.hasSave()) {
+      const m = ui.open('ask', `<h3 class="px">Новая игра?</h3><p>Текущий прогресс будет удалён.</p>
+        <div class="row2"><button class="btn px" data-n>Отмена</button><button class="btn orange px" data-y>Начать</button></div>`);
+      m.el.querySelector('[data-n]').onclick = () => ui.close(m);
+      m.el.querySelector('[data-y]').onclick = () => { ui.close(m); CV.clearSave(); go(); };
+    } else go();
+  };
+  $('#btn-continue').onclick = () => { const s = CV.load(); if (s) { CV.sfx('click'); startGame(s); } };
+  $('#btn-leaders').onclick = () => { CV.sfx('click'); ui.leaders(); };
+  $('#btn-settings').onclick = () => { CV.sfx('click'); ui.settings(); };
+
+  toMenu();
+  requestAnimationFrame(frame);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { /* перерисовка подписей с нужным шрифтом */ });
+})();

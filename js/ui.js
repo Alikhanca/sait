@@ -1,0 +1,333 @@
+/* CapEdu Valley — интерфейс: HUD, окна, диалоги, рюкзак, меню, финал */
+(function () {
+  const CV = window.CV;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  const icon = (id, cls) => `<img class="ico ${cls || ''}" src="${CV.iconURL[CV.itemIcon(id)]}" alt="">`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  CV.fmt = fmt; CV.esc = esc; CV.iconHTML = icon;
+
+  const ui = (CV.ui = { stack: [] });
+
+  /* ---------- окна ---------- */
+  ui.open = function (cls, html, opts) {
+    opts = opts || {};
+    const ov = $('#overlay');
+    const el = h(`<div class="modal ${cls}">${html}</div>`);
+    const wrap = h(`<div class="modal-wrap ${opts.wrap || ''}"></div>`);
+    wrap.appendChild(el);
+    ov.appendChild(wrap);
+    ov.classList.remove('hidden');
+    const m = { el, wrap, onKey: opts.onKey, closable: opts.closable !== false, onClose: opts.onClose };
+    ui.stack.push(m);
+    CV.paused = true;
+    return m;
+  };
+  ui.close = function (m) {
+    m = m || ui.stack[ui.stack.length - 1];
+    if (!m) return;
+    const i = ui.stack.indexOf(m);
+    if (i < 0) return;
+    ui.stack.splice(i, 1);
+    m.wrap.remove();
+    if (m.cleanup) m.cleanup();
+    if (!ui.stack.length) { $('#overlay').classList.add('hidden'); CV.paused = false; }
+    if (m.onClose) m.onClose();
+  };
+  ui.closeAll = () => { while (ui.stack.length) ui.close(); };
+  ui.top = () => ui.stack[ui.stack.length - 1];
+  ui.key = function (e) {
+    const m = ui.top();
+    if (!m) return false;
+    if (m.onKey && m.onKey(e) === true) return true;
+    if (e.key === 'Escape' && m.closable) { ui.close(m); CV.sfx('click'); }
+    return true;
+  };
+
+  ui.toast = function (msg, color) {
+    const box = $('#toasts');
+    const t = h(`<div class="toast px">${esc(msg)}</div>`);
+    if (color) t.style.borderColor = color;
+    box.appendChild(t);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => t.classList.add('out'), 2600);
+    setTimeout(() => t.remove(), 3100);
+  };
+
+  /* ---------- HUD ---------- */
+  CV.hud = {
+    build() {
+      const el = $('#hud');
+      el.innerHTML = `
+        <div class="panel hud-time">
+          <div class="hud-row"><span class="px" id="h-day"></span><span class="px" id="h-clock"></span></div>
+          <div class="energy"><img class="ico sm" src="${CV.iconURL.bolt}" alt=""><div class="bar"><i id="h-energy"></i></div></div>
+        </div>
+        <div class="hud-right">
+          <div class="panel hud-money"><span>${icon('coin', 'sm')}<b class="px" id="h-coins"></b></span><span>${icon('star', 'sm')}<b class="px" id="h-stars"></b></span></div>
+          <div class="panel hud-quests" id="h-qpanel"><h4 class="px">Задание</h4><ul id="h-quests"></ul></div>
+        </div>
+        <div class="hud-bottom"><div class="panel hotbar" id="hotbar"></div></div>
+        <div class="hud-buttons">
+          <button class="hbtn" id="btn-bag" title="Рюкзак (I)">${icon('chest')}</button>
+          <button class="hbtn px" id="btn-pause" title="Меню (Esc)">II</button>
+        </div>`;
+      $('#btn-bag').onclick = () => { CV.sfx('click'); ui.inventory(); };
+      $('#btn-pause').onclick = () => { CV.sfx('click'); ui.pause(); };
+      $('#h-qpanel').onclick = () => $('#h-qpanel').classList.toggle('collapsed');
+      this.update();
+    },
+    update() {
+      const s = CV.state; if (!s || !$('#h-day')) return;
+      $('#h-day').textContent = 'День ' + s.day;
+      const hh = Math.floor(s.minutes / 60), mm = Math.floor(s.minutes % 60 / 10) * 10;
+      $('#h-clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      const e = $('#h-energy');
+      e.style.width = s.energy + '%';
+      e.className = s.energy < 25 ? 'low' : '';
+      $('#h-coins').textContent = fmt(s.coins);
+      $('#h-stars').textContent = fmt(s.stars);
+      const q = CV.quests();
+      $('#h-quests').innerHTML = q.map(x => `<li class="${x.d ? 'done' : ''} ${x.lock ? 'lock' : ''}"><i></i>${esc(x.t)}</li>`).join('');
+      const hb = $('#hotbar');
+      let html = '';
+      for (let i = 0; i < 8; i++) {
+        const it = s.inv[i];
+        html += `<button class="slot ${i === s.sel ? 'sel' : ''}" data-i="${i}" title="${it ? esc(CV.ITEMS[it.id].name) : ''}">
+          <span class="key px">${i + 1}</span>${it ? icon(it.id) + (it.n > 1 || it.id === 'seed' ? `<span class="n px">${it.n}</span>` : '') : ''}</button>`;
+      }
+      hb.innerHTML = html;
+      hb.querySelectorAll('.slot').forEach(b => b.onclick = () => { s.sel = +b.dataset.i; CV.sfx('select'); this.update(); });
+    },
+  };
+
+  /* ---------- диалог с ментором ---------- */
+  ui.dialog = function (o) {
+    const dir = o.tag ? CV.DIRS[o.tag] : null;
+    const m = ui.open('dialog', `
+      <div class="portrait" style="background:${o.bg || '#d8ccf5'}"><img src="${CV.portraitURL(o.who)}" alt=""></div>
+      <div class="dlg-body">
+        <div class="dlg-name px">${esc(o.name)} ${dir ? `<span class="tag px" style="background:${dir.color}">${dir.name}</span>` : ''}</div>
+        <p class="dlg-text"></p>
+        <div class="dlg-opts"></div>
+      </div>`, { wrap: 'bottom', onKey: e => {
+        const n = parseInt(e.key, 10);
+        if (!done) { if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E' || e.key === 'у' || e.key === 'У') { finish(); return true; } return false; }
+        if (n >= 1 && n <= opts.length) { pick(n - 1); return true; }
+        if (e.key === 'Enter' || e.key === ' ') { pick(0); return true; }
+        return false;
+      } });
+    const opts = o.options || [{ t: 'Понятно' }];
+    const tx = $('.dlg-text', m.el), oc = $('.dlg-opts', m.el);
+    let i = 0, done = false;
+    const full = o.text;
+    const timer = setInterval(() => { i += 2; tx.textContent = full.slice(0, i); if (i % 8 === 0) CV.sfx('talk'); if (i >= full.length) finish(); }, 22);
+    function finish() {
+      clearInterval(timer); tx.textContent = full; if (done) return; done = true;
+      oc.innerHTML = opts.map((x, j) => `<button class="btn ${j === 0 ? 'orange' : ''} px">${j + 1} · ${esc(x.t)}</button>`).join('');
+      oc.querySelectorAll('button').forEach((b, j) => b.onclick = () => pick(j));
+    }
+    function pick(j) { CV.sfx('click'); ui.close(m); if (opts[j].fn) opts[j].fn(); }
+    m.cleanup = () => clearInterval(timer);
+    m.el.onclick = e => { if (!done && e.target.tagName !== 'BUTTON') finish(); };
+    return m;
+  };
+
+  /* ---------- рюкзак и навыки ---------- */
+  ui.inventory = function () {
+    const s = CV.state;
+    let cur = s.sel;
+    const m = ui.open('inventory', `
+      <div class="inv-left">
+        <h3 class="px">Рюкзак</h3>
+        <div class="inv-grid"></div>
+        <div class="inv-desc panel-in"></div>
+      </div>
+      <div class="inv-right">
+        <h3 class="px">Навыки</h3>
+        <div class="skills"></div>
+        <p class="note px"></p>
+        <button class="btn wide px" data-close>Закрыть · Esc</button>
+      </div>`, { onKey: e => { if (e.key === 'i' || e.key === 'I' || e.key === 'ш' || e.key === 'Ш' || e.key === 'Tab') { ui.close(m); return true; } } });
+    const grid = $('.inv-grid', m.el), desc = $('.inv-desc', m.el);
+    function render() {
+      grid.innerHTML = s.inv.map((it, i) => `<button class="slot ${i === cur ? 'sel' : ''}" data-i="${i}">${it ? icon(it.id) + (it.n > 1 || it.id === 'seed' ? `<span class="n px">${it.n}</span>` : '') : ''}</button>`).join('');
+      grid.querySelectorAll('.slot').forEach(b => b.onclick = () => { cur = +b.dataset.i; if (cur < 8) { s.sel = cur; CV.hud.update(); } CV.sfx('select'); render(); });
+      const it = s.inv[cur];
+      desc.innerHTML = it ? `<div class="px t">${icon(it.id, 'sm')} ${esc(CV.ITEMS[it.id].name)}</div><p>${esc(CV.ITEMS[it.id].desc)}</p>${cur >= 8 ? '<p class="hint">Предметы из первых 8 ячеек попадают на панель быстрого доступа.</p>' : ''}`
+        : '<p class="hint">Пустая ячейка. Выбери предмет, чтобы прочитать описание.</p>';
+    }
+    render();
+    const open = CV.fullstackOpen();
+    $('.skills', m.el).innerHTML = ['cs50', 'frontend', 'backend', 'mobile', 'fullstack'].map(k => {
+      const d = CV.DIRS[k], xp = s.xp[k];
+      const locked = k === 'fullstack' && !open && !xp;
+      return `<div class="skill"><div class="sk-top"><span>${icon(d.icon, 'sm')} ${d.name}</span><span>${locked ? 'закрыто' : 'ур. ' + CV.level(xp)}</span></div>
+        <div class="sk-bar"><i style="width:${locked ? 0 : xp % 100}%;background:${d.color}"></i></div></div>`;
+    }).join('');
+    $('.note', m.el).textContent = open ? 'Fullstack открыт! Иди к фонтану на площади — там Demo Day.' : 'Fullstack откроется, когда соберёшь проект в каждой зоне';
+    $('[data-close]', m.el).onclick = () => ui.close(m);
+  };
+
+  /* ---------- пауза ---------- */
+  ui.pause = function () {
+    const m = ui.open('pause', `
+      <h3 class="px">Пауза</h3>
+      <button class="btn orange px" data-a="go">Продолжить</button>
+      <button class="btn px" data-a="bag">Рюкзак и навыки</button>
+      <button class="btn px" data-a="sleep">Лечь спать</button>
+      <button class="btn px" data-a="set">Настройки</button>
+      <button class="btn px" data-a="menu">Выйти в меню</button>
+      <p class="hint">Прогресс сохраняется автоматически</p>`);
+    m.el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+      CV.sfx('click');
+      const a = b.dataset.a;
+      if (a === 'go') ui.close(m);
+      if (a === 'bag') { ui.close(m); ui.inventory(); }
+      if (a === 'sleep') { ui.close(m); CV.game.sleep(); }
+      if (a === 'set') ui.settings();
+      if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
+    });
+  };
+
+  ui.settings = function () {
+    const st = CV.settings;
+    const m = ui.open('settings', `
+      <h3 class="px">Настройки</h3>
+      <label class="row"><span>Звук</span><button class="btn px" data-s="sound"></button></label>
+      <label class="row"><span>Сенсорное управление</span><button class="btn px" data-s="touch"></button></label>
+      <label class="row"><span>Прогресс</span><button class="btn px danger" data-s="reset">Сбросить</button></label>
+      <div class="keys"><b class="px">Управление</b>
+        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>Esc</kbd> — меню</p></div>
+      <button class="btn green px" data-close>Готово</button>`);
+    const sync = () => {
+      $('[data-s=sound]', m.el).textContent = st.sound ? 'Вкл' : 'Выкл';
+      $('[data-s=touch]', m.el).textContent = { auto: 'Авто', on: 'Вкл', off: 'Выкл' }[st.touch];
+    };
+    sync();
+    $('[data-s=sound]', m.el).onclick = () => { st.sound = !st.sound; CV.saveSettings(); sync(); CV.sfx('click'); };
+    $('[data-s=touch]', m.el).onclick = () => { st.touch = { auto: 'on', on: 'off', off: 'auto' }[st.touch]; CV.saveSettings(); sync(); CV.game.updateTouch(); CV.sfx('click'); };
+    $('[data-s=reset]', m.el).onclick = () => {
+      if (!confirm('Удалить сохранение и начать заново?')) return;
+      CV.clearSave(); ui.closeAll(); CV.game.toMenu();
+    };
+    $('[data-close]', m.el).onclick = () => ui.close(m);
+  };
+
+  /* ---------- лидеры ---------- */
+  ui.leadersHTML = function (hiId, hiScore) {
+    const L = CV.leaders().slice(0, 8);
+    if (hiId && !L.some(x => x.id === hiId)) { /* за пределами топа */ }
+    return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id && x.id === hiId ? 'me' : ''}"><span>${i + 1} · ${esc(x.n)}</span><b class="px">${fmt(x.s)}</b></div>`).join('');
+  };
+  ui.leaders = function () {
+    const m = ui.open('leaders', `<h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list">${ui.leadersHTML()}</div>
+      <p class="hint">Таблица хранится на этом устройстве. Пройди Demo Day, чтобы попасть в неё.</p>
+      <button class="btn px" data-close>Назад</button>`);
+    $('[data-close]', m.el).onclick = () => ui.close(m);
+  };
+
+  /* ---------- новое имя ---------- */
+  ui.askName = function (cb) {
+    const m = ui.open('ask', `<h3 class="px">Как тебя зовут?</h3>
+      <input class="px" maxlength="14" placeholder="Имя" value="">
+      <p class="hint">Имя появится в таблице лидеров</p>
+      <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn orange px" data-go>Играть</button></div>`, {
+      onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
+    const inp = $('input', m.el);
+    setTimeout(() => inp.focus(), 50);
+    function go() { const n = inp.value.trim() || 'Ты'; ui.close(m); cb(n); }
+    $('[data-go]', m.el).onclick = go;
+    $('[data-b]', m.el).onclick = () => ui.close(m);
+  };
+
+  /* ---------- результат мини-игры ---------- */
+  ui.result = function (o) {
+    CV.sfx(o.win ? 'win' : 'bad');
+    const m = ui.open('result', `
+      <h3 class="px" style="color:${o.win ? '#3d8a2a' : '#c24470'}">${esc(o.title)}</h3>
+      ${o.stats ? `<div class="stats">${o.stats.map(s => `<div class="stat"><b class="px">${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('')}</div>` : ''}
+      ${o.text ? `<p>${o.text}</p>` : ''}
+      ${o.reward ? `<p class="reward px">${esc(o.reward)}</p>` : ''}
+      <div class="row2">${o.retry ? '<button class="btn px" data-r>Ещё раз</button>' : ''}<button class="btn green px" data-ok>Готово</button></div>`,
+    { onKey: e => { if (e.key === 'Enter' || e.key === ' ') { ok(); return true; } }, onClose: o.onClose });
+    function ok() { CV.sfx('click'); ui.close(m); }
+    $('[data-ok]', m.el).onclick = ok;
+    if (o.retry) $('[data-r]', m.el).onclick = () => { ui.close(m); o.retry(); };
+  };
+
+  /* ---------- финал: Demo Day ---------- */
+  ui.finale = function () {
+    const s = CV.state;
+    const best = CV.strongest(), d = CV.DIRS[best];
+    const score = s.stars;
+    const id = CV.addLeader(s.name, score);
+    CV.sfx('win');
+    const m = ui.open('finale', `
+      <canvas class="fireworks"></canvas>
+      <h1 class="px title-gold">Demo Day пройден!</h1>
+      <div class="fin-cols">
+        <div class="modal-card fin-main">
+          <div class="px small">Твоё сильнейшее направление</div>
+          <div class="fin-dir"><div class="fin-ico" style="background:${d.color}">${icon(d.icon)}</div>
+            <div><div class="px big" style="color:${d.color}">${d.name}</div><p>${esc(d.desc)}</p></div></div>
+          <div class="stats">
+            <div class="stat"><b class="px">${fmt(score)}</b><span>очков</span></div>
+            <div class="stat"><b class="px">${CV.totalProjects()}</b><span>проектов</span></div>
+            <div class="stat"><b class="px">${s.day} дн.</b><span>в долине</span></div>
+          </div>
+          <a class="btn orange wide px" href="https://capedu.kz" target="_blank" rel="noopener">Записаться в capedu.kz</a>
+          <div class="row2"><button class="btn px" data-share>Поделиться</button><button class="btn px" data-again>Играть ещё</button></div>
+          <button class="btn ghost px" data-cont>Остаться в долине</button>
+        </div>
+        <div class="modal-card fin-lead"><h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list">${ui.leadersHTML(id, score)}</div></div>
+      </div>`, { wrap: 'full night', closable: false });
+    const text = `Я прошёл Demo Day в CapEdu Valley: ${fmt(score)} очков, моё направление — ${d.name}! capedu.kz`;
+    $('[data-share]', m.el).onclick = async () => {
+      CV.sfx('click');
+      try {
+        if (navigator.share) await navigator.share({ title: 'CapEdu Valley', text, url: location.href });
+        else { await navigator.clipboard.writeText(text + ' ' + location.href); ui.toast('Ссылка скопирована!'); }
+      } catch (e) { /* отменено */ }
+    };
+    $('[data-again]', m.el).onclick = () => { CV.sfx('click'); CV.clearSave(); ui.closeAll(); CV.game.toMenu(); };
+    $('[data-cont]', m.el).onclick = () => { CV.sfx('click'); ui.close(m); };
+    m.cleanup = CV.fireworks($('canvas', m.el));
+  };
+
+  CV.fireworks = function (cv) {
+    const x = cv.getContext('2d');
+    let parts = [], stars = [], raf, t = 0, alive = true;
+    function size() { cv.width = Math.ceil(cv.clientWidth / 4); cv.height = Math.ceil(cv.clientHeight / 4); stars = Array.from({ length: 60 }, () => [Math.random() * cv.width, Math.random() * cv.height * 0.7, Math.random()]); }
+    size();
+    const cols = ['#e8628f', '#4cc4b4', '#f7c93c', '#a98ae6', '#ef8a3a', '#ffffff'];
+    function burst() {
+      const cx = 10 + Math.random() * (cv.width - 20), cy = 8 + Math.random() * cv.height * 0.45, c = cols[Math.floor(Math.random() * cols.length)];
+      for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, v = 12 + Math.random() * 10; parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, c }); }
+      CV.sfx('boom');
+    }
+    let last = performance.now();
+    function frame(now) {
+      if (!alive) return;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      if (cv.width !== Math.ceil(cv.clientWidth / 4)) size();
+      x.clearRect(0, 0, cv.width, cv.height);
+      for (const s of stars) { x.fillStyle = `rgba(255,250,220,${0.4 + 0.6 * Math.abs(Math.sin(t * 2 + s[2] * 9))})`; x.fillRect(Math.floor(s[0]), Math.floor(s[1]), 1, 1); }
+      x.fillStyle = '#fff2c4'; x.beginPath(); x.arc(cv.width - 30, 22, 9, 0, 7); x.fill();
+      if (Math.random() < dt * 1.3) burst();
+      parts = parts.filter(p => p.l > 0);
+      for (const p of parts) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 10 * dt; p.vx *= 0.985; p.l -= dt * 0.7;
+        x.globalAlpha = Math.max(0, p.l); x.fillStyle = p.c; x.fillRect(Math.floor(p.x), Math.floor(p.y), 1, 1);
+      }
+      x.globalAlpha = 1;
+      raf = requestAnimationFrame(frame);
+    }
+    burst();
+    raf = requestAnimationFrame(frame);
+    return () => { alive = false; cancelAnimationFrame(raf); };
+  };
+
+  ui.h = h; ui.$ = $;
+})();

@@ -1,0 +1,420 @@
+/* CapEdu Valley — процедурная пиксель-графика (все спрайты рисуются кодом) */
+(function () {
+  const CV = (window.CV = window.CV || {});
+
+  const P = (CV.P = {
+    ol: '#2b1a10',
+    grass: '#6dbb4a', grassL: '#86cd5e', grassD: '#5aa63d', grassDD: '#478d32',
+    leaf: '#3f9443', leafL: '#5db352', leafLL: '#7fca62', leafD: '#2d7536',
+    trunk: '#7b4a28', trunkD: '#5a3319', trunkL: '#9a6136',
+    path: '#e3bd80', pathL: '#efcf98', pathD: '#c99f63', pathDD: '#a98048',
+    stone: '#cfc9bd', stoneL: '#e7e2d8', stoneD: '#a39c8f', stoneDD: '#7f786d',
+    water: '#4ea9e6', waterL: '#93d3f7', waterD: '#3a8fd2', waterDD: '#2a6fae',
+    soil: '#7a4e2d', soilL: '#8f5f38', soilD: '#5f3b20', soilW: '#5b3a22', soilWD: '#40260f',
+    wood: '#c9792f', woodL: '#e29a4f', woodD: '#965622', woodDD: '#6e3e18',
+    wall: '#f2ddb0', wallL: '#fbeccb', wallD: '#d6ba86',
+    paper: '#fbe7b5', cream: '#fff4d6',
+    red: '#d9483b', redD: '#a83429', brick: '#b8503a',
+    yellow: '#f7c93c', yellowD: '#e09a1f', yellowL: '#ffe57a',
+    purple: '#8b66d4', purpleD: '#6a48b0', purpleL: '#a98ae6',
+    teal: '#2fa89a', tealD: '#1f8277', tealL: '#4cc4b4',
+    pink: '#e8628f', pinkD: '#c24470', pinkL: '#f28fb0',
+    orange: '#ef8a3a', orangeD: '#c96a22', orangeL: '#f7a95f',
+    blue: '#4a7fd0', blueD: '#355fa8', glass: '#86ccf2', glassL: '#c9ecff',
+    white: '#ffffff', skin: '#f3c49a', skinD: '#d99d70',
+  });
+
+  function mk(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    return [c, x];
+  }
+  function rng(seed) {
+    let s = (seed * 2654435761) >>> 0 || 1;
+    return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  }
+  function R(x, X, Y, w, h, c) { x.fillStyle = c; x.fillRect(X, Y, w, h); }
+
+  /* обводка: каждый прозрачный пиксель рядом с непрозрачным красится в цвет контура */
+  function outline(c, col) {
+    const x = c.getContext('2d');
+    const w = c.width, h = c.height;
+    const d = x.getImageData(0, 0, w, h).data;
+    const op = (X, Y) => X >= 0 && Y >= 0 && X < w && Y < h && d[(Y * w + X) * 4 + 3] > 100;
+    x.fillStyle = col || P.ol;
+    for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) {
+      if (op(X, Y)) continue;
+      if (op(X + 1, Y) || op(X - 1, Y) || op(X, Y + 1) || op(X, Y - 1)) x.fillRect(X, Y, 1, 1);
+    }
+    return c;
+  }
+
+  function art(rows, map, w, h) {
+    w = w || 16; h = h || 16;
+    const [c, x] = mk(w, h);
+    const oy = Math.floor((h - rows.length) / 2);
+    const ox = Math.floor((w - Math.max(...rows.map(r => r.length))) / 2);
+    rows.forEach((r, j) => {
+      for (let i = 0; i < r.length; i++) { const col = map[r[i]]; if (col) R(x, ox + i, oy + j, 1, 1, col); }
+    });
+    return outline(c);
+  }
+
+  function mirror(src) {
+    const [c, x] = mk(src.width, src.height);
+    x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0);
+    return c;
+  }
+
+  CV.gfx = { mk, rng, R, outline, art, mirror };
+
+  /* ---------- иконки 16×16 ---------- */
+  const M = {
+    g: P.leafL, G: P.leafD, l: P.leafLL, b: P.soil, B: P.soilD, y: P.yellow, Y: P.yellowD, L: P.yellowL,
+    w: P.white, c: P.cream, p: P.purple, P: P.purpleD, s: P.stoneL, S: P.stoneD, u: P.water, U: P.waterD, v: P.waterL,
+    n: P.wood, N: P.woodD, r: P.red, R: P.redD, k: P.pink, K: P.pinkD, o: P.orange, d: '#3a3346', e: P.glass, t: P.teal,
+  };
+  const ICONS = {
+    seed: ['..........ll', '...ll....lgGl', '..lggl..lgGl.', '...gGGl.gG..', '.....GgGg...', '.......g....', '.......g....', '.......G....', '...bbbbbbbb.', '..bbBbbbbBbb', '.bbbbbbBbbbbb', '.BBBBBBBBBBBB'],
+    drop: ['....u....', '....u....', '...uuu...', '...uvu...', '..uvuuu..', '..uvuuu..', '.uvuuuuu.', '.uvuuuuu.', '.uuuuuuU.', '.uuuuuuU.', '..uuuuU..', '...UUU...'],
+    pickaxe: ['..sSSSSSSSSs..', '.sSssssssssSs.', 'sS....NN....Ss', 'S.....nN.....S', '......nN......', '......nN......', '......nN......', '......nN......', '......nN......', '......nN......', '......NN......'],
+    chest: ['.nnnnnnnnnnnn.', 'nNNNNNNNNNNNNn', 'nnnnnnnnnnnnnn', 'NNNNNNyyNNNNNN', 'nnnnnnyYnnnnnn', 'nnnnnnnnnnnnnn', 'nnnnnnnnnnnnnn', 'nnnnnnnnnnnnnn', 'NNNNNNNNNNNNNN'],
+    book: ['pppppppppp', 'pccccccccp', 'pcPPPPPPcp', 'pccccccccp', 'pcPPPPPccp', 'pccccccccp', 'pcPPPPPPcp', 'pccccccccp', 'pccccccccp', 'pccccccccp', 'pppppppppp'],
+    sunflower: ['....yyy....', '..yyYyYyy..', '.yyYBBBYyy.', '.yYBBbBBYy.', '.yyBBBBByy.', '..yyYyYyy..', '....yyy....', '.....g.....', '...lggg....', '..lgGg..ll.', '.....gGgg..', '.....g.....', '...bbbbbb..'],
+    phone: ['.kkkkkkkk.', 'kkddddddkk', 'kdeeeeeedk', 'kdevvvvedk', 'kdeeeeeedk', 'kdevvvvedk', 'kdeeeeeedk', 'kdeeeeeedk', 'kkddddddkk', 'kkkkwwkkkk', '.kkkkkkkk.'],
+    coin: ['...yyyyyy...', '..yYYYYYYy..', '.yYLLLLLLYy.', '.yYLYYYLLYy.', '.yYLYLLLLYy.', '.yYLYLLLLYy.', '.yYLYYYLLYy.', '.yYLLLLLLYy.', '..yYYYYYYy..', '...yyyyyy...'],
+    star: ['.......y.......', '......yyy......', '......yLy......', 'yyyyyyyLyyyyyyy', '.yyyyLLLLLyyyy.', '..yyyyyyyyyyy..', '...yyyyyyyyy...', '...yyyyYyyyy...', '..yyyyY.Yyyyy..', '..yyyY...Yyyy..', '.yyY.......Yyy.', '.y...........y.'],
+    bolt: ['.....yy', '....yy.', '...yyy.', '..yyy..', '.yyyyyy', '....yy.', '...yy..', '..yy...', '.yy....', '.y.....'],
+    rocket: ['.....r.....', '....rrr....', '....www....', '...wwwww...', '...wuuuw...', '...wuvuw...', '...wwwww...', '...wwwww...', '..rwwwwwr..', '.rrwwwwwrr.', '.rr.ooo.rr.', '.....y.....'],
+    gem: ['..ttttt..', '.tvvtttt.', 'tvttttttt', '.ttttttt.', '..ttttt..', '...ttt...', '....t....'],
+  };
+  CV.icons = {};
+  for (const k in ICONS) CV.icons[k] = art(ICONS[k].map(r => r.replace(/ /g, '.')), M);
+  CV.iconURL = {};
+  for (const k in CV.icons) CV.iconURL[k] = CV.icons[k].toDataURL();
+
+  /* ---------- тайлы ---------- */
+  function noise(x, X, Y, w, h, cols, n, r) {
+    for (let i = 0; i < n; i++) R(x, X + Math.floor(r() * w), Y + Math.floor(r() * h), 1, 1, cols[Math.floor(r() * cols.length)]);
+  }
+  CV.tiles = {
+    grass(x, X, Y, seed) {
+      const r = rng(seed);
+      R(x, X, Y, 16, 16, P.grass);
+      noise(x, X, Y, 16, 16, [P.grassL, P.grassD], 7, r);
+      const v = r();
+      if (v < 0.35) { // пучок травы
+        const a = X + 2 + Math.floor(r() * 11), b = Y + 3 + Math.floor(r() * 10);
+        R(x, a, b, 1, 2, P.grassDD); R(x, a + 2, b - 1, 1, 3, P.grassDD); R(x, a + 1, b + 1, 1, 1, P.grassD);
+      } else if (v < 0.43) { // цветочек
+        const a = X + 3 + Math.floor(r() * 10), b = Y + 3 + Math.floor(r() * 10);
+        const fc = [P.white, P.yellow, P.pinkL, '#b9a6ff'][Math.floor(r() * 4)];
+        R(x, a - 1, b, 3, 1, fc); R(x, a, b - 1, 1, 3, fc); R(x, a, b, 1, 1, P.yellowD); R(x, a, b + 2, 1, 1, P.grassDD);
+      } else if (v < 0.5) { // светлые стебельки
+        const a = X + 2 + Math.floor(r() * 12), b = Y + 3 + Math.floor(r() * 10);
+        R(x, a, b, 1, 2, P.grassL); R(x, a + 2, b, 1, 2, P.grassL);
+      }
+    },
+    path(x, X, Y, seed) {
+      const r = rng(seed);
+      R(x, X, Y, 16, 16, P.path);
+      noise(x, X, Y, 16, 16, [P.pathL, P.pathD, P.pathD], 9, r);
+    },
+    cobble(x, X, Y) {
+      R(x, X, Y, 16, 16, P.stoneD);
+      const ty = Math.floor(Y / 16), tx = Math.floor(X / 16);
+      for (let row = 0; row < 3; row++) {
+        const h = row === 2 ? 5 : 5, y0 = Y + row * 5 + (row === 2 ? 1 : 0);
+        const off = ((row + ty * 3) % 2) * 4;
+        for (let i = -1; i < 3; i++) {
+          const x0 = X + i * 8 + off;
+          const a = Math.max(X, x0 + 1), b = Math.min(X + 16, x0 + 8);
+          if (b - a < 1) continue;
+          R(x, a, y0 + 1, b - a, h - 1, P.stone);
+          R(x, a, y0 + 1, b - a, 1, P.stoneL);
+          R(x, a, y0 + h - 1, b - a, 1, P.stoneD);
+          if ((i + row + tx) % 3 === 0) R(x, a + 1, y0 + 2, 1, 1, P.stoneL);
+        }
+      }
+    },
+    water(x, X, Y, seed) {
+      const r = rng(seed);
+      R(x, X, Y, 16, 16, P.water);
+      for (let i = 0; i < 2; i++) { const a = X + 2 + Math.floor(r() * 10), b = Y + 3 + Math.floor(r() * 10); R(x, a, b, 3, 1, P.waterL); }
+      noise(x, X, Y, 16, 16, [P.waterD], 4, r);
+    },
+  };
+
+  /* ---------- грядка ---------- */
+  function plot(wet) {
+    const [c, x] = mk(16, 16);
+    R(x, 0, 0, 16, 16, P.ol);
+    R(x, 1, 1, 14, 14, wet ? P.soilW : P.soil);
+    for (let j = 0; j < 4; j++) {
+      R(x, 2, 3 + j * 3, 12, 1, wet ? P.soilWD : P.soilD);
+      R(x, 2, 4 + j * 3, 12, 1, wet ? P.soil : P.soilL);
+    }
+    return c;
+  }
+  CV.spr = { plotDry: plot(false), plotWet: plot(true) };
+
+  /* ---------- деревья, кусты, камни ---------- */
+  function shadeLeaf(t) { return t < -0.6 ? P.leafLL : t < -0.15 ? P.leafL : t < 0.45 ? P.leaf : P.leafD; }
+  function makeTree(seed) {
+    const [c, x] = mk(34, 42);
+    const r = rng(seed);
+    R(x, 14, 24, 6, 15, P.trunk); R(x, 18, 24, 2, 15, P.trunkD); R(x, 14, 24, 1, 15, P.trunkL);
+    R(x, 12, 37, 3, 2, P.trunk); R(x, 19, 37, 3, 2, P.trunkD);
+    const k = r() * 2 - 1;
+    const circ = [[17, 14, 12], [9.5 + k, 19, 7.5], [24.5 + k, 19, 7.5], [17, 8, 9], [17, 21, 8.5]];
+    for (let Y = 1; Y < 31; Y++) for (let X = 1; X < 33; X++) {
+      if (!circ.some(([cx, cy, cr]) => (X - cx) ** 2 + (Y - cy) ** 2 <= cr * cr)) continue;
+      let t = ((X - 17) * 0.55 + (Y - 11) * 0.85) / 13 + (r() - 0.5) * 0.45;
+      if (Y > 26) t += 0.5;
+      R(x, X, Y, 1, 1, shadeLeaf(t));
+    }
+    // светлые «листики»
+    for (let i = 0; i < 9; i++) {
+      const a = 7 + Math.floor(r() * 16), b = 4 + Math.floor(r() * 14);
+      if ((a - 17) * 0.55 + (b - 11) * 0.85 < 4) { R(x, a, b, 2, 1, P.leafLL); R(x, a + 1, b + 1, 1, 1, P.leafL); }
+    }
+    return outline(c);
+  }
+  function makeBush(seed) {
+    const [c, x] = mk(18, 15);
+    const r = rng(seed);
+    const circ = [[9, 7, 5.5], [5, 9.5, 4], [13, 9.5, 4]];
+    for (let Y = 1; Y < 14; Y++) for (let X = 1; X < 17; X++) {
+      if (!circ.some(([cx, cy, cr]) => (X - cx) ** 2 + (Y - cy) ** 2 <= cr * cr)) continue;
+      R(x, X, Y, 1, 1, shadeLeaf(((X - 9) * 0.5 + (Y - 6) * 0.9) / 6 + (r() - 0.5) * 0.4));
+    }
+    if (r() < 0.5) { R(x, 6, 5, 1, 1, P.red); R(x, 11, 8, 1, 1, P.red); }
+    return outline(c);
+  }
+  function makeRock(seed) {
+    const [c, x] = mk(14, 11);
+    const r = rng(seed);
+    for (let Y = 1; Y < 10; Y++) for (let X = 1; X < 13; X++) {
+      const d = ((X - 6.5) / 6) ** 2 + ((Y - 6) / 4.6) ** 2;
+      if (d > 1) continue;
+      const t = ((X - 6.5) * 0.5 + (Y - 5) * 0.9) / 5 + (r() - 0.5) * 0.3;
+      R(x, X, Y, 1, 1, t < -0.4 ? P.stoneL : t < 0.4 ? P.stone : P.stoneD);
+    }
+    return outline(c);
+  }
+  CV.spr.trees = [makeTree(3), makeTree(11), makeTree(27)];
+  CV.spr.bushes = [makeBush(5), makeBush(9)];
+  CV.spr.rocks = [makeRock(4), makeRock(8)];
+
+  /* ---------- здания ---------- */
+  function makeHouse(o) {
+    const [c, x] = mk(96, 90);
+    // труба
+    R(x, 69, 4, 10, 16, P.brick); R(x, 67, 3, 14, 3, P.redD); R(x, 70, 7, 2, 10, '#cf6a52');
+    // крыша-трапеция с черепицей
+    for (let y = 10; y < 47; y++) {
+      const t = (y - 10) / 36;
+      const l = Math.round(15 - t * 12), rr = 96 - l;
+      const band = Math.floor((y - 10) / 6), inb = (y - 10) % 6;
+      for (let X = l; X < rr; X++) {
+        let col = o.roof;
+        if (inb === 0) col = o.roofL;
+        if (inb === 5) col = o.roofD;
+        if (inb > 0 && (X + (band % 2) * 5) % 10 === 0) col = o.roofD;
+        R(x, X, y, 1, 1, col);
+      }
+    }
+    R(x, 3, 45, 90, 2, o.roofD);
+    // стена
+    if (o.stone) {
+      R(x, 10, 47, 76, 35, P.stone);
+      for (let j = 0; j < 7; j++) {
+        const y = 47 + j * 5;
+        R(x, 10, y + 4, 76, 1, P.stoneD);
+        for (let X = 10 + (j % 2) * 6; X < 86; X += 12) { R(x, X, y, 1, 4, P.stoneD); R(x, X + 1, y, 10, 1, P.stoneL); }
+      }
+    } else {
+      R(x, 10, 47, 76, 35, P.wall);
+      for (let y = 52; y < 82; y += 6) R(x, 10, y, 76, 1, P.wallD);
+      R(x, 10, 47, 76, 2, P.wallD);
+    }
+    R(x, 8, 80, 80, 4, P.stoneD); R(x, 8, 80, 80, 1, P.stone);
+    // окна
+    for (const wx of [17, 63]) {
+      R(x, wx - 1, 54, 18, 16, P.ol); R(x, wx, 55, 16, 14, P.white);
+      R(x, wx + 2, 57, 12, 10, P.glass); R(x, wx + 7, 57, 2, 10, P.white); R(x, wx + 2, 61, 12, 2, P.white);
+      R(x, wx + 3, 58, 2, 1, P.glassL); R(x, wx + 3, 59, 1, 1, P.glassL);
+      R(x, wx - 1, 70, 18, 2, o.stone ? P.stoneDD : P.woodD);
+    }
+    // дверь
+    R(x, 37, 55, 22, 27, P.ol);
+    if (o.mine) {
+      R(x, 38, 56, 20, 26, '#191320');
+      R(x, 38, 56, 20, 2, P.woodD); R(x, 38, 56, 2, 26, P.woodD); R(x, 56, 56, 2, 26, P.woodD);
+    } else {
+      R(x, 38, 56, 20, 26, P.woodD);
+      for (let X = 38; X < 58; X += 4) R(x, X, 56, 1, 26, P.woodDD);
+      R(x, 47, 56, 2, 26, P.ol);
+      R(x, 44, 68, 2, 2, P.yellow); R(x, 50, 68, 2, 2, P.yellow);
+    }
+    R(x, 34, 82, 28, 4, P.stoneL); R(x, 34, 85, 28, 1, P.stoneD);
+    // вывеска на крыше
+    R(x, 37, 17, 22, 22, P.ol); R(x, 38, 18, 20, 20, P.paper); R(x, 39, 19, 18, 18, P.cream);
+    if (o.sign) x.drawImage(o.sign, 40, 20);
+    outline(c);
+    return c;
+  }
+  CV.spr.library = makeHouse({ roof: P.purple, roofL: P.purpleL, roofD: P.purpleD, sign: CV.icons.book });
+  CV.spr.mine = makeHouse({ roof: P.teal, roofL: P.tealL, roofD: P.tealD, sign: CV.icons.pickaxe, stone: true, mine: true });
+  CV.spr.workshop = makeHouse({ roof: P.pink, roofL: P.pinkL, roofD: P.pinkD, sign: CV.icons.phone });
+  CV.spr.cottage = makeHouse({ roof: '#e9733a', roofL: '#f6995d', roofD: '#c35824', sign: CV.icons.seed });
+  CV.spr.menuLib = makeHouse({ roof: '#8a68d8', roofL: '#a98ae6', roofD: '#6a48b0', sign: CV.icons.book });
+
+  /* ---------- фонтан с ракетой ---------- */
+  (function () {
+    const [c, x] = mk(58, 52);
+    const ell = (cx, cy, rx, ry, col) => {
+      for (let Y = Math.floor(cy - ry); Y <= cy + ry; Y++) for (let X = Math.floor(cx - rx); X <= cx + rx; X++)
+        if (((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 <= 1) R(x, X, Y, 1, 1, typeof col === 'function' ? col(X, Y) : col);
+    };
+    ell(29, 40, 25, 10, (X, Y) => (Y > 43 ? P.stoneD : P.stone));
+    ell(29, 38.5, 21, 7, P.stoneDD);
+    ell(29, 39, 20, 6.4, (X, Y) => ((X + Y) % 7 === 0 ? P.waterL : P.water));
+    R(x, 26, 20, 7, 20, P.stone); R(x, 26, 20, 2, 20, P.stoneL); R(x, 31, 20, 2, 20, P.stoneD);
+    ell(29, 21, 9, 3, P.stone); ell(29, 20.5, 7, 1.8, P.water);
+    // ракета
+    R(x, 26, 5, 7, 13, P.white); R(x, 31, 5, 2, 13, P.stoneL);
+    R(x, 27, 2, 5, 3, P.red); R(x, 28, 0, 3, 2, P.red);
+    R(x, 28, 8, 3, 3, P.waterD); R(x, 28, 8, 1, 1, P.glassL);
+    R(x, 24, 13, 2, 5, P.red); R(x, 33, 13, 2, 5, P.red);
+    R(x, 28, 18, 3, 2, P.orange);
+    CV.spr.fountain = outline(c);
+  })();
+
+  /* ---------- забор, сундук, доска объявлений ---------- */
+  (function () {
+    let [c, x] = mk(16, 18);
+    for (const px of [1, 9]) { R(x, px, 4, 5, 12, P.wood); R(x, px + 1, 3, 3, 1, P.wood); R(x, px + 4, 4, 1, 12, P.woodD); R(x, px, 4, 1, 12, P.woodL); }
+    R(x, 0, 7, 16, 2, P.woodD); R(x, 0, 12, 16, 2, P.woodD);
+    CV.spr.fenceH = outline(c);
+    [c, x] = mk(16, 18);
+    R(x, 6, 2, 5, 15, P.wood); R(x, 7, 1, 3, 1, P.wood); R(x, 10, 2, 1, 15, P.woodD); R(x, 6, 2, 1, 15, P.woodL);
+    R(x, 6, 9, 5, 1, P.woodDD);
+    CV.spr.fenceV = outline(c);
+    [c, x] = mk(20, 18);
+    R(x, 2, 4, 16, 12, P.wood); R(x, 2, 4, 16, 3, P.woodL); R(x, 2, 8, 16, 1, P.woodDD); R(x, 2, 13, 16, 1, P.woodD);
+    R(x, 8, 7, 4, 4, P.yellow); R(x, 9, 9, 2, 1, P.yellowD);
+    CV.spr.chest = outline(c);
+    [c, x] = mk(30, 26);
+    R(x, 4, 14, 3, 11, P.woodD); R(x, 23, 14, 3, 11, P.woodD);
+    R(x, 1, 2, 28, 16, P.wood); R(x, 3, 4, 24, 12, P.woodD);
+    R(x, 5, 5, 9, 10, P.cream); R(x, 16, 5, 9, 7, P.paper); R(x, 6, 7, 6, 1, P.stoneD); R(x, 6, 9, 5, 1, P.stoneD); R(x, 17, 7, 6, 1, P.stoneD);
+    R(x, 9, 4, 2, 2, P.red); R(x, 19, 4, 2, 2, P.blue);
+    CV.spr.board = outline(c);
+  })();
+
+  /* ---------- растения: 5 стадий ---------- */
+  CV.spr.crops = (function () {
+    const out = [];
+    for (let s = 0; s < 5; s++) {
+      const [c, x] = mk(16, 26);
+      const base = 22;
+      if (s === 0) { R(x, 5, base - 2, 6, 2, P.soilD); R(x, 6, base - 3, 1, 1, P.pathL); R(x, 9, base - 3, 1, 1, P.pathL); }
+      if (s >= 1) {
+        const top = [0, 17, 12, 7, 8][s];
+        R(x, 7, top, 2, base - top, P.leafD); R(x, 7, top, 1, base - top, P.leafL);
+        const leaf = (lx, ly, dir) => { R(x, lx, ly, 3, 2, P.leafL); R(x, lx + (dir > 0 ? 2 : 0), ly - 1, 1, 1, P.leafLL); R(x, lx, ly + 1, 3, 1, P.leaf); };
+        if (s === 1) { leaf(3, 16, -1); leaf(10, 15, 1); }
+        if (s >= 2) { leaf(3, base - 4, -1); leaf(10, base - 6, 1); leaf(3, base - 9, -1); }
+        if (s >= 3) { leaf(10, base - 11, 1); }
+        if (s === 3) { R(x, 6, 4, 4, 4, P.leaf); R(x, 7, 3, 2, 1, P.yellow); R(x, 7, 5, 2, 1, P.leafL); }
+        if (s === 4) {
+          for (let Y = 0; Y < 13; Y++) for (let X = 1; X < 15; X++) {
+            const d = Math.hypot(X - 8, Y - 6.5);
+            if (d <= 6.3) R(x, X, Y, 1, 1, d < 2.8 ? ((X + Y) % 2 ? '#7a4a1e' : '#5c3414') : d < 4.5 ? P.yellow : ((X + Y) % 2 ? P.yellowD : P.yellow));
+          }
+          R(x, 6, 4, 1, 1, '#a0682c');
+        }
+      }
+      out.push(outline(c));
+    }
+    return out;
+  })();
+
+  /* ---------- персонажи ---------- */
+  function drawChar(x, dir, fr, p) {
+    const o = 1; // отступ под контур
+    const r = (X, Y, w, h, c) => R(x, X + o, Y + o, w, h, c);
+    const step = fr === 1 ? 1 : fr === 2 ? -1 : 0;
+    if (dir === 0 || dir === 3) {
+      // ноги
+      r(4, 18, 8, 2, p.pants);
+      const lL = step === 1 ? 1 : 2, lR = step === -1 ? 1 : 2;
+      r(4, 20, 3, lL, p.pants); r(9, 20, 3, lR, p.pants);
+      r(4, 20 + lL, 3, 2, p.boots); r(9, 20 + lR, 3, 2, p.boots);
+      // тело
+      r(4, 13, 8, 6, p.shirt); r(4, 17, 8, 1, p.shirtD); r(4, 13, 1, 5, p.shirtL || p.shirt);
+      const aL = step === 1 ? -1 : step === -1 ? 1 : 0;
+      r(2, 14 + aL, 2, 2, p.shirt); r(2, 16 + aL, 2, 2, P.skin);
+      r(12, 14 - aL, 2, 2, p.shirt); r(12, 16 - aL, 2, 2, P.skin);
+      // голова
+      if (dir === 0) {
+        r(3, 4, 10, 9, P.skin);
+        r(2, 1, 12, 4, p.hair); r(2, 5, 2, p.long ? 9 : 4, p.hair); r(12, 5, 2, p.long ? 9 : 4, p.hair);
+        r(4, 5, 3, 1, p.hair); r(9, 5, 2, 1, p.hair); r(3, 1, 10, 1, p.hairL || p.hair);
+        r(5, 8, 1, 2, P.ol); r(10, 8, 1, 2, P.ol);
+        r(4, 10, 1, 1, '#f0a090'); r(11, 10, 1, 1, '#f0a090');
+        r(7, 11, 2, 1, P.skinD);
+        r(5, 12, 6, 1, P.skinD);
+      } else {
+        r(2, 1, 12, 12, p.hair); r(3, 1, 10, 1, p.hairL || p.hair);
+        r(4, 4, 1, 6, p.hairD); r(8, 3, 1, 7, p.hairD); r(11, 5, 1, 5, p.hairD);
+        if (p.long) r(3, 12, 10, 2, p.hair);
+        r(5, 12, 6, 1, P.skinD);
+      }
+    } else { // в профиль, смотрит влево
+      if (step === 0) {
+        r(5, 18, 6, 2, p.pants); r(6, 20, 4, 2, p.pants); r(5, 22, 5, 2, p.boots);
+      } else {
+        r(5, 18, 6, 2, p.pants);
+        const a = step === 1;
+        r(a ? 4 : 5, 20, 2, 2, p.pants); r(a ? 9 : 8, 20, 2, 2, p.pants);
+        r(a ? 3 : 4, 22, 3, 2, p.boots); r(a ? 9 : 8, 22, 3, 2, p.boots);
+      }
+      r(5, 13, 6, 6, p.shirt); r(5, 17, 6, 1, p.shirtD);
+      const ax = step === 1 ? 6 : step === -1 ? 8 : 7;
+      r(ax, 14, 2, 2, p.shirtD); r(ax, 16, 2, 2, P.skin);
+      r(3, 3, 10, 10, P.skin);
+      r(3, 1, 11, 4, p.hair); r(8, 4, 6, p.long ? 10 : 6, p.hair); r(4, 1, 9, 1, p.hairL || p.hair);
+      r(3, 5, 2, 1, p.hair);
+      r(4, 8, 1, 2, P.ol); r(2, 9, 1, 1, P.skin); r(4, 11, 1, 1, '#f0a090');
+      r(5, 12, 4, 1, P.skinD);
+    }
+  }
+  CV.makeCharacter = function (p) {
+    const frames = [[], [], [], []];
+    for (const d of [0, 1, 3]) for (let f = 0; f < 3; f++) {
+      const [c, x] = mk(18, 26);
+      drawChar(x, d, f, p);
+      frames[d][f] = outline(c);
+    }
+    for (let f = 0; f < 3; f++) frames[2][f] = mirror(frames[1][f]);
+    return frames;
+  };
+  CV.PALS = {
+    player: { hair: '#7a4521', hairL: '#93582c', hairD: '#5a3016', shirt: P.orange, shirtD: P.orangeD, shirtL: P.orangeL, pants: '#3f63b8', boots: '#5a3319' },
+    aidar: { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: P.purple, shirtD: P.purpleD, shirtL: P.purpleL, pants: '#34508f', boots: '#3d2414' },
+    madina: { hair: '#2e1a10', hairL: '#4a2c1a', hairD: '#1a0e07', shirt: '#f2b632', shirtD: '#d08f1a', pants: '#5a7a3a', boots: '#4a2c16', long: true },
+    erlan: { hair: '#1f1712', hairL: '#3a2c22', hairD: '#0e0a07', shirt: P.teal, shirtD: P.tealD, shirtL: P.tealL, pants: '#3a3f4f', boots: '#2a1a10' },
+    asel: { hair: '#8a4a26', hairL: '#a8643a', hairD: '#63331a', shirt: P.pink, shirtD: P.pinkD, shirtL: P.pinkL, pants: '#46508a', boots: '#4a2c16', long: true },
+  };
+  CV.chars = {};
+  for (const k in CV.PALS) CV.chars[k] = CV.makeCharacter(CV.PALS[k]);
+  CV.portraitURL = function (k) {
+    const [c, x] = mk(26, 26);
+    x.drawImage(CV.chars[k][0][0], 4, 0);
+    return c.toDataURL();
+  };
+})();
