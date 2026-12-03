@@ -209,8 +209,11 @@
     $('[data-s=sound]', m.el).onclick = () => { st.sound = !st.sound; CV.saveSettings(); sync(); CV.sfx('click'); };
     $('[data-s=touch]', m.el).onclick = () => { st.touch = { auto: 'on', on: 'off', off: 'auto' }[st.touch]; CV.saveSettings(); sync(); CV.game.updateTouch(); CV.sfx('click'); };
     $('[data-s=reset]', m.el).onclick = () => {
-      if (!confirm('Удалить сохранение и начать заново?')) return;
-      CV.clearSave(); ui.closeAll(); CV.game.toMenu();
+      CV.sfx('click');
+      const c = ui.open('ask', `<h3 class="px">Сбросить прогресс?</h3><p>Сохранение будет удалено, игра начнётся заново.</p>
+        <div class="row2"><button class="btn px" data-n>Отмена</button><button class="btn danger px" data-y>Сбросить</button></div>`);
+      $('[data-n]', c.el).onclick = () => ui.close(c);
+      $('[data-y]', c.el).onclick = () => { CV.clearSave(); CV.state = null; ui.closeAll(); CV.game.toMenu(); };
     };
     $('[data-close]', m.el).onclick = () => ui.close(m);
   };
