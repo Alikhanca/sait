@@ -9,6 +9,9 @@
     backend: { name: 'Backend', color: '#2fa89a', icon: 'pickaxe', desc: 'Ты любишь, когда система работает надёжно — строй серверы, API и базы данных' },
     mobile: { name: 'Mobile', color: '#e8628f', icon: 'phone', desc: 'Ты думаешь о людях с телефоном в руке — создавай мобильные приложения' },
     fullstack: { name: 'Fullstack', color: '#f2b632', icon: 'rocket', desc: 'Тебе интересно всё сразу — собирай продукт целиком, от сервера до экрана' },
+    // бонусные зоны: опыт идёт в CS50 (отладка) и Backend (SQL), но у ментора своя метка
+    qa: { name: 'QA', color: '#6aa83a', icon: 'bug', desc: '' },
+    data: { name: 'SQL', color: '#4a7fd0', icon: 'chart', desc: '' },
   };
 
   CV.ITEMS = {
@@ -41,6 +44,7 @@
       talked: {},
       demoDone: false,
       code: {}, codeLevel: 0, gardenCode: '',
+      bonus: { qa: 0, sql: 0 }, secret: false,
       player: { x: 25 * 16, y: 23 * 16, dir: 0 },
       played: 0,
     };
@@ -104,7 +108,8 @@
     return true;
   };
   CV.fullstackOpen = () => { const p = CV.state.projects; return p.cs50 > 0 && p.frontend > 0 && p.backend > 0 && p.mobile > 0; };
-  CV.totalProjects = () => { const p = CV.state.projects; return p.cs50 + p.frontend + p.backend + p.mobile + (CV.state.demoDone ? 1 : 0); };
+  CV.bonus = () => { const s = CV.state; s.bonus = s.bonus || { qa: 0, sql: 0 }; return s.bonus; };
+  CV.totalProjects = () => { const p = CV.state.projects, b = CV.bonus(); return p.cs50 + p.frontend + p.backend + p.mobile + b.qa + b.sql + (CV.state.demoDone ? 1 : 0); };
   CV.strongest = function () {
     const xp = CV.state.xp;
     let best = 'cs50';
@@ -123,6 +128,9 @@
       { t: 'Почини сервер в шахте', d: s.projects.backend > 0 },
       { t: 'Собери приложение в мастерской', d: s.projects.mobile > 0 },
       { t: 'Demo Day на площади', d: s.demoDone, lock: !CV.fullstackOpen() },
+      { t: 'Найди баги в Лаборатории тестов', d: CV.bonus().qa > 0, extra: true },
+      { t: 'Напиши SQL-запрос в Офисе аналитики', d: CV.bonus().sql > 0, extra: true },
+      { t: 'Найди тайник в лесу', d: !!s.secret, extra: true },
     ];
   };
 

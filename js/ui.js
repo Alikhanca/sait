@@ -70,10 +70,12 @@
         </div>
         <div class="hud-bottom"><div class="panel hotbar" id="hotbar"></div></div>
         <div class="hud-buttons">
+          <button class="hbtn px" id="btn-map" title="Карта (M)">M</button>
           <button class="hbtn" id="btn-bag" title="Рюкзак (I)">${icon('chest')}</button>
           <button class="hbtn px" id="btn-pause" title="Меню (Esc)">II</button>
         </div>`;
       $('#btn-bag').onclick = () => { CV.sfx('click'); ui.inventory(); };
+      $('#btn-map').onclick = () => { CV.sfx('click'); CV.game.showMap(); };
       $('#btn-pause').onclick = () => { CV.sfx('click'); ui.pause(); };
       $('#h-qpanel').onclick = () => $('#h-qpanel').classList.toggle('collapsed');
       this.update();
@@ -88,8 +90,10 @@
       e.className = s.energy < 25 ? 'low' : '';
       $('#h-coins').textContent = fmt(s.coins);
       $('#h-stars').textContent = fmt(s.stars);
-      const q = CV.quests();
-      $('#h-quests').innerHTML = q.map(x => `<li class="${x.d ? 'done' : ''} ${x.lock ? 'lock' : ''}"><i></i>${esc(x.t)}</li>`).join('');
+      const q = CV.quests(), todo = q.filter(x => !x.d), done = q.length - todo.length;
+      $('#h-quests').innerHTML = todo.slice(0, 5).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
+        + (todo.length > 5 ? `<li class="more">и ещё ${todo.length - 5}…</li>` : '')
+        + `<li class="count">Выполнено: ${done} из ${q.length}</li>`;
       const hb = $('#hotbar');
       let html = '';
       for (let i = 0; i < 8; i++) {
@@ -199,7 +203,7 @@
       <label class="row"><span>Сенсорное управление</span><button class="btn px" data-s="touch"></button></label>
       <label class="row"><span>Прогресс</span><button class="btn px danger" data-s="reset">Сбросить</button></label>
       <div class="keys"><b class="px">Управление</b>
-        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>Esc</kbd> — меню</p></div>
+        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>Esc</kbd> — меню</p></div>
       <button class="btn green px" data-close>Готово</button>`);
     const sync = () => {
       $('[data-s=sound]', m.el).textContent = st.sound ? 'Вкл' : 'Выкл';

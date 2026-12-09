@@ -29,6 +29,8 @@
     { id: 'madina', name: 'Ментор Мадина', tag: 'frontend', x: 146, y: 298, bg: '#fbd9b0' },
     { id: 'erlan', name: 'Ментор Ерлан', tag: 'backend', x: 662, y: 216, bg: '#c6ece6' },
     { id: 'asel', name: 'Ментор Асель', tag: 'mobile', x: 588, y: 416, bg: '#f9cfe0' },
+    { id: 'daniyar', name: 'Ментор Данияр', tag: 'qa', x: 978, y: 216, bg: '#d6efc0' },
+    { id: 'aigerim', name: 'Ментор Айгерим', tag: 'data', x: 274, y: 696, bg: '#cfdcf5' },
   ];
   NPCS.forEach(n => { n.dir = 0; W.solids.push({ x: n.x - 6, y: n.y - 5, w: 12, h: 6 }); });
 
@@ -36,7 +38,7 @@
   const keys = new Set();
   const joy = { x: 0, y: 0 };
   addEventListener('keydown', e => {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (ui.top()) ui.key(e); return; }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) { if (ui.top()) ui.key(e); return; }
     if (ui.top()) { ui.key(e); if (e.key !== 'F5' && e.key !== 'F12') e.preventDefault(); return; }
     if (mode !== 'game') return;
     keys.add(e.code);
@@ -44,6 +46,7 @@
     if (c === 'KeyE' || c === 'Space' || c === 'Enter') { act(); e.preventDefault(); }
     else if (c === 'KeyI' || c === 'Tab') { ui.inventory(); CV.sfx('click'); e.preventDefault(); }
     else if (c === 'Escape') { ui.pause(); CV.sfx('click'); }
+    else if (c === 'KeyM') { showMap(); CV.sfx('click'); }
     else if (/^Digit[1-8]$/.test(c)) { CV.state.sel = +c.slice(5) - 1; CV.sfx('select'); CV.hud.update(); }
     else if (c.startsWith('Arrow')) e.preventDefault();
   });
@@ -92,6 +95,9 @@
     L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: 'Библиотека: задача', act: () => CV.mini.sort() });
     L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Шахта: чинить сервер', act: () => CV.mini.server() });
     L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
+    L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: 'Лаборатория: искать баги', act: () => CV.mini.bug() });
+    L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
+    L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
     L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
     L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: 'Сундук', act: shop });
@@ -238,10 +244,62 @@
       return D(s.projects.backend ? 'Сервер работает, но нагрузка растёт. Подежуришь ещё смену?' : 'В шахте гудят сервера, но сегодня что-то сломалось: запросы падают с ошибками. Поможешь починить? Ответь правильно хотя бы на 4 запроса из 6.', [
         { t: 'Чиню!', fn: () => CV.mini.server() }, { t: 'Позже' }]);
     }
+    if (n.id === 'daniyar') {
+      return D(CV.bonus().qa ? 'Новая сборка — новые баги. Проверишь ещё партию функций?' : 'Я тестировщик. Программисты прислали функции, а тесты падают. Найди строку с ошибкой — сравни, что ждали и что получили.', [
+        { t: 'Ищу баги!', fn: () => CV.mini.bug() }, { t: 'Позже' }]);
+    }
+    if (n.id === 'aigerim') {
+      return D(CV.bonus().sql ? 'Руководству нужны свежие цифры. Соберёшь ещё пару запросов?' : 'В офисе аналитики все ответы лежат в таблице students. Собери SQL-запрос из частей: SELECT, WHERE, ORDER BY и LIMIT — и достань нужные данные.', [
+        { t: 'Пишу запрос!', fn: () => CV.mini.sql() }, { t: 'Позже' }]);
+    }
     if (n.id === 'asel') {
       return D(s.projects.mobile ? 'Дизайнер прислал новый макет. Соберёшь ещё один экран?' : 'В мастерской собираем мобильные приложения. Расставь компоненты экрана в правильном порядке — и приложение готово к релизу.', [
         { t: 'Собираю!', fn: () => CV.mini.app() }, { t: 'Позже' }]);
     }
+  }
+
+  function openSecret() {
+    const s = CV.state;
+    if (s.secret) { ui.toast('Сундук пуст. Ты уже нашёл здесь клад'); return; }
+    s.secret = true;
+    CV.addItem('gem', 3);
+    CV.sfx('win');
+    for (let i = 0; i < 24; i++) particles.push({ x: W.secret.x, y: W.secret.y - 8, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 50, l: 0.9, c: i % 2 ? P.yellow : P.tealL });
+    const r = CV.reward({ stars: 100, coins: 50 });
+    ui.result({ win: true, title: 'Тайник в лесу!', stats: [['3', 'кристалла'], ['50', 'монет']], text: 'Кристаллы можно продать в сундуке у сада. Исследуй долину дальше — она стала больше.', reward: r });
+  }
+
+  /* ---------- карта мира ---------- */
+  function showMap() {
+    if (mode !== 'game') return;
+    const s = CV.state, k = 4;
+    const m = ui.open('worldmap', `<h3 class="px">Карта долины</h3><canvas class="map-cv" width="${CV.MW * k}" height="${CV.MH * k}"></canvas>
+      <div class="map-legend"></div><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
+    const c = m.el.querySelector('canvas'), x = c.getContext('2d');
+    x.imageSmoothingEnabled = true;
+    x.drawImage(W.groundCanvas, 0, 0, c.width, c.height);
+    for (const o of W.objects) if (o.kind === 'tree') { x.fillStyle = 'rgba(45,117,54,.85)'; x.fillRect(Math.round((o.x + 11) / T * k), Math.round((o.y + 20) / T * k), 3, 3); }
+    const zones = [
+      ['library', 'CS50', P.purple], ['mine', 'Backend', P.teal], ['workshop', 'Mobile', P.pink],
+      ['qalab', 'QA', '#6aa83a'], ['office', 'SQL', P.blue],
+    ];
+    for (const [key, , col] of zones) {
+      const b = W.buildings[key];
+      x.fillStyle = P.ol; x.fillRect(b.x / T * k + 1, b.y / T * k + 9, 22, 14);
+      x.fillStyle = col; x.fillRect(b.x / T * k + 2, b.y / T * k + 10, 20, 12);
+    }
+    x.strokeStyle = P.orange; x.lineWidth = 2; x.strokeRect(6 * k, 20 * k, 10 * k, 7 * k);
+    const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
+    if (!s.secret && CV.bonus().qa + CV.bonus().sql > 0) dot(W.secret.x, W.secret.y, '#ffffff', 2);
+    for (const n of NPCS) if (!s.talked[n.id]) dot(n.x, n.y - 8, P.yellow, 2);
+    let blink = true;
+    const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 3); blink = !blink; };
+    drawMe(); const iv = setInterval(drawMe, 400);
+    m.cleanup = () => clearInterval(iv);
+    m.el.querySelector('.map-legend').innerHTML = zones.map(([key, n, col]) => `<span><i style="background:${col}"></i>${CV.esc(W.buildings[key].label)}</span>`).join('')
+      + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
+      + (!s.secret && CV.bonus().qa + CV.bonus().sql > 0 ? `<span><i style="background:#fff"></i>Что-то спрятано в лесу…</span>` : '');
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
   function afterProject(zone) {
@@ -315,7 +373,7 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, player: pl };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl };
 
   /* ---------- обновление ---------- */
   function update(dt) {

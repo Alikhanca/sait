@@ -3,8 +3,8 @@
   const CV = window.CV;
   const { mk, rng } = CV.gfx;
   const T = (CV.T = 16);
-  const MW = (CV.MW = 50), MH = (CV.MH = 34);
-  const GRASS = 0, PATH = 1, COBBLE = 2, WATER = 3;
+  const MW = (CV.MW = 80), MH = (CV.MH = 56);
+  const GRASS = 0, PATH = 1, COBBLE = 2, WATER = 3, DOCK = 4;
 
   const W = (CV.world = {
     ground: new Uint8Array(MW * MH),
@@ -22,7 +22,7 @@
 
   /* ---------- раскладка ---------- */
   for (let y = 1; y < MH - 1; y++) { set(24, y, PATH); set(25, y, PATH); }          // главная вертикальная тропа
-  for (let x = 2; x < MW - 2; x++) { set(x, 16, PATH); set(x, 17, PATH); }         // главная горизонтальная
+  for (let x = 2; x < 67; x++) { set(x, 16, PATH); set(x, 17, PATH); }             // главная горизонтальная, до причала
   for (let y = 13; y < 16; y++) { set(9, y, PATH); set(10, y, PATH); set(38, y, PATH); set(39, y, PATH); } // к библиотеке и шахте
   for (let x = 26; x < 46; x++) { set(x, 25, PATH); set(x, 26, PATH); }            // нижняя тропа к мастерской
   for (let y = 18; y < 28; y++) { set(10, y, PATH); set(11, y, PATH); }            // тропа в сад
@@ -31,9 +31,26 @@
   // пруд
   for (let y = 24; y < 31; y++) for (let x = 16; x < 25; x++)
     if (((x + 0.5 - 20) / 2.9) ** 2 + ((y + 0.5 - 27.5) / 2.0) ** 2 <= 1) set(x, y, WATER);
+  // --- новые земли: восток и юг ---
+  for (let y = 13; y < 16; y++) { set(58, y, PATH); set(59, y, PATH); }            // к лаборатории тестов
+  for (let x = 4; x < 68; x++) { set(x, 44, PATH); set(x, 45, PATH); }             // южная тропа, уходит в лес
+  for (let y = 42; y < 44; y++) { set(14, y, PATH); set(15, y, PATH); }            // к офису аналитики
+  for (let y = 27; y < 44; y++) { set(46, y, PATH); set(47, y, PATH); }            // от мастерской на юг
+  for (let x = 44; x < 48; x++) { set(x, 25, PATH); set(x, 26, PATH); }
+  // большое озеро на востоке
+  for (let y = 2; y < 31; y++) for (let x = 64; x < MW; x++)
+    if (((x + 0.5 - 74.5) / 6.4) ** 2 + ((y + 0.5 - 16) / 11.5) ** 2 <= 1) set(x, y, WATER);
+  // пруд на лугу
+  for (let y = 46; y < 55; y++) for (let x = 4; x < 15; x++)
+    if (((x + 0.5 - 9) / 3.2) ** 2 + ((y + 0.5 - 50.5) / 2.1) ** 2 <= 1) set(x, y, WATER);
   // озерцо у шахты
   for (let y = 3; y < 8; y++) for (let x = 42; x < 48; x++)
     if (((x + 0.5 - 45) / 2.3) ** 2 + ((y + 0.5 - 5) / 1.6) ** 2 <= 1) set(x, y, WATER);
+
+  // причал заходит в озеро
+  for (let x = 67; x < 73; x++) { set(x, 16, DOCK); set(x, 17, DOCK); }
+  const CLEARING = { tx: 70, ty: 45 };       // тайная поляна в лесу
+  const MEADOW = { x0: 2, y0: 46, x1: 23, y1: 54 };
 
   /* ---------- пререндер земли ---------- */
   const [gc, gx] = mk(MW * T, MH * T);
@@ -45,8 +62,26 @@
     else if (t === PATH) CV.tiles.path(gx, X, Y, seed);
     else if (t === COBBLE) CV.tiles.cobble(gx, X, Y);
     else if (t === WATER) CV.tiles.water(gx, X, Y, seed);
-    if (t === GRASS) continue;
-    const same = t === PATH ? v => v === PATH || v === COBBLE : v => v === t;
+    else if (t === DOCK) {
+      gx.fillStyle = P.wood; gx.fillRect(X, Y, 16, 16);
+      for (let k = 0; k < 16; k += 4) { gx.fillStyle = P.woodD; gx.fillRect(X + k, Y, 1, 16); gx.fillStyle = P.woodL; gx.fillRect(X + k + 1, Y, 1, 16); }
+      gx.fillStyle = P.woodDD; gx.fillRect(X, Y + (ty === 16 ? 0 : 15), 16, 1);
+      if (tx % 3 === 0) { gx.fillStyle = P.woodDD; gx.fillRect(X + 1, Y + (ty === 16 ? 1 : 13), 3, 2); }
+      continue;
+    }
+    if (t === GRASS) {
+      if (tx >= MEADOW.x0 && tx <= MEADOW.x1 && ty >= MEADOW.y0 && ty <= MEADOW.y1) { // луг: больше цветов
+        const fr = rng(seed + 5);
+        for (let k = 0; k < 2; k++) {
+          const a = X + 2 + Math.floor(fr() * 12), b = Y + 2 + Math.floor(fr() * 12);
+          const fc = [P.white, P.yellow, P.pinkL, '#b9a6ff', P.orangeL][Math.floor(fr() * 5)];
+          gx.fillStyle = fc; gx.fillRect(a - 1, b, 3, 1); gx.fillRect(a, b - 1, 1, 3);
+          gx.fillStyle = P.yellowD; gx.fillRect(a, b, 1, 1);
+        }
+      }
+      continue;
+    }
+    const same = t === PATH ? v => v === PATH || v === COBBLE : t === WATER ? v => v === WATER || v === DOCK : v => v === t;
     const top = !same(get(tx, ty - 1)), bot = !same(get(tx, ty + 1)), lef = !same(get(tx - 1, ty)), rig = !same(get(tx + 1, ty));
     const R = (a, b, w, h, c) => { gx.fillStyle = c; gx.fillRect(X + a, Y + b, w, h); };
     if (t === WATER) {
@@ -110,6 +145,11 @@
   building('library', 7, 7, CV.spr.library, 'Библиотека · CS50', P.purple);
   building('mine', 36, 7, CV.spr.mine, 'Шахта-серверная · Backend', P.teal);
   building('workshop', 36, 19, CV.spr.workshop, 'Мастерская · Mobile', P.pink);
+  building('qalab', 56, 7, CV.spr.qalab, 'Лаборатория тестов · QA', '#6aa83a');
+  building('office', 12, 37, CV.spr.office, 'Офис аналитики · SQL', P.blue);
+  W.labels.push({ text: 'Озеро', x: 74.5 * T, y: 8 * T, color: P.water });
+  W.labels.push({ text: 'Лес', x: 60 * T, y: 36 * T, color: P.leafD });
+  W.labels.push({ text: 'Луг', x: 18 * T, y: 49 * T, color: P.pink });
   W.labels.push({ text: 'Сад · Frontend', x: 10.9 * T, y: 18.6 * T - 4, color: P.orange });
   W.labels.push({ text: 'Площадь · Fullstack', x: 25 * T, y: 22.3 * T, color: P.yellowD, below: true });
 
@@ -131,6 +171,11 @@
   addObj({ img: CV.spr.terminal, x: W.terminal.x - 9, y: W.terminal.y - 23, sy: W.terminal.y, kind: 'terminal', shadow: 7 });
   solid(W.terminal.x - 7, W.terminal.y - 5, 14, 5);
 
+  // тайник на лесной поляне
+  W.secret = { x: (CLEARING.tx + 1) * T + 8, y: CLEARING.ty * T + 6 };
+  addObj({ img: CV.spr.chest, x: W.secret.x - 10, y: W.secret.y - 15, sy: W.secret.y, kind: 'secret' });
+  solid(W.secret.x - 8, W.secret.y - 8, 16, 7);
+
   // сад: забор и грядки
   const fx0 = 5, fx1 = 16, fy0 = 19, fy1 = 28;
   for (let x = fx0; x <= fx1; x++) for (const y of [fy0, fy1]) {
@@ -146,11 +191,15 @@
 
   // деревья: кайма по краям + несколько внутри
   const r = rng(42);
+  const KEEP = [[198, 216], [146, 298], [662, 216], [588, 416], [978, 216], [274, 696]];
   const occupied = (tx, ty, rad) => {
     for (let y = ty - rad; y <= ty + rad; y++) for (let x = tx - rad; x <= tx + rad; x++) if (get(x, y) !== GRASS) return true;
     for (const b of Object.values(W.buildings)) if (tx * T > b.x - 24 && tx * T < b.x + 120 && ty * T > b.y - 8 && ty * T < b.y + 120) return true;
     if (tx >= fx0 - 1 && tx <= fx1 + 1 && ty >= fy0 - 1 && ty <= fy1 + 1) return true;
     if (Math.abs(tx - 21) < 3 && Math.abs(ty - 13) < 2) return true;
+    if (Math.abs(tx - 7) < 2 && Math.abs(ty - 18) < 2) return true;                       // пульт Код-сада
+    if (Math.hypot(tx - CLEARING.tx, ty - CLEARING.ty) < 4.5) return true;                // поляна
+    if (KEEP.some(([kx, ky]) => Math.abs(tx * T + 8 - kx) < 28 && Math.abs(ty * T + 8 - ky) < 28)) return true; // менторы
     return false;
   };
   const treeAt = (px, py, i) => {
@@ -169,15 +218,28 @@
   }
   const inner = [[4, 5], [15, 5], [19, 8], [30, 8], [33, 12], [4, 12], [16, 12], [46, 12], [20, 21], [30, 21], [33, 29], [44, 30], [3, 24], [27, 31], [20, 3], [31, 3], [46, 20], [14, 31], [8, 31], [40, 29], [47, 9]];
   for (const [tx, ty] of inner) if (!occupied(tx, ty, 1)) treeAt(tx * T + 8, ty * T + 12, ti++);
+  // новые земли: густой лес на юго-востоке и редкие деревья по остальным краям
+  for (let ty = 32; ty < MH - 2; ty += 2) for (let tx = 48; tx < MW - 1; tx += 2) {
+    const jx = Math.floor(r() * 3) - 1, jy = Math.floor(r() * 2);
+    if (r() < 0.86 && !occupied(tx + jx, ty + jy, 1)) treeAt((tx + jx) * T + 8 + Math.floor(r() * 6 - 3), (ty + jy) * T + 12, ti++);
+  }
+  const sparse = [[50, 2, 64, 31], [27, 28, 46, 43], [2, 31, 47, 55]];
+  for (const [x0, y0, x1, y1] of sparse)
+    for (let ty = y0; ty < y1; ty += 3) for (let tx = x0; tx < x1; tx += 3) {
+      const jx = Math.floor(r() * 3) - 1, jy = Math.floor(r() * 3) - 1;
+      if (r() < 0.3 && !occupied(tx + jx, ty + jy, 1)) treeAt((tx + jx) * T + 8, (ty + jy) * T + 12, ti++);
+    }
   // кусты
-  const bushes = [[13, 11], [34, 14], [22, 9], [28, 9], [17, 14], [3, 18], [34, 23], [22, 31], [46, 27], [29, 30], [5, 8], [44, 15]];
+  const bushes = [[13, 11], [34, 14], [22, 9], [28, 9], [17, 14], [3, 18], [34, 23], [22, 31], [46, 27], [29, 30], [5, 8], [44, 15],
+    [53, 12], [62, 11], [52, 22], [63, 27], [20, 40], [32, 47], [40, 38], [6, 41], [26, 52], [16, 47], [44, 52], [36, 33]];
   bushes.forEach(([tx, ty], i) => {
     if (occupied(tx, ty, 0)) return;
     addObj({ img: CV.spr.bushes[i % 2], x: tx * T - 1, y: ty * T, sy: ty * T + 14, kind: 'bush', shadow: 8 });
     solid(tx * T + 2, ty * T + 8, 12, 6);
   });
   // камни (можно разбить киркой)
-  const rocks = [[12, 14], [33, 16], [42, 18], [19, 19], [29, 28], [45, 23], [17, 7], [27, 6], [6, 15], [35, 29]];
+  const rocks = [[12, 14], [33, 16], [42, 18], [19, 19], [29, 28], [45, 23], [17, 7], [27, 6], [6, 15], [35, 29],
+    [54, 19], [61, 24], [51, 9], [30, 39], [9, 38], [38, 48], [20, 53], [57, 41], [64, 49], [3, 30]];
   rocks.forEach(([tx, ty], i) => {
     if (get(tx, ty) !== GRASS) return;
     const rk = { id: i, x: tx * T + 8, y: ty * T + 12 };

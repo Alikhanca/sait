@@ -89,6 +89,9 @@ kbd { font-family: 'Press Start 2P', monospace; font-size: 9px; background: var(
 .hud-quests li.done { opacity: .55; text-decoration: line-through; }
 .hud-quests li.done i { background: var(--green); }
 .hud-quests li.lock { opacity: .55; }
+.hud-quests li.extra i { border-style: dashed; }
+.hud-quests li.more { opacity: .6; padding-left: 19px; }
+.hud-quests li.count { opacity: .6; font-size: 11px; margin-top: 8px; }
 .hud-quests.collapsed ul { display: none; }
 .hud-quests.collapsed h4 { margin: 0; }
 .hud-bottom { position: absolute; left: 0; right: 0; bottom: 18px; display: flex; justify-content: center; pointer-events: none; }
@@ -388,3 +391,56 @@ kbd { font-family: 'Press Start 2P', monospace; font-size: 9px; background: var(
   .btn.big { font-size: 11px; }
 }
 body.touch .hud-buttons { }
+
+/* ---------- QA-лаборатория: найди баг ---------- */
+.modal-wrap.lab { background: linear-gradient(#e9f5df 0 60%, #cfe6bd 60%), #e9f5df; background-image: repeating-linear-gradient(0deg, transparent 0 39px, rgba(106,168,58,.18) 39px 40px), repeating-linear-gradient(90deg, transparent 0 39px, rgba(106,168,58,.18) 39px 40px); }
+.mg-bug .mg-body { justify-content: center; }
+.qa-card { width: min(760px, 100%); padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; }
+.qa-task { margin: 0; font-size: 16px; line-height: 1.45; }
+.qa-test { display: flex; flex-direction: column; gap: 6px; background: #fde4e4; border: 3px solid #c0392b; border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+.qa-test b { color: #c0392b; font-size: 10px; }
+.qa-code { overflow-x: auto; background: #1e2433; border-radius: 10px; padding: 10px 0; display: flex; flex-direction: column; border: 3px solid var(--ol, #3b2a1a); }
+.qa-line { all: unset; cursor: pointer; display: flex; gap: 14px; padding: 5px 14px; color: #e6edf3; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; white-space: pre; transition: background .12s; }
+.qa-line span { color: #6c7a96; min-width: 20px; text-align: right; user-select: none; }
+.qa-line:hover, .qa-line:focus-visible { background: rgba(255,255,255,.09); }
+.qa-line.wrong { background: rgba(220,70,70,.35); cursor: default; }
+.qa-line.right { background: rgba(80,200,110,.38); box-shadow: inset 4px 0 #50c86e; }
+.qa-why { margin: 0; min-height: 1.4em; font-size: 15px; line-height: 1.45; }
+.qa-why.ok { color: #2d7536; } .qa-why.bad { color: #b03a2e; }
+
+/* ---------- офис аналитики: SQL ---------- */
+.modal-wrap.office { background: linear-gradient(#dfe9fb 0 55%, #b9c8e6 55%); }
+.sql-left { flex: 1; min-width: 300px; padding: 20px 22px; display: flex; flex-direction: column; gap: 12px; align-self: flex-start; }
+.sql-task { margin: 0; font-size: 16px; line-height: 1.45; }
+.sql-q { background: #1e2433; color: #e6edf3; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; border: 3px solid var(--ol, #3b2a1a); }
+.sql-q > div { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sql-q b { color: #ff9e64; min-width: 86px; }
+.sql-q select { font: inherit; font-size: 14px; background: #2b3348; color: #e6edf3; border: 2px solid #4a7fd0; border-radius: 6px; padding: 4px 6px; max-width: 100%; }
+.sql-q .tbl { color: #7dcfff; }
+.sql-msg { margin: 0; min-height: 1.4em; font-size: 15px; line-height: 1.45; }
+.sql-msg.ok { color: #2d7536; } .sql-msg.bad { color: #b03a2e; }
+.sql-left .row2 { margin-top: 4px; }
+.sql-right { flex: 1.2; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sql-data, .sql-res { padding: 12px 14px; overflow: auto; }
+table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.sql-t caption { text-align: left; font-weight: 700; padding-bottom: 6px; font-family: inherit; }
+.sql-t th { background: #4a7fd0; color: #fff; padding: 5px 8px; text-align: left; }
+.sql-t td { padding: 4px 8px; border-bottom: 1px solid rgba(0,0,0,.1); }
+.sql-t td.num { text-align: right; }
+.sql-t td.empty { text-align: center; opacity: .6; }
+.sql-res .sql-t th { background: #2d7536; }
+
+/* ---------- карта мира ---------- */
+.modal.worldmap { max-width: min(94vw, 760px); max-height: 96vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.map-cv { width: auto; height: auto; max-width: 100%; max-height: calc(100vh - 260px); align-self: center; image-rendering: pixelated; border: 3px solid var(--ol, #3b2a1a); border-radius: 8px; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.map-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.map-legend i { width: 12px; height: 12px; border: 2px solid var(--ol, #3b2a1a); display: inline-block; }
+@media (max-width: 900px), (max-height: 560px) {
+  .qa-line { font-size: 12px; padding: 4px 8px; gap: 8px; }
+  .sql-left { min-width: 0; align-self: stretch; padding: 16px; }
+  .sql-q { font-size: 13px; }
+  .sql-q b { min-width: 0; }
+  .sql-q select { flex: 1 1 140px; min-width: 0; width: 100%; font-size: 13px; }
+  .qa-card { padding: 16px; }
+}

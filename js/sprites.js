@@ -88,6 +88,8 @@
     star: ['.......y.......', '......yyy......', '......yLy......', 'yyyyyyyLyyyyyyy', '.yyyyLLLLLyyyy.', '..yyyyyyyyyyy..', '...yyyyyyyyy...', '...yyyyYyyyy...', '..yyyyY.Yyyyy..', '..yyyY...Yyyy..', '.yyY.......Yyy.', '.y...........y.'],
     bolt: ['.....yy', '....yy.', '...yyy.', '..yyy..', '.yyyyyy', '....yy.', '...yy..', '..yy...', '.yy....', '.y.....'],
     rocket: ['.....r.....', '....rrr....', '....www....', '...wwwww...', '...wuuuw...', '...wuvuw...', '...wwwww...', '...wwwww...', '..rwwwwwr..', '.rrwwwwwrr.', '.rr.ooo.rr.', '.....y.....'],
+    bug: ['...d...d...', '....d.d....', '...ddddd...', '.d.rrdrr.d.', '..rrrdrrr..', '.drrrdrrrd.', '..rdrdrdr..', '.drrrdrrrd.', '..rrrdrrr..', '...rrdrr...', '.....d.....'],
+    chart: ['.........uu', '.........uu', '....tt...uu', '....tt.yyuu', '.rr.tt.yyuu', '.rr.tt.yyuu', '.rr.tt.yyuu', 'ddddddddddd'],
     gem: ['..ttttt..', '.tvvtttt.', 'tvttttttt', '.ttttttt.', '..ttttt..', '...ttt...', '....t....'],
   };
   CV.icons = {};
@@ -269,6 +271,8 @@
   CV.spr.library = makeHouse({ roof: P.purple, roofL: P.purpleL, roofD: P.purpleD, sign: CV.icons.book });
   CV.spr.mine = makeHouse({ roof: P.teal, roofL: P.tealL, roofD: P.tealD, sign: CV.icons.pickaxe, stone: true, mine: true });
   CV.spr.workshop = makeHouse({ roof: P.pink, roofL: P.pinkL, roofD: P.pinkD, sign: CV.icons.phone });
+  CV.spr.qalab = makeHouse({ roof: '#6aa83a', roofL: '#8cc85a', roofD: '#4c8a24', sign: CV.icons.bug });
+  CV.spr.office = makeHouse({ roof: P.blue, roofL: '#79a6e6', roofD: P.blueD, sign: CV.icons.chart, stone: true });
   CV.spr.cottage = makeHouse({ roof: '#e9733a', roofL: '#f6995d', roofD: '#c35824', sign: CV.icons.seed });
   CV.spr.menuLib = makeHouse({ roof: '#8a68d8', roofL: '#a98ae6', roofD: '#6a48b0', sign: CV.icons.book });
 
@@ -415,6 +419,8 @@
     aidar: { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: P.purple, shirtD: P.purpleD, shirtL: P.purpleL, pants: '#34508f', boots: '#3d2414' },
     madina: { hair: '#2e1a10', hairL: '#4a2c1a', hairD: '#1a0e07', shirt: '#f2b632', shirtD: '#d08f1a', pants: '#5a7a3a', boots: '#4a2c16', long: true },
     erlan: { hair: '#1f1712', hairL: '#3a2c22', hairD: '#0e0a07', shirt: P.teal, shirtD: P.tealD, shirtL: P.tealL, pants: '#3a3f4f', boots: '#2a1a10' },
+    daniyar: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#7cb342', shirtD: '#5a8f2a', shirtL: '#9ccf62', pants: '#3a3f4f', boots: '#2a1a10' },
+    aigerim: { hair: '#1f1410', hairL: '#3a281c', hairD: '#0e0906', shirt: P.blue, shirtD: P.blueD, shirtL: '#79a6e6', pants: '#4a3a5a', boots: '#3d2414', long: true },
     asel: { hair: '#8a4a26', hairL: '#a8643a', hairD: '#63331a', shirt: P.pink, shirtD: P.pinkD, shirtL: P.pinkL, pants: '#46508a', boots: '#4a2c16', long: true },
   };
   CV.chars = {};
