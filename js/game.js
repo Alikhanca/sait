@@ -36,7 +36,7 @@
   const keys = new Set();
   const joy = { x: 0, y: 0 };
   addEventListener('keydown', e => {
-    if (e.target && e.target.tagName === 'INPUT') { if (ui.top()) ui.key(e); return; }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) { if (ui.top()) ui.key(e); return; }
     if (ui.top()) { ui.key(e); if (e.key !== 'F5' && e.key !== 'F12') e.preventDefault(); return; }
     if (mode !== 'game') return;
     keys.add(e.code);
@@ -95,6 +95,7 @@
     L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
     L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: 'Сундук', act: shop });
+    L.push({ x: W.terminal.x, y: W.terminal.y, r: 14, label: 'Код-сад', act: () => CV.codeGarden.open() });
     W.plots.forEach((p, i) => {
       const st = s.plots[i], pp = plotPos(i);
       L.push({ x: pp.x, y: pp.y, r: 9, plot: i, label: st.s >= 4 ? 'Собрать' : st.s < 0 ? 'Посадить' : 'Полить', act: () => plotAct(i) });
@@ -228,7 +229,10 @@
     if (n.id === 'madina') {
       let extra = '';
       if (CV.count('seed') === 0) { CV.addItem('seed', 3); extra = ' Держи ещё три семени!'; }
-      return D('Сад — это фронтенд: из семени идеи вырастает интерфейс. Посади семя на грядку, а потом поливай — каждый полив это вопрос по HTML, CSS или JS. Три подсолнуха — и проект готов!' + extra, [{ t: 'Понятно!' }]);
+      if (!s.codeLevel) return D('Сад — это фронтенд: из семени идеи вырастает интерфейс. Посади семя и поливай: каждый полив — вопрос по HTML, CSS или JS. А ещё рядом стоит пульт Код-сада: напиши на JavaScript функцию полива, и сад будет расти сам, пока ты спишь!' + extra, [
+        { t: 'Открыть Код-сад', fn: () => CV.codeGarden.open() }, { t: 'Понятно!' }]);
+      return D('Твой код уже ухаживает за садом по ночам. Хочешь улучшить программу или пройти следующий уровень?' + extra, [
+        { t: 'Открыть Код-сад', fn: () => CV.codeGarden.open() }, { t: 'Позже' }]);
     }
     if (n.id === 'erlan') {
       return D(s.projects.backend ? 'Сервер работает, но нагрузка растёт. Подежуришь ещё смену?' : 'В шахте гудят сервера, но сегодня что-то сломалось: запросы падают с ошибками. Поможешь починить? Ответь правильно хотя бы на 4 запроса из 6.', [
@@ -269,6 +273,19 @@
       s.plots.forEach(p => { p.wet = false; });
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
+      CV.codeGarden.night().then(r => {
+        if (!r) return;
+        CV.save(); CV.hud.update();
+        setTimeout(() => {
+          if (r.error) { ui.toast('Код-сад ночью упал с ошибкой: ' + r.error.slice(0, 80), '#c24470'); return; }
+          const parts = [];
+          if (r.grown) parts.push('подросло ' + r.grown);
+          if (r.planted) parts.push('посажено ' + r.planted);
+          if (r.harvested) parts.push('собрано ' + r.harvested);
+          ui.toast(parts.length ? 'Твой код ночью: ' + parts.join(', ') : 'Твой код ночью отдыхал: в саду нечего было делать', '#ef8a3a');
+          if (r.projects) setTimeout(() => afterProject('frontend'), 1200);
+        }, 1600);
+      });
     }, 1300);
     setTimeout(() => {
       scr.classList.remove('on');
@@ -388,6 +405,7 @@
         lx.drawImage(o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
         if (o.kind === 'mine') drawMineLights(o);
         if (o.kind === 'fountain') drawSpray(o);
+        if (o.kind === 'terminal') drawTerminal(o, s);
       }
     }
     for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
@@ -411,6 +429,15 @@
       if (!on) continue;
       lx.fillStyle = cols[i % 4];
       lx.fillRect(Math.round(o.x + 41 + (i * 5) % 14 - cam.x), Math.round(o.y + 61 + Math.floor(i / 3) * 6 - cam.y), 1, 1);
+    }
+  }
+  function drawTerminal(o, s) {
+    const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
+    if (Math.floor(time * 2) % 2) { lx.fillStyle = '#7dff9a'; lx.fillRect(x + 6 + (s.codeLevel ? 5 : 0), y + 9, 2, 1); }
+    if (s.talked.madina && !s.codeLevel) {
+      const by = Math.round(y - 12 + Math.sin(time * 5) * 1.5), bx = x + 9;
+      lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
+      lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
     }
   }
   function drawSpray(o) {

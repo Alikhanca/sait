@@ -126,6 +126,11 @@
   addObj({ img: CV.spr.chest, x: W.chest.x - 10, y: W.chest.y - 15, sy: W.chest.y, kind: 'chest' });
   solid(W.chest.x - 8, W.chest.y - 8, 16, 7);
 
+  // пульт Код-сада у ворот сада
+  W.terminal = { x: 7 * T + 9, y: 18 * T + 12 };
+  addObj({ img: CV.spr.terminal, x: W.terminal.x - 9, y: W.terminal.y - 23, sy: W.terminal.y, kind: 'terminal', shadow: 7 });
+  solid(W.terminal.x - 7, W.terminal.y - 5, 14, 5);
+
   // сад: забор и грядки
   const fx0 = 5, fx1 = 16, fy0 = 19, fy1 = 28;
   for (let x = fx0; x <= fx1; x++) for (const y of [fy0, fy1]) {

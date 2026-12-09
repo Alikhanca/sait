@@ -1,0 +1,328 @@
+/* CapEdu Valley — Код-сад: игрок пишет функцию tick(plot, ctx) на JavaScript,
+   она ухаживает за грядками в симуляции, а потом и в настоящем саду каждую ночь. */
+(function () {
+  const CV = window.CV;
+  const ui = CV.ui, $ = ui.$, esc = CV.esc;
+
+  /* ---------- симуляция: чистая функция, её же исходник уходит в Web Worker ---------- */
+  function simulate(level, tick) {
+    var P = level.plots.map(function (p) { return { stage: p.stage, dry: p.dry }; });
+    var trace = [], mistakes = [], missed = [];
+    var harvested = 0, seeds = level.seeds == null ? -1 : level.seeds, seedsUsed = 0;
+    var count = { water: 0, plant: 0, harvest: 0 };
+    function snap() { return P.map(function (p) { return { stage: p.stage, dry: p.dry }; }); }
+    for (var d = 0; d < level.days; d++) {
+      if (d > 0) P.forEach(function (p, i) { p.dry = !(level.rain && level.rain[d] && level.rain[d][i]); });
+      var water = level.water == null ? -1 : level.water;
+      var before = snap(), acts = [], watered = [];
+      for (var i = 0; i < P.length; i++) {
+        var p = P[i], n = '#' + (i + 1);
+        var view = Object.freeze({ id: i + 1, row: Math.floor(i / 4) + 1, col: (i % 4) + 1, empty: p.stage < 0, stage: p.stage, dry: p.stage >= 0 && p.dry, ready: p.stage >= 4 });
+        var ctx = Object.freeze({ day: d + 1, days: level.days, water: water < 0 ? Infinity : water, seeds: seeds < 0 ? Infinity : seeds });
+        var a;
+        try { a = tick(view, ctx); } catch (e) {
+          return { error: 'Ошибка в tick() на грядке ' + n + ', день ' + (d + 1) + ': ' + (e && e.message ? e.message : e), trace: trace };
+        }
+        if (a === undefined || a === null || a === '') {
+          if (p.stage < 0) missed.push('День ' + (d + 1) + ': грядка ' + n + ' осталась пустой');
+          else if (p.stage < 4 && p.dry) missed.push('День ' + (d + 1) + ': грядка ' + n + ' осталась сухой');
+          acts.push(null); continue;
+        }
+        var bad = null;
+        if (a === 'water') {
+          if (p.stage < 0) bad = 'полил пустую грядку ' + n;
+          else if (p.stage >= 4) bad = 'подсолнух ' + n + ' созрел — его надо собрать, а не поливать';
+          else if (!p.dry) bad = 'грядка ' + n + ' уже мокрая — вода впустую';
+          else if (water === 0) bad = 'вода закончилась, а грядка ' + n + ' снова просит полива';
+          else { watered[i] = true; p.dry = false; if (water > 0) water--; count.water++; }
+        } else if (a === 'plant') {
+          if (p.stage >= 0) bad = 'грядка ' + n + ' уже занята';
+          else if (seeds === 0) bad = 'семена закончились';
+          else { p.stage = 0; p.dry = true; if (seeds > 0) seeds--; seedsUsed++; count.plant++; }
+        } else if (a === 'harvest') {
+          if (p.stage < 4) bad = p.stage < 0 ? 'на грядке ' + n + ' нечего собирать' : 'рано собирать грядку ' + n + ' (стадия ' + p.stage + ')';
+          else { p.stage = -1; p.dry = true; harvested++; count.harvest++; }
+        } else bad = 'неизвестное действие ' + JSON.stringify(String(a).slice(0, 20)) + ' на грядке ' + n + '. Можно: \'water\', \'plant\', \'harvest\'';
+        if (bad) { mistakes.push('День ' + (d + 1) + ': ' + bad); acts.push({ a: String(a), bad: true }); }
+        else acts.push({ a: a });
+      }
+      P.forEach(function (p, i) { if (watered[i]) p.stage = Math.min(4, p.stage + 1); });
+      trace.push({ day: d + 1, before: before, acts: acts, after: snap(), water: water });
+    }
+    return { trace: trace, mistakes: mistakes, missed: missed, harvested: harvested, seedsUsed: seedsUsed, count: count, final: snap() };
+  }
+
+  /* ---------- уровни ---------- */
+  const R = s => { let x = s; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
+  const L = (stages, dry) => stages.map((st, i) => ({ stage: st, dry: dry ? !!dry[i] : true }));
+  const LEVELS = [
+    {
+      id: 1, title: 'Первый полив', strict: true, days: 1, water: null,
+      goal: 'Ночью прошёл дождь, и часть грядок уже мокрая. Полей только сухие: мокрые трогать не надо, это лишний расход воды.',
+      plots: L([1, 2, 1, 2, 2, 1, 2, 1, 1, 2, 1, 2], [1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1]),
+      starter: "function tick(plot) {\n  // plot.dry — сухая ли грядка (true/false)\n  // верни 'water', чтобы полить её\n\n}\n",
+      hint: "function tick(plot) {\n  if (plot.dry) {\n    return 'water';\n  }\n}\n",
+    },
+    {
+      id: 2, title: 'Сажай и поливай', strict: true, days: 1, water: null,
+      goal: 'Часть грядок пустая. На пустых посади семя, а сухие посадки полей. За день с каждой грядкой можно сделать одно действие.',
+      plots: L([-1, 1, 2, -1, 2, -1, 1, 2, 1, -1, 2, 1], [1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0]),
+      starter: "function tick(plot) {\n  // plot.empty — грядка пустая?\n  // 'plant' — посадить, 'water' — полить\n\n}\n",
+      hint: "function tick(plot) {\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n",
+    },
+    {
+      id: 3, title: 'Урожай', strict: true, days: 4, water: null,
+      goal: 'Четыре дня. Созревшие подсолнухи (plot.ready) собирай, пустые грядки засевай, сухие поливай. Подумай, в каком порядке проверять условия: созревший подсолнух тоже бывает сухим.',
+      plots: L([4, 4, 3, 2, 4, 3, 2, -1, 3, 2, -1, -1]),
+      starter: "function tick(plot) {\n  // plot.ready — подсолнух созрел, верни 'harvest'\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n",
+      hint: "function tick(plot) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n",
+    },
+    {
+      id: 4, title: 'Засуха', strict: false, days: 5, water: 4,
+      goal: 'В колодце всего 4 ведра в день (ctx.water — сколько осталось), иногда идёт дождь. Собери урожай не хуже ментора и не ошибись ни разу: поливать без воды нельзя. Грядки, оставшиеся сухими из-за нехватки воды, — не ошибка.',
+      plots: L([3, 2, -1, 1, 4, 2, 3, -1, 1, 3, 2, 0]),
+      rain: (() => { const r = R(7); return Array.from({ length: 5 }, () => Array.from({ length: 12 }, () => r() < 0.3)); })(),
+      starter: "function tick(plot, ctx) {\n  // ctx.water — вёдер осталось сегодня\n  // ctx.day — номер дня\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n",
+      hint: "function tick(plot, ctx) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) return 'water';\n}\n",
+    },
+  ];
+  // эталонные решения ментора — по ним считается цель урожая
+  const REF = [
+    p => (p.dry ? 'water' : undefined),
+    p => (p.empty ? 'plant' : p.dry ? 'water' : undefined),
+    p => (p.ready ? 'harvest' : p.empty ? 'plant' : p.dry ? 'water' : undefined),
+    (p, c) => (p.ready ? 'harvest' : p.empty ? 'plant' : p.dry && c.water > 0 ? 'water' : undefined),
+  ];
+  LEVELS.forEach((lv, i) => { lv.target = simulate(lv, REF[i]).harvested; });
+
+  /* ---------- запуск кода игрока в изолированном потоке ---------- */
+  const SIM_SRC = simulate.toString();
+  function runCode(code, level, timeout) {
+    return new Promise(resolve => {
+      let w, url, done = false;
+      const finish = r => { if (done) return; done = true; clearTimeout(t); try { w && w.terminate(); } catch (e) { /* */ } if (url) URL.revokeObjectURL(url); resolve(r); };
+      const src = '"use strict";\n' + code + '\n;\n' + SIM_SRC +
+        '\nonmessage = function (e) {' +
+        ' if (typeof tick !== "function") { postMessage({ error: "Не нашёл функцию tick(plot, ctx). Объяви её: function tick(plot, ctx) { ... }" }); return; }' +
+        ' try { postMessage(simulate(e.data, tick)); } catch (err) { postMessage({ error: String(err && err.message || err) }); } };';
+      try {
+        url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+        w = new Worker(url);
+      } catch (e) { finish({ error: 'Браузер не дал запустить код: ' + e.message }); return; }
+      const t = setTimeout(() => finish({ error: 'Код работает слишком долго. Возможно, в нём бесконечный цикл.' }), timeout || 1500);
+      w.onmessage = e => finish(e.data);
+      w.onerror = e => { e.preventDefault(); finish({ error: (e.message || 'Ошибка в коде').replace(/^Uncaught /, '') + (e.lineno > 1 ? ' (строка ' + (e.lineno - 1) + ')' : '') }); };
+      w.postMessage({ days: level.days, water: level.water, plots: level.plots, rain: level.rain || null, seeds: level.seeds == null ? null : level.seeds });
+    });
+  }
+
+  /* ---------- картинки грядок ---------- */
+  let IMG = null;
+  function imgs() {
+    if (IMG) return IMG;
+    IMG = { dry: CV.spr.plotDry.toDataURL(), wet: CV.spr.plotWet.toDataURL(), crops: CV.spr.crops.map(c => c.toDataURL()) };
+    return IMG;
+  }
+  function cellHTML(p, act, i) {
+    const im = imgs();
+    const badge = act ? (act.bad ? '<b class="cg-bad">✕</b>' : `<img class="cg-act" src="${CV.iconURL[{ water: 'drop', plant: 'seed', harvest: 'sunflower' }[act.a]]}" alt="">`) : '';
+    return `<div class="cg-cell ${act && act.bad ? 'bad' : ''}" title="Грядка #${i + 1}">
+      <img class="cg-plot" src="${p.stage >= 0 && !p.dry ? im.wet : im.dry}" alt="">
+      ${p.stage >= 0 ? `<img class="cg-crop" src="${im.crops[p.stage]}" alt="">` : ''}
+      <span class="cg-n">${i + 1}</span>${badge}</div>`;
+  }
+
+  /* ---------- окно Код-сада ---------- */
+  const API = [
+    ['plot.dry', 'грядка сухая (только для посадок)'],
+    ['plot.empty', 'на грядке ничего нет'],
+    ['plot.ready', 'подсолнух созрел'],
+    ['plot.stage', 'стадия: −1 пусто, 0…4'],
+    ['plot.id, row, col', 'номер, ряд (1–3), столбец (1–4)'],
+    ['ctx.day, ctx.water', 'день и сколько вёдер осталось'],
+  ];
+
+  function open(startLevel) {
+    const s = CV.state;
+    s.code = s.code || {};
+    s.codeLevel = s.codeLevel || 0;
+    let li = Math.min(startLevel == null ? s.codeLevel : startLevel, LEVELS.length - 1, s.codeLevel);
+    let running = false, anim = null;
+    const m = ui.open('mg mg-code', `
+      <div class="mg-head modal-card"><span class="px">${CV.iconHTML('seed', 'sm')} Код-сад</span><span class="cg-tabs"></span></div>
+      <div class="mg-body">
+        <div class="modal-card cg-left">
+          <div class="px cg-title"></div>
+          <p class="cg-goal"></p>
+          <div class="cg-editor"><pre class="cg-lines" aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Код функции tick"></textarea></div>
+          <div class="cg-btns">
+            <button class="btn green px" data-run>▶ Запустить</button>
+            <button class="btn px" data-hint>Подсказка (−10 энергии)</button>
+            <button class="btn px" data-reset>Сбросить</button>
+            <button class="btn ghost px" data-exit>Выйти</button>
+          </div>
+          <details class="cg-api"><summary class="px">Что знает функция</summary>
+            <dl>${API.map(a => `<dt><code>${a[0]}</code></dt><dd>${a[1]}</dd>`).join('')}</dl>
+            <p>Верни <code>'water'</code>, <code>'plant'</code> или <code>'harvest'</code>. Ничего не вернуть — пропустить грядку. Функция вызывается для каждой грядки по порядку, с 1 по 12, каждый день.</p>
+          </details>
+        </div>
+        <div class="cg-right">
+          <div class="modal-card cg-board-card">
+            <div class="cg-status px"></div>
+            <div class="cg-board"></div>
+          </div>
+          <div class="cg-log"></div>
+        </div>
+      </div>`, { wrap: 'full garden', onKey: e => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { run(); return true; }
+        if (e.target && e.target.tagName === 'TEXTAREA' && e.key !== 'Escape') return true;
+        return false;
+      } });
+    const ta = $('textarea', m.el), lines = $('.cg-lines', m.el), board = $('.cg-board', m.el), status = $('.cg-status', m.el), log = $('.cg-log', m.el);
+
+    function syncLines() {
+      const n = ta.value.split('\n').length;
+      lines.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
+      lines.scrollTop = ta.scrollTop;
+    }
+    ta.addEventListener('input', () => { s.code[LEVELS[li].id] = ta.value; syncLines(); });
+    ta.addEventListener('scroll', () => { lines.scrollTop = ta.scrollTop; });
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const a = ta.selectionStart, b = ta.selectionEnd;
+        ta.value = ta.value.slice(0, a) + '  ' + ta.value.slice(b);
+        ta.selectionStart = ta.selectionEnd = a + 2;
+        ta.dispatchEvent(new Event('input'));
+      } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { // автоотступ
+        const a = ta.selectionStart, line = ta.value.slice(0, a).split('\n').pop();
+        let ind = (line.match(/^\s*/) || [''])[0];
+        if (/\{\s*$/.test(line)) ind += '  ';
+        e.preventDefault();
+        ta.value = ta.value.slice(0, a) + '\n' + ind + ta.value.slice(ta.selectionEnd);
+        ta.selectionStart = ta.selectionEnd = a + 1 + ind.length;
+        ta.dispatchEvent(new Event('input'));
+      }
+    });
+
+    function renderTabs() {
+      $('.cg-tabs', m.el).innerHTML = LEVELS.map((lv, i) => {
+        const done = s.codeLevel > i, locked = i > s.codeLevel;
+        return `<button class="cg-tab px ${i === li ? 'on' : ''} ${done ? 'done' : ''}" data-l="${i}" ${locked ? 'disabled title="Сначала пройди предыдущий уровень"' : ''}>${done ? '✓' : i + 1}</button>`;
+      }).join('');
+      m.el.querySelectorAll('.cg-tab').forEach(b => b.onclick = () => { if (running) return; li = +b.dataset.l; CV.sfx('select'); load(); });
+    }
+    function load() {
+      const lv = LEVELS[li];
+      clearTimeout(anim);
+      renderTabs();
+      $('.cg-title', m.el).textContent = 'Уровень ' + lv.id + ': ' + lv.title;
+      $('.cg-goal', m.el).textContent = lv.goal + (lv.target ? ' Цель: собрать ' + lv.target + ' подсолнух' + (lv.target % 10 === 1 && lv.target !== 11 ? '' : lv.target % 10 >= 2 && lv.target % 10 <= 4 && (lv.target < 12 || lv.target > 14) ? 'а' : 'ов') + '.' : '');
+      ta.value = s.code[lv.id] != null ? s.code[lv.id] : lv.starter;
+      syncLines();
+      drawBoard(lv.plots, null, 'День 1 из ' + lv.days + (lv.water != null ? ' · вёдер ' + lv.water : ''));
+      log.innerHTML = '<p class="cg-muted">Напиши функцию и нажми «Запустить» (или Ctrl+Enter).</p>';
+    }
+    function drawBoard(plots, acts, st) {
+      board.innerHTML = plots.map((p, i) => cellHTML(p, acts && acts[i], i)).join('');
+      status.textContent = st;
+    }
+
+    async function run() {
+      if (running) return;
+      const lv = LEVELS[li];
+      if (!CV.useEnergy(3)) return;
+      running = true;
+      m.el.querySelector('[data-run]').disabled = true;
+      log.innerHTML = '<p class="cg-muted">Запускаю…</p>';
+      const r = await runCode(ta.value, lv);
+      if (!m.wrap.isConnected) return;
+      if (r.error) {
+        running = false; m.el.querySelector('[data-run]').disabled = false;
+        CV.sfx('bad');
+        log.innerHTML = `<p class="cg-err">${esc(r.error)}</p>`;
+        return;
+      }
+      CV.sfx('click');
+      let d = 0;
+      const step = () => {
+        if (!m.wrap.isConnected) return;
+        const t = r.trace[d];
+        drawBoard(t.before, t.acts, 'День ' + t.day + ' из ' + lv.days + (lv.water != null ? ' · вёдер осталось ' + t.water : ''));
+        if (t.acts.some(a => a && a.bad)) CV.sfx('bad'); else if (t.acts.some(a => a)) CV.sfx('water');
+        anim = setTimeout(() => {
+          drawBoard(t.after, null, 'Ночь ' + t.day + ': растения подросли');
+          d++;
+          anim = setTimeout(d < r.trace.length ? step : () => verdict(r), 550);
+        }, 900);
+      };
+      step();
+    }
+
+    function verdict(r) {
+      running = false;
+      const btn = m.el.querySelector('[data-run]'); if (btn) btn.disabled = false;
+      const lv = LEVELS[li];
+      const fails = [];
+      if (r.mistakes.length) fails.push(...r.mistakes.slice(0, 3).map(x => '✕ ' + x));
+      if (lv.strict && r.missed.length) fails.push(...r.missed.slice(0, 3).map(x => '• ' + x));
+      if (r.harvested < lv.target) fails.push('• Собрано ' + r.harvested + ' из ' + lv.target);
+      const stats = `<p class="cg-muted">Полито ${r.count.water}, посажено ${r.count.plant}, собрано ${r.count.harvest}.</p>`;
+      if (fails.length) {
+        CV.sfx('bad');
+        log.innerHTML = '<p class="cg-err px">Почти! Что пошло не так:</p>' + fails.map(f => `<p class="cg-err">${esc(f)}</p>`).join('') + stats;
+        return;
+      }
+      const first = s.codeLevel <= li;
+      if (first) s.codeLevel = li + 1;
+      s.gardenCode = ta.value;
+      const rew = CV.reward(first ? { stars: 60 + li * 30, coins: 15, xp: { frontend: 35, cs50: 20 } } : { stars: 10 });
+      CV.sfx('win');
+      log.innerHTML = `<p class="cg-ok px">Уровень пройден!</p>${stats}<p class="reward px">${esc(rew)}</p>
+        <p>Теперь этот код каждую ночь сам ухаживает за твоим садом в долине.</p>
+        ${li + 1 < LEVELS.length ? '<button class="btn orange px" data-next>Следующий уровень →</button>' : '<p class="cg-ok">Все уровни пройдены — ты настоящий садовник-программист!</p>'}`;
+      renderTabs();
+      const nx = log.querySelector('[data-next]');
+      if (nx) nx.onclick = () => { li++; CV.sfx('click'); load(); };
+      CV.hud.update(); CV.save();
+      if (first && li === 0) CV.game.afterProject && setTimeout(() => ui.toast('Автополив включён: твой код будет работать по ночам', '#ef8a3a'), 400);
+    }
+
+    m.el.querySelector('[data-run]').onclick = run;
+    m.el.querySelector('[data-hint]').onclick = () => {
+      if (running) return;
+      if (!CV.useEnergy(10)) return;
+      ta.value = LEVELS[li].hint; ta.dispatchEvent(new Event('input')); CV.sfx('select');
+      ui.toast('Подсказка в редакторе. Разберись, почему это работает, и запусти');
+    };
+    m.el.querySelector('[data-reset]').onclick = () => { if (running) return; ta.value = LEVELS[li].starter; ta.dispatchEvent(new Event('input')); CV.sfx('click'); };
+    m.el.querySelector('[data-exit]').onclick = () => ui.close(m);
+    m.cleanup = () => clearTimeout(anim);
+    load();
+    setTimeout(() => ta.focus(), 60);
+  }
+
+  /* ---------- ночной запуск в настоящем саду ---------- */
+  async function night() {
+    const s = CV.state;
+    if (!s || !s.gardenCode) return null;
+    const level = { days: 1, water: null, seeds: CV.count('seed'), plots: s.plots.map(p => ({ stage: p.s, dry: true })) };
+    const r = await runCode(s.gardenCode, level, 1000);
+    if (r.error) return { error: r.error };
+    // применяем только то, что получилось без ошибок
+    const fin = r.final;
+    let grown = 0;
+    s.plots.forEach((p, i) => { if (fin[i].stage > p.s && p.s >= 0) grown++; p.s = fin[i].stage; p.wet = false; });
+    if (r.seedsUsed) CV.takeItem('seed', r.seedsUsed);
+    let projects = 0;
+    for (let k = 0; k < r.harvested; k++) {
+      s.harvested++;
+      CV.addItem('sunflower');
+      if (s.harvested % 3 === 0) { s.projects.frontend++; projects++; }
+    }
+    CV.reward({ stars: r.harvested * 15 + grown * 3, xp: { frontend: r.harvested * 10 + grown * 2 } });
+    return { grown, planted: r.count.plant, harvested: r.harvested, projects, mistakes: r.mistakes.length };
+  }
+
+  CV.codeGarden = { open, night, LEVELS, simulate, runCode };
+})();

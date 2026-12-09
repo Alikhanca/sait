@@ -219,14 +219,26 @@
   };
 
   /* ---------- лидеры ---------- */
-  ui.leadersHTML = function (hiId, hiScore) {
+  const shared = () => CV.net && CV.net.ready;
+  ui.leadersHTML = function (hiId) {
+    if (shared()) {
+      const L = CV.net.rows.slice(0, 8);
+      if (!L.length) return '<p class="hint">Пока никого. Пройди Demo Day первым!</p>';
+      return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id === CV.net.uid ? 'me' : ''}"><span>${i + 1} · ${esc(x.nick)}</span><b class="px">${fmt(x.score)}</b></div>`).join('');
+    }
     const L = CV.leaders().slice(0, 8);
-    if (hiId && !L.some(x => x.id === hiId)) { /* за пределами топа */ }
-    return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id && x.id === hiId ? 'me' : ''}"><span>${i + 1} · ${esc(x.n)}</span><b class="px">${fmt(x.s)}</b></div>`).join('');
+    return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id && String(x.id) === String(hiId) ? 'me' : ''}"><span>${i + 1} · ${esc(x.n)}</span><b class="px">${fmt(x.s)}</b></div>`).join('');
   };
+  ui.leadersNote = () => shared()
+    ? 'Общая таблица: имя и лучший результат видят все, у кого есть доступ к игре.'
+    : 'Таблица хранится на этом устройстве. Игроки А–Д — пример для сравнения.';
+  if (CV.net) CV.net.onChange(() => {
+    document.querySelectorAll('.lead-list').forEach(el => { el.innerHTML = ui.leadersHTML(el.dataset.hi); });
+    document.querySelectorAll('.lead-note').forEach(el => { el.textContent = ui.leadersNote(); });
+  });
   ui.leaders = function () {
     const m = ui.open('leaders', `<h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list">${ui.leadersHTML()}</div>
-      <p class="hint">Таблица хранится на этом устройстве. Пройди Demo Day, чтобы попасть в неё.</p>
+      <p class="hint lead-note">${esc(ui.leadersNote())}</p>
       <button class="btn px" data-close>Назад</button>`);
     $('[data-close]', m.el).onclick = () => ui.close(m);
   };
@@ -266,6 +278,7 @@
     const best = CV.strongest(), d = CV.DIRS[best];
     const score = s.stars;
     const id = CV.addLeader(s.name, score);
+    if (CV.net) CV.net.submit(s.name, score, best);
     CV.sfx('win');
     const m = ui.open('finale', `
       <canvas class="fireworks"></canvas>
@@ -284,7 +297,7 @@
           <div class="row2"><button class="btn px" data-share>Поделиться</button><button class="btn px" data-again>Играть ещё</button></div>
           <button class="btn ghost px" data-cont>Остаться в долине</button>
         </div>
-        <div class="modal-card fin-lead"><h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list">${ui.leadersHTML(id, score)}</div></div>
+        <div class="modal-card fin-lead"><h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list" data-hi="${id}">${ui.leadersHTML(id)}</div><p class="hint lead-note">${esc(ui.leadersNote())}</p></div>
       </div>`, { wrap: 'full night', closable: false });
     const text = `Я прошёл Demo Day в CapEdu Valley: ${fmt(score)} очков, моё направление — ${d.name}! capedu.kz`;
     $('[data-share]', m.el).onclick = async () => {

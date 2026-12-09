@@ -40,6 +40,7 @@
       rocks: [],
       talked: {},
       demoDone: false,
+      code: {}, codeLevel: 0, gardenCode: '',
       player: { x: 25 * 16, y: 23 * 16, dir: 0 },
       played: 0,
     };
@@ -118,6 +119,7 @@
       { t: 'Поговори с ментором', d: !!s.talked.aidar },
       { t: 'Отсортируй книги в библиотеке', d: s.projects.cs50 > 0 },
       { t: 'Вырасти 3 идеи в саду (' + Math.min(3, s.harvested) + '/3)', d: s.harvested >= 3 },
+      { t: 'Запрограммируй полив в Код-саде', d: (s.codeLevel || 0) > 0 },
       { t: 'Почини сервер в шахте', d: s.projects.backend > 0 },
       { t: 'Собери приложение в мастерской', d: s.projects.mobile > 0 },
       { t: 'Demo Day на площади', d: s.demoDone, lock: !CV.fullstackOpen() },
