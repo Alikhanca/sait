@@ -9,6 +9,7 @@
   const cam = { x: 0, y: 0 };
   const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false };
   let particles = [], target = null, fade = 0;
+  const pet = { x: 0, y: 0, face: 1, moving: false, anim: 0, heart: 0 };
 
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -47,6 +48,7 @@
     else if (c === 'KeyI' || c === 'Tab') { ui.inventory(); CV.sfx('click'); e.preventDefault(); }
     else if (c === 'Escape') { ui.pause(); CV.sfx('click'); }
     else if (c === 'KeyM') { showMap(); CV.sfx('click'); }
+    else if (c === 'KeyB') { ui.badges(); CV.sfx('click'); }
     else if (/^Digit[1-8]$/.test(c)) { CV.state.sel = +c.slice(5) - 1; CV.sfx('select'); CV.hud.update(); }
     else if (c.startsWith('Arrow')) e.preventDefault();
   });
@@ -97,6 +99,7 @@
     L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
     L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: 'Лаборатория: искать баги', act: () => CV.mini.bug() });
     L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
+    if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
     L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
     L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
@@ -258,6 +261,20 @@
     }
   }
 
+  function petCat() {
+    const s = CV.state;
+    pet.heart = 1.4; pet.moving = false;
+    pet.face = pl.x > pet.x ? 1 : -1;
+    CV.sfx('ok');
+    if (s.petDay !== s.day) {
+      s.petDay = s.day; s.petCount = (s.petCount || 0) + 1;
+      s.energy = Math.min(100, s.energy + 10);
+      ui.toast('Байт мурлычет. +10 энергии', P.orange);
+      CV.hud.update(); CV.save();
+    } else ui.toast('Мррр… Байт уже сегодня тебя подбодрил', P.orange);
+  }
+  function placePet() { pet.x = pl.x - 16; pet.y = pl.y + 2; pet.moving = false; }
+
   function openSecret() {
     const s = CV.state;
     if (s.secret) { ui.toast('Сундук пуст. Ты уже нашёл здесь клад'); return; }
@@ -303,6 +320,10 @@
   }
 
   function afterProject(zone) {
+    if (!CV.state.pet) {
+      CV.state.pet = true; placePet();
+      setTimeout(() => ui.toast('К тебе прибился котик Байт! Погладь его: подойди и нажми E', P.orange), 1500);
+    }
     CV.hud.update();
     CV.save();
     if (CV.fullstackOpen() && !CV.state.demoDone && !CV.state.fsAnnounced) {
@@ -328,6 +349,7 @@
     requestAnimationFrame(() => scr.classList.add('on'));
     setTimeout(() => {
       s.day++; s.minutes = 7 * 60; s.energy = 100;
+      if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
       s.plots.forEach(p => { p.wet = false; });
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
@@ -356,6 +378,8 @@
     CV.state = state;
     W.rocks.forEach(rk => { rk.broken = state.rocks.includes(rk.id); rk.solid.off = rk.broken; });
     Object.assign(pl, state.player);
+    if (!state.pet && CV.totalProjects() > 0) state.pet = true;
+    placePet();
     mode = 'game';
     $('#menu').classList.add('hidden');
     $('#hud').classList.remove('hidden');
@@ -373,7 +397,7 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet };
 
   /* ---------- обновление ---------- */
   function update(dt) {
@@ -402,6 +426,17 @@
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
       if (saveT > 8) { saveT = 0; s.player = { x: pl.x, y: pl.y, dir: pl.dir }; CV.save(); }
+      if (s.pet) {
+        const ddx = pl.x - pet.x, ddy = pl.y - pet.y, dd = Math.hypot(ddx, ddy);
+        if (dd > 220) placePet();
+        else if (dd > (pet.moving ? 18 : 28)) {
+          const sp = Math.min(120, 40 + dd * 2.2) * dt;
+          pet.x += ddx / dd * sp; pet.y += ddy / dd * sp;
+          pet.moving = true; pet.anim += dt * 9;
+          if (Math.abs(ddx) > 3) pet.face = ddx > 0 ? 1 : -1;
+        } else pet.moving = false;
+        pet.heart = Math.max(0, pet.heart - dt);
+      }
       target = findTarget();
       for (const n of NPCS) {
         const d = Math.hypot(pl.x - n.x, pl.y - n.y);
@@ -428,7 +463,8 @@
     cam.y = VH >= mh ? (mh - VH) / 2 : Math.max(0, Math.min(mh - VH, pl.y - 10 - VH / 2));
     cam.x = Math.round(cam.x); cam.y = Math.round(cam.y);
     lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
-    lx.drawImage(W.groundCanvas, -cam.x, -cam.y);
+    const seNow = CV.season().id;
+    lx.drawImage(seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
     // блики на воде
     for (const [tx, ty] of W.waterTiles) {
       const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
@@ -446,9 +482,11 @@
     W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: CV.spr.crops[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13 }); });
     for (const n of NPCS) list.push({ sy: n.y, npc: n });
     list.push({ sy: pl.y, player: true });
+    if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
       if (o.player) drawChar(CV.chars.player, pl.x, pl.y, pl.dir, pl.moving, pl.anim);
+      else if (o.pet) drawPet();
       else if (o.npc) {
         const n = o.npc;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, false, 0);
@@ -460,24 +498,73 @@
         }
       } else {
         if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
-        lx.drawImage(o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+        lx.drawImage(o.kind === 'tree' || o.kind === 'bush' ? seasonal(o.img, seNow) : o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
         if (o.kind === 'mine') drawMineLights(o);
         if (o.kind === 'fountain') drawSpray(o);
         if (o.kind === 'terminal') drawTerminal(o, s);
       }
     }
     for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    // сезон: оттенок и погода
+    const se = CV.season().id, m = s.minutes / 60;
+    if (se === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); }
+    weather(se);
     // время суток
-    const m = s.minutes / 60;
     let a = 0;
     if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
     if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);
     if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
+    if (se === 'summer' && m > 18.5) fireflies(Math.min(1, (m - 18.5) / 1.5));
     if (m > 17.5) { // тёплые окна
       for (const b of Object.values(W.buildings)) for (const wx of [17, 63]) {
         lx.fillStyle = `rgba(255,210,110,${Math.min(0.75, (m - 17.5) / 2)})`;
         lx.fillRect(b.x + wx + 2 - cam.x, b.y + 57 - cam.y, 12, 10);
       }
+    }
+  }
+  function drawPet() {
+    shadow(pet.x - cam.x, pet.y - cam.y, 5);
+    const fr = CV.spr.cat[pet.face > 0 ? 'r' : 'l'][pet.moving ? Math.floor(pet.anim) % 2 : 0];
+    const bob = !pet.moving && Math.floor(time * 1.5) % 4 === 0 ? 1 : 0; // дышит
+    lx.drawImage(fr, Math.round(pet.x - 8 - cam.x), Math.round(pet.y - 11 - cam.y + bob));
+    if (pet.heart > 0) {
+      const hx = Math.round(pet.x - cam.x) - 2, hy = Math.round(pet.y - 20 - cam.y - (1.4 - pet.heart) * 6);
+      lx.fillStyle = P.ol; lx.fillRect(hx - 1, hy - 1, 7, 6);
+      lx.fillStyle = P.pink;
+      lx.fillRect(hx, hy, 2, 1); lx.fillRect(hx + 3, hy, 2, 1); lx.fillRect(hx, hy + 1, 5, 1); lx.fillRect(hx + 1, hy + 2, 3, 1); lx.fillRect(hx + 2, hy + 3, 1, 1);
+    }
+  }
+  const md = (a, n) => ((a % n) + n) % n;
+  const seasonCache = new Map();
+  function seasonal(img, se, ground) {
+    if (se === 'summer') return img;
+    let m = seasonCache.get(img); if (!m) seasonCache.set(img, m = {});
+    return m[se] || (m[se] = CV.gfx.seasonize(img, se, ground));
+  }
+  function weather(se) {
+    if (se === 'summer') return;
+    const n = se === 'winter' ? 80 : se === 'autumn' ? 22 : 16;
+    const cols = se === 'winter' ? ['#ffffff', '#e4f0ff'] : se === 'autumn' ? ['#e9733a', '#c35824', '#f2b632'] : ['#f7a8c4', '#fbd3e2'];
+    for (let i = 0; i < n; i++) {
+      const h1 = md(i * 0.6180339 * 7.31, 1), h2 = md(i * 0.4142135 * 5.17, 1);
+      const fall = se === 'winter' ? 12 + h2 * 10 : 16 + h1 * 10;
+      const drift = se === 'winter' ? 3 : 14;
+      const x = md(h2 * (VW + 40) + time * drift + Math.sin(time * 1.3 + i) * 5 - cam.x * 0.9, VW + 40) - 20;
+      const y = md(h1 * (VH + 20) + time * fall - cam.y * 0.9, VH + 20) - 10;
+      lx.fillStyle = cols[i % cols.length];
+      if (se === 'winter') lx.fillRect(Math.round(x), Math.round(y), i % 5 ? 1 : 2, i % 5 ? 1 : 2);
+      else lx.fillRect(Math.round(x), Math.round(y), 2, 1 + (Math.floor(time * 3 + i) % 2));
+    }
+  }
+  function fireflies(a) {
+    for (let i = 0; i < 26; i++) {
+      const h1 = md(i * 0.6180339 * 3.7, 1), h2 = md(i * 0.4142135 * 9.3, 1);
+      const x = md(h2 * 2000 + Math.sin(time * 0.7 + i) * 14 - cam.x, VW + 20) - 10;
+      const y = md(h1 * 1400 + Math.cos(time * 0.9 + i * 2) * 10 - cam.y, VH + 20) - 10;
+      const g = (Math.sin(time * 2.3 + i * 1.7) + 1) / 2 * a;
+      if (g < 0.15) continue;
+      lx.fillStyle = `rgba(230,255,120,${g})`; lx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      lx.fillStyle = `rgba(230,255,120,${g * 0.3})`; lx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
     }
   }
   function drawMineLights(o) {

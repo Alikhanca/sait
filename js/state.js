@@ -45,13 +45,14 @@
       demoDone: false,
       code: {}, codeLevel: 0, gardenCode: '',
       bonus: { qa: 0, sql: 0 }, secret: false,
+      ach: {}, pet: false, petDay: 0, petCount: 0,
       player: { x: 25 * 16, y: 23 * 16, dir: 0 },
       played: 0,
     };
   };
 
   CV.hasSave = () => !!localStorage.getItem(SAVE);
-  CV.save = function () { if (CV.state) localStorage.setItem(SAVE, JSON.stringify(CV.state)); };
+  CV.save = function () { if (CV.state) { CV.checkAch(); localStorage.setItem(SAVE, JSON.stringify(CV.state)); } };
   CV.load = function () {
     try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v === 1) return s; } catch (e) { /* ignore */ }
     return null;
@@ -133,6 +134,48 @@
       { t: 'Найди тайник в лесу', d: !!s.secret, extra: true },
     ];
   };
+
+  /* ---------- значки ---------- */
+  const MENTORS = ['aidar', 'madina', 'erlan', 'asel', 'daniyar', 'aigerim'];
+  CV.ACH = [
+    { id: 'harvest', icon: 'sunflower', n: 'Первый урожай', d: 'Собери подсолнух в саду', t: s => s.harvested >= 1 },
+    { id: 'farmer', icon: 'seed', n: 'Фермер', d: 'Собери 10 подсолнухов', t: s => s.harvested >= 10 },
+    { id: 'books', icon: 'book', n: 'Библиотекарь', d: 'Отсортируй книги в библиотеке', t: s => s.projects.cs50 > 0 },
+    { id: 'coder', icon: 'bolt', n: 'Садовник-программист', d: 'Пройди все уровни Код-сада', t: s => (s.codeLevel || 0) >= 4 },
+    { id: 'bugs', icon: 'bug', n: 'Охотник за багами', d: 'Пройди Лабораторию тестов', t: () => CV.bonus().qa > 0 },
+    { id: 'sql', icon: 'chart', n: 'Аналитик', d: 'Пройди Офис аналитики', t: () => CV.bonus().sql > 0 },
+    { id: 'miner', icon: 'pickaxe', n: 'Шахтёр', d: 'Разбей 10 камней киркой', t: s => s.rocks.length >= 10 },
+    { id: 'secret', icon: 'chest', n: 'Кладоискатель', d: 'Найди тайник в лесу', t: s => !!s.secret },
+    { id: 'friends', icon: 'phone', n: 'Душа компании', d: 'Поговори со всеми шестью менторами', t: s => MENTORS.every(k => s.talked[k]) },
+    { id: 'rich', icon: 'coin', n: 'Копилка', d: 'Накопи 300 монет', t: s => s.coins >= 300 },
+    { id: 'cat', icon: 'cat', n: 'Лучший друг', d: 'Погладь котика Байта в пять разных дней', t: s => (s.petCount || 0) >= 5 },
+    { id: 'demo', icon: 'rocket', n: 'Выпускник', d: 'Выступи на Demo Day', t: s => s.demoDone },
+    { id: 'year', icon: 'gem', n: 'Круглый год', d: 'Доживи в долине до зимы', t: s => s.day >= 22 },
+  ];
+  CV.checkAch = function () {
+    const s = CV.state; if (!s) return;
+    s.ach = s.ach || {};
+    const fresh = CV.ACH.filter(a => !s.ach[a.id] && a.t(s));
+    if (!fresh.length) return;
+    for (const a of fresh) { s.ach[a.id] = s.day; s.stars += 25; }
+    if (!CV.ui) return;
+    setTimeout(() => {
+      CV.sfx('coin');
+      if (fresh.length > 2) CV.ui.toast('Получено значков: ' + fresh.length + '. Смотри: Esc → Значки', '#f2b632');
+      else for (const a of fresh) CV.ui.toast('Значок «' + a.n + '»! +25 очков', '#f2b632');
+      CV.hud && CV.hud.update();
+    }, 700);
+  };
+
+  /* ---------- сезоны: каждые 7 дней ---------- */
+  CV.SEASONS = [
+    { id: 'spring', n: 'Весна', msg: 'Наступила весна: в долине цветут деревья', c: '#e8628f' },
+    { id: 'summer', n: 'Лето', msg: 'Наступило лето: по вечерам летают светлячки', c: '#f2b632' },
+    { id: 'autumn', n: 'Осень', msg: 'Наступила осень: листья желтеют и летят по ветру', c: '#e9733a' },
+    { id: 'winter', n: 'Зима', msg: 'Наступила зима: в долину пришёл снег', c: '#5ac8ff' },
+  ];
+  CV.season = (day) => CV.SEASONS[Math.floor(((day || CV.state.day) - 1) / 7) % 4];
+  CV.seasonLeft = () => 7 - (CV.state.day - 1) % 7;
 
   /* ---------- лидеры (локальные) ---------- */
   const BOTS = [{ n: 'Игрок А', s: 2100 }, { n: 'Игрок Б', s: 1840 }, { n: 'Игрок В', s: 1620 }, { n: 'Игрок Г', s: 1190 }, { n: 'Игрок Д', s: 980 }];

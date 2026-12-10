@@ -68,7 +68,36 @@
     return c;
   }
 
-  CV.gfx = { mk, rng, R, outline, art, mirror };
+  /* сезонная перекраска: меняет только зелёные пиксели (листва, трава) */
+  function seasonize(src, season, ground) {
+    const [c, x] = mk(src.width, src.height);
+    x.drawImage(src, 0, 0);
+    if (season === 'summer') return c;
+    const img = x.getImageData(0, 0, c.width, c.height), d = img.data, w = c.width;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      if (d[i + 3] < 100 || g < r + 12 || g < b + 8) continue;
+      const L = (r + g + b) / 3, px = (i / 4) % w, py = Math.floor(i / 4 / w);
+      const h = ((px * 73856093) ^ (py * 19349663)) >>> 0;
+      let nr, ng, nb;
+      if (season === 'autumn') {
+        const k = ground ? 0.45 : 1;
+        const ar = Math.min(255, L * 1.45 + 35), ag = L * (h % 5 ? 0.95 : 1.25), ab = L * 0.32;
+        nr = r + (ar - r) * k; ng = g + (ag - g) * k; nb = b + (ab - b) * k;
+      } else if (season === 'winter') {
+        if (!ground && L < 72) { nr = L * 0.55; ng = L * 0.85; nb = L * 0.95; }
+        else { const v = ground ? 228 + (L % 12) : 205 + L * 0.2; nr = v - 6; ng = v; nb = Math.min(255, v + 14); }
+      } else { // весна: светлее, на деревьях розовые цветы
+        nr = r * 1.06 + 8; ng = Math.min(255, g * 1.08 + 6); nb = b * 1.04;
+        if (!ground && h % 13 === 0 && L > 70) { nr = 247; ng = 168; nb = 196; }
+      }
+      d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
+    }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+
+  CV.gfx = { mk, rng, R, outline, art, mirror, seasonize };
 
   /* ---------- иконки 16×16 ---------- */
   const M = {
@@ -404,6 +433,23 @@
       r(5, 12, 4, 1, P.skinD);
     }
   }
+  /* котик Байт: два кадра ходьбы, смотрит вправо и влево */
+  CV.spr.cat = (function () {
+    const m = { a: P.orange, b: '#c35824', w: '#fff4e0', k: P.ol, p: P.pink };
+    const body = [
+      '.........a...a',
+      '.a.......aaaaa',
+      'a........akaka',
+      'a........aapaa',
+      'aaaaaaaaaaaaa.',
+      '.abababaaaaaa.',
+      '.aaaaaaaaaaaa.',
+    ];
+    const r = [art(body.concat(['..w.w....w.w..']), m, 16, 12), art(body.concat(['.w...w..w...w.']), m, 16, 12)];
+    return { r, l: r.map(mirror) };
+  })();
+  CV.iconURL.cat = CV.spr.cat.r[0].toDataURL();
+
   CV.makeCharacter = function (p) {
     const frames = [[], [], [], []];
     for (const d of [0, 1, 3]) for (let f = 0; f < 3; f++) {

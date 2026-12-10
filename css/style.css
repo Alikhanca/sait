@@ -444,3 +444,22 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
   .sql-q select { flex: 1 1 140px; min-width: 0; width: 100%; font-size: 13px; }
   .qa-card { padding: 16px; }
 }
+
+/* ---------- сезон в HUD ---------- */
+.hud-season { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-size: 9px; opacity: .85; }
+.hud-season i { width: 9px; height: 9px; border: 2px solid var(--ol); display: inline-block; flex: none; }
+
+/* ---------- значки ---------- */
+.modal.badges { width: min(94vw, 780px); max-width: none; max-height: 94vh; overflow: auto; }
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 6px; }
+.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; padding: 12px 8px; border: 3px dashed rgba(43,26,16,.3); border-radius: 8px; opacity: .55; }
+.badge .ico { filter: grayscale(1) brightness(1.15); }
+.badge.got { opacity: 1; border-style: solid; border-color: var(--ol); background: #fff4d6; box-shadow: 0 3px 0 rgba(43,26,16,.2); }
+.badge.got .ico { filter: none; }
+.badge b { font-size: 14px; line-height: 1.2; }
+.badge span { font-size: 12px; opacity: .8; line-height: 1.3; }
+.badge small { font-size: 8px; color: #2d7536; }
+@media (max-width: 900px), (max-height: 560px) {
+  .hud-season { font-size: 7px; margin-top: 6px; }
+  .badge-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+}

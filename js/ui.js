@@ -63,6 +63,7 @@
         <div class="panel hud-time">
           <div class="hud-row"><span class="px" id="h-day"></span><span class="px" id="h-clock"></span></div>
           <div class="energy"><img class="ico sm" src="${CV.iconURL.bolt}" alt=""><div class="bar"><i id="h-energy"></i></div></div>
+          <div class="hud-season px" id="h-season"></div>
         </div>
         <div class="hud-right">
           <div class="panel hud-money"><span>${icon('coin', 'sm')}<b class="px" id="h-coins"></b></span><span>${icon('star', 'sm')}<b class="px" id="h-stars"></b></span></div>
@@ -83,6 +84,8 @@
     update() {
       const s = CV.state; if (!s || !$('#h-day')) return;
       $('#h-day').textContent = 'День ' + s.day;
+      const se = CV.season(), left = CV.seasonLeft();
+      $('#h-season').innerHTML = `<i style="background:${se.c}"></i>${se.n} · ${left === 1 ? 'последний день' : 'ещё ' + left + ' дн.'}`;
       const hh = Math.floor(s.minutes / 60), mm = Math.floor(s.minutes % 60 / 10) * 10;
       $('#h-clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
       const e = $('#h-energy');
@@ -180,6 +183,7 @@
       <h3 class="px">Пауза</h3>
       <button class="btn orange px" data-a="go">Продолжить</button>
       <button class="btn px" data-a="bag">Рюкзак и навыки</button>
+      <button class="btn px" data-a="ach">Значки · ${CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length}/${CV.ACH.length}</button>
       <button class="btn px" data-a="sleep">Лечь спать</button>
       <button class="btn px" data-a="set">Настройки</button>
       <button class="btn px" data-a="menu">Выйти в меню</button>
@@ -189,10 +193,21 @@
       const a = b.dataset.a;
       if (a === 'go') ui.close(m);
       if (a === 'bag') { ui.close(m); ui.inventory(); }
+      if (a === 'ach') { ui.close(m); ui.badges(); }
       if (a === 'sleep') { ui.close(m); CV.game.sleep(); }
       if (a === 'set') ui.settings();
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
     });
+  };
+
+  ui.badges = function () {
+    const s = CV.state, got = s.ach || {};
+    const n = CV.ACH.filter(a => got[a.id]).length;
+    const m = ui.open('badges', `<h3 class="px">Значки · ${n}/${CV.ACH.length}</h3>
+      <div class="badge-grid">${CV.ACH.map(a => `<div class="badge ${got[a.id] ? 'got' : ''}">${icon(a.icon)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span>${got[a.id] ? `<small class="px">день ${got[a.id]}</small>` : ''}</div>`).join('')}</div>
+      <p class="hint">За каждый значок +25 очков</p>
+      <button class="btn wide px" data-x>Закрыть · B</button>`, { onKey: e => { if (e.code === 'KeyB') { ui.close(m); return true; } } });
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   };
 
   ui.settings = function () {
@@ -203,7 +218,7 @@
       <label class="row"><span>Сенсорное управление</span><button class="btn px" data-s="touch"></button></label>
       <label class="row"><span>Прогресс</span><button class="btn px danger" data-s="reset">Сбросить</button></label>
       <div class="keys"><b class="px">Управление</b>
-        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>Esc</kbd> — меню</p></div>
+        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>B</kbd> — значки · <kbd>Esc</kbd> — меню</p></div>
       <button class="btn green px" data-close>Готово</button>`);
     const sync = () => {
       $('[data-s=sound]', m.el).textContent = st.sound ? 'Вкл' : 'Выкл';
