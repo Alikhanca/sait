@@ -686,8 +686,9 @@
   const DOORS = [0.17, 0.83];
   // небо меню: солнце/луну можно перетащить; если опустить за горизонт — день сменится ночью
   // u — путь по дуге от левого края (восход) до правого (закат)
-  const sk = { u: 0.22, x: 0, y: 0, night: false, drag: false, b: 1 };
-  const SKY_DUR = { day: 50, night: 32 }; // секунд на проход солнца и луны
+  const sk = { u: 0.22, x: 0, y: 0, night: false, drag: false, b: 1, ss: 0 };
+  const TW = 0.16; // запас пути под горизонтом: сумерки и рассвет (~15 с)
+  const SKY_DUR = { day: 90, night: 90 }; // секунд, пока солнце или луна над горизонтом
   const arcX = u => 0.08 + 0.84 * u, arcY = u => 0.72 - 0.62 * Math.sin(Math.PI * u);
   sk.x = arcX(sk.u); sk.y = arcY(sk.u);
   const SKY_DAY = ['#4aa9e6', '#55b1ea', '#62baee', '#70c3f1', '#80cbf3', '#92d4f5'];
@@ -697,8 +698,10 @@
   const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
   const lerpC = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
   const rgb = A => `rgb(${A.map(Math.round).join(',')})`;
-  const mp = { f: 0.3, dir: 2, st: 'walk', tf: DOORS[1], go: 1, t: 0, yo: 0, house: -1, wave: 0, dizzy: 0, door: [0, 0], light: [0, 0], waveAfter: false, dizzyAfter: false };
+  const HOME = 0; // его дом — оранжевый, с ростком
+  const mp = { f: 0.3, dir: 2, st: 'walk', tf: DOORS[1], go: 1, t: 0, yo: 0, house: -1, wave: 0, dizzy: 0, door: [0, 0], light: [0, 0], dim: [0, 0], asleep: false, waveAfter: false, dizzyAfter: false };
   function menuNext() {
+    if (sk.night || sk.u > 0.9) { mp.tf = DOORS[HOME]; mp.go = HOME; mp.st = 'walk'; return; } // пора спать
     // после выхода из дома: чаще к другому дому, иногда погулять и постоять
     const other = mp.house >= 0 ? 1 - mp.house : (mp.f < 0.5 ? 1 : 0);
     if (Math.random() < 0.6) { mp.tf = DOORS[other]; mp.go = other; }
@@ -710,18 +713,30 @@
     // небо
     if (!sk.drag) {
       sk.u += dt / (sk.night ? SKY_DUR.night : SKY_DUR.day);
-      if (sk.u >= 1) { sk.u = 0; sk.night = !sk.night; sk.y = arcY(0); } // светило село — выходит следующее
-      const k = Math.min(1, dt * 1.6); // после перетаскивания плавно возвращаемся на дугу
+      if (sk.u >= 1 + TW) { sk.u = -TW; sk.night = !sk.night; sk.x = arcX(-TW); sk.y = arcY(-TW); } // светило ушло — восходит следующее
+      const k = Math.min(1, dt * 1.2); // после перетаскивания плавно возвращаемся на дугу
       sk.x += (arcX(sk.u) - sk.x) * k; sk.y += (arcY(sk.u) - sk.y) * k;
     }
-    const gyF = 0.66, tH = Math.max(0, (sk.y * VH - 14) / Math.max(1, gyF * VH - 14));
-    const tb = sk.night ? 0.08 : Math.max(0.22, 1 - 0.65 * Math.pow(Math.min(1.3, tH), 1.6));
-    sk.b += (tb - sk.b) * Math.min(1, dt * 5);
+    // высота светила: 1 — зенит, 0 — горизонт, меньше нуля — под горизонтом
+    const el = (0.72 - sk.y) / 0.62;
+    let tb = 0.08, tss = 0;
+    if (!sk.night) {
+      tb = 0.08 + 0.92 * Math.pow(clamp01((el + 0.3) / 1.3), 0.85);
+      tss = 0.85 * (el < 0 ? clamp01(1 + el / 0.3) : clamp01(1 - el / 0.4)); // розовый рассвет и закат
+    }
+    const kb = Math.min(1, dt * 1.2);
+    sk.b += (tb - sk.b) * kb; sk.ss += (tss - sk.ss) * kb;
+    // ночь — пора спать: персонаж идёт домой вечером и выходит утром
+    const bedtime = sk.night || sk.u > 0.9;
     if (mp.dizzy > 0) { mp.dizzy = Math.max(0, mp.dizzy - dt); return; }
     for (const i of [0, 1]) {
       mp.door[i] = Math.max(0, mp.door[i] - dt);
-      const lit = mp.st === 'inside' && mp.house === i;
+      const inHere = mp.st === 'inside' && mp.house === i;
+      const lit = inHere && !mp.asleep;
       mp.light[i] = Math.max(0, Math.min(1, mp.light[i] + (lit ? dt * 2 : -dt * 1.5)));
+      // уснул — через секунду гасит свет
+      const sleeping = inHere && mp.asleep && mp.t < -1;
+      mp.dim[i] = Math.max(0, Math.min(1, mp.dim[i] + (sleeping ? dt * 0.8 : -dt * 1.2)));
     }
     if (mp.wave > 0) {
       mp.wave -= dt;
@@ -729,6 +744,7 @@
       return;
     }
     if (mp.st === 'walk') {
+      if (bedtime && mp.go !== HOME) { mp.tf = DOORS[HOME]; mp.go = HOME; }
       const d = mp.tf - mp.f;
       if (Math.abs(d) <= pxs * dt * 1.2) {
         mp.f = mp.tf;
@@ -739,14 +755,21 @@
       mp.t -= dt;
       if (mp.t < 0.9 && mp.t > 0.5) mp.dir = Math.sin(time * 3) > 0 ? 1 : 2; // осматривается
       else mp.dir = 0;
-      if (mp.t <= 0) { const h = mp.f < 0.5 ? 0 : 1; mp.tf = DOORS[h]; mp.go = h; mp.st = 'walk'; }
+      if (bedtime) mp.t = 0;
+      if (mp.t <= 0) { const h = bedtime ? HOME : mp.f < 0.5 ? 0 : 1; mp.tf = DOORS[h]; mp.go = h; mp.st = 'walk'; }
     } else if (mp.st === 'up') {
       mp.door[mp.house] = 0.5;
       mp.yo -= 16 * dt;
-      if (mp.yo <= -16) { mp.yo = -16; mp.st = 'inside'; mp.t = 2.2 + Math.random() * 2.5; }
+      if (mp.yo <= -16) {
+        mp.yo = -16; mp.st = 'inside'; mp.t = 2.2 + Math.random() * 2.5;
+        mp.asleep = bedtime && mp.house === HOME; if (mp.asleep) mp.t = 0;
+      }
     } else if (mp.st === 'inside') {
       mp.t -= dt;
-      if (mp.t <= 0) { mp.st = 'down'; mp.dir = 0; mp.door[mp.house] = 0.6; }
+      if (mp.asleep) {
+        // спит до утра; проснувшись, немного собирается и выходит
+        if (!bedtime && sk.b > 0.3) { mp.asleep = false; mp.t = 1 + Math.random(); }
+      } else if (mp.t <= 0) { mp.st = 'down'; mp.dir = 0; mp.door[mp.house] = 0.6; }
     } else if (mp.st === 'down') {
       mp.door[mp.house] = Math.max(mp.door[mp.house], 0.3);
       mp.yo += 16 * dt;
@@ -772,9 +795,9 @@
     sk.drag = false; cv.style.cursor = '';
     if (sk.y * VH > VH * 0.66 - 6) { // опустили за горизонт — сменить день и ночь
       sk.night = !sk.night;
-      sk.u = 0; sk.x = arcX(0); sk.y = arcY(0) + 0.04; // следующее светило восходит слева
+      sk.u = -TW; sk.x = arcX(-TW); sk.y = arcY(-TW); // следующее светило восходит слева
       CV.sfx(sk.night ? 'sleep' : 'ok');
-    } else sk.u = Math.max(0, Math.min(0.98, (sk.x - 0.08) / 0.84)); // продолжить путь с того места, где отпустили
+    } else sk.u = Math.max(0, Math.min(1, (sk.x - 0.08) / 0.84)); // продолжить путь с того места, где отпустили
   }
   cv.addEventListener('pointerup', dropSky);
   cv.addEventListener('pointercancel', dropSky);
@@ -797,7 +820,7 @@
     }
     if (mp.st === 'inside') {
       const hx = VW * DOORS[mp.house];
-      if (Math.abs(x - hx) < 50 && y > py - 90 && y < py + 4) { mp.t = 0; mp.waveAfter = true; }
+      if (Math.abs(x - hx) < 50 && y > py - 90 && y < py + 4) { mp.asleep = false; mp.t = 0; mp.waveAfter = true; }
     }
   });
   function renderMenu() {
@@ -805,9 +828,8 @@
     const gy = Math.round(VH * 0.66);
     // небо: день, закат или ночь — зависит от того, где солнце (или луна)
     const bx = Math.round(VW * sk.x), by = Math.round(VH * sk.y);
-    const tH = clamp01((by - 14) / Math.max(1, gy - 14));
     const day = clamp01((sk.b - 0.08) / 0.92);
-    const ss = sk.night ? 0 : clamp01((tH - 0.35) / 0.65) * 0.85;
+    const ss = sk.ss;
     SKY_DAY.forEach((c, i) => {
       lx.fillStyle = rgb(lerpC(lerpC(hex(SKY_NIGHT[i]), hex(c), day), hex(SKY_SET[i]), ss));
       lx.fillRect(0, Math.floor(gy * i / SKY_DAY.length), VW, Math.ceil(gy / SKY_DAY.length) + 1);
@@ -829,9 +851,11 @@
       cloud(Math.round(cx), Math.round(cy), w);
     }
     lx.globalAlpha = 1;
-    // холмы
-    hills(gy - 14, '#8fd16c', 0.018, 10, 0);
-    hills(gy - 4, '#74c255', 0.03, 8, 2);
+    // холмы: темнеют вместе с землёй
+    const na = (1 - sk.b) * 0.62;
+    const duskC = lerpC([14, 18, 60], [90, 40, 70], clamp01(ss / 0.85));
+    hills(gy - 14, rgb(lerpC(hex('#8fd16c'), duskC, na)), 0.018, 10, 0);
+    hills(gy - 4, rgb(lerpC(hex('#74c255'), duskC, na)), 0.03, 8, 2);
     // трава
     if (!grassPat) {
       const [c, x] = CV.gfx.mk(64, 64);
@@ -867,7 +891,7 @@
         lx.fillStyle = '#6b4320'; lx.fillRect(hx + 38, hy + 56, 3, 26); lx.fillRect(hx + 55, hy + 56, 3, 26);
         gx.globalAlpha = 0.35 + 0.4 * nightLight; gx.fillStyle = '#ffc864'; gx.fillRect(hx + 41, hy + 66, 14, 16);
       }
-      const L = Math.max(mp.light[i], nightLight);
+      const L = Math.max(mp.light[i], nightLight) * (1 - mp.dim[i]);
       if (L > 0) { gx.globalAlpha = 0.75 * L; gx.fillStyle = '#ffd26e'; for (const wx of [17, 63]) gx.fillRect(hx + wx + 2, hy + 57, 12, 10); }
     }
     gx.globalAlpha = 1;
@@ -893,16 +917,24 @@
     for (let x = 0; x < VW; x += 16) lx.drawImage(CV.spr.fenceH, x, fy);
     lx.fillStyle = '#5aa63d'; lx.fillRect(0, fy + 18, VW, VH - fy - 18);
     // сумерки и ночь на земле
-    const na = (1 - sk.b) * 0.62;
-    if (na > 0.01) {
-      const col = sk.night || sk.b < 0.3 ? '14,18,60' : '90,40,70';
-      const g = lx.createLinearGradient(0, gy - 34, 0, gy);
-      g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${na})`);
-      lx.fillStyle = g; lx.fillRect(0, gy - 34, VW, 34);
-      lx.fillStyle = `rgba(${col},${na})`; lx.fillRect(0, gy, VW, VH - gy);
-    }
+    if (na > 0.01) { lx.fillStyle = `rgba(${duskC.map(Math.round).join(',')},${na})`; lx.fillRect(0, gy, VW, VH - gy); }
     lx.drawImage(glowC, 0, 0);
     glowOn = false;
+    if (mp.st === 'inside' && mp.asleep && mp.dim[mp.house] > 0.3) {
+      const h = items[mp.house];
+      for (let k = 0; k < 3; k++) {
+        const ph = (time * 0.4 + k / 3) % 1, n = 3 + Math.round(ph * 3);
+        const zx = Math.round(h.x + 70 + ph * 16 + Math.sin(time * 2 + k * 2) * 2), zy = Math.round(h.y + 30 - ph * 30);
+        lx.globalAlpha = Math.min(1, (1 - ph) * 1.6) * Math.min(1, mp.dim[mp.house] * 1.5);
+        const z = (ox, oy) => {
+          lx.fillRect(zx + ox, zy + oy, n + 1, 1); lx.fillRect(zx + ox, zy + oy + n, n + 1, 1);
+          for (let j = 1; j < n; j++) lx.fillRect(zx + ox + n - j, zy + oy + j, 1, 1);
+        };
+        lx.fillStyle = P.ol; z(1, 1); z(-1, 0); z(1, 0); z(0, -1); z(0, 1);
+        lx.fillStyle = '#fff4d6'; z(0, 0);
+      }
+      lx.globalAlpha = 1;
+    }
   }
   function drawSun(cx, cy, ss) {
     if (ss > 0.2) { lx.fillStyle = `rgba(255,170,80,${0.25 * ss})`; lx.beginPath(); lx.arc(cx, cy, 26, 0, 7); lx.fill(); }
@@ -963,7 +995,7 @@
     if (mode === 'game') renderLabels();
     else if ((mp.wave > 0 || mp.dizzy > 0) && mp.st !== 'inside') {
       const fs = Math.max(11, Math.round(3.4 * S));
-      labelPill(mp.dizzy > 0 ? 'Ой-ой-ой!' : 'Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
+      labelPill(mp.dizzy > 0 ? 'Ой-ой-ой!' : sk.night || sk.u > 0.9 ? 'Спокойной ночи!' : 'Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
     }
     requestAnimationFrame(frame);
   }
