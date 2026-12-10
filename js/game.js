@@ -782,10 +782,35 @@
       }
     }
   }
-  function skyHit(x, y) { return Math.hypot(x - VW * sk.x, y - VH * sk.y) < 24; }
+  function skyHit(x, y) { return Math.hypot(x - VW * sk.x, y - VH * sk.y) < 34; }
+  /* Солнце часто проходит за кнопками меню. Если палец лёг на кнопку поверх солнца и повёл в сторону,
+     хватаем солнце, а нажатие кнопки отменяем. Короткое нажатие без движения — обычный клик по кнопке. */
+  let skyPend = null, eatClick = false;
+  document.addEventListener('pointerdown', e => {
+    skyPend = null;
+    if (mode !== 'menu' || ui.top() || e.target === cv) return;
+    if (skyHit(e.clientX * CV.dpr / S, e.clientY * CV.dpr / S)) skyPend = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!skyPend || e.pointerId !== skyPend.id || sk.drag) return;
+    if (Math.hypot(e.clientX - skyPend.x, e.clientY - skyPend.y) > 8) {
+      sk.drag = true; eatClick = true; cv.style.cursor = 'grabbing';
+      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* указатель уже отпущен */ }
+      sk.x = Math.max(0.03, Math.min(0.97, e.clientX * CV.dpr / S / VW)); sk.y = Math.max(0.03, Math.min(0.97, e.clientY * CV.dpr / S / VH));
+    }
+  }, true);
+  const endPend = e => {
+    if (!skyPend || e.pointerId !== skyPend.id) return;
+    skyPend = null;
+    if (sk.drag) { dropSky(); setTimeout(() => { eatClick = false; }, 400); }
+  };
+  document.addEventListener('pointerup', endPend, true);
+  document.addEventListener('pointercancel', endPend, true);
+  document.addEventListener('click', e => { if (eatClick) { eatClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
   // солнце ставим туда, где его не закрывают заголовок и кнопки меню
   cv.addEventListener('pointermove', e => {
     if (mode !== 'menu') { if (cv.style.cursor) cv.style.cursor = ''; return; }
+    if (skyPend && !sk.drag) return;
     const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
     if (sk.drag) { sk.x = Math.max(0.03, Math.min(0.97, x / VW)); sk.y = Math.max(0.03, Math.min(0.97, y / VH)); }
     else cv.style.cursor = skyHit(x, y) ? 'grab' : '';

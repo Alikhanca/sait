@@ -57,7 +57,7 @@ kbd { font-family: 'Press Start 2P', monospace; font-size: 9px; background: var(
 }
 
 /* ---------- главное меню ---------- */
-.menu-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.menu-screen { touch-action: none; position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .menu-screen > * { pointer-events: auto; }
 .menu-top { margin-top: 7vh; text-align: center; }
 .logo {
