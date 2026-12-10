@@ -22,7 +22,7 @@ html, body {
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 body { touch-action: none; }
-canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; }
+canvas#game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; image-rendering: pixelated; touch-action: none; }
 .px { font-family: 'Press Start 2P', monospace; font-weight: 400; letter-spacing: 0; }
 .hidden { display: none !important; }
 button { font: inherit; color: inherit; cursor: pointer; }

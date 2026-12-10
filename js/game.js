@@ -405,11 +405,12 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; } };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake };
 
   /* ---------- обновление ---------- */
   function update(dt) {
     time += dt;
+    shakeT = Math.max(0, shakeT - dt); shakeCool = Math.max(0, shakeCool - dt);
     if (mode === 'game' && !CV.paused) {
       const s = CV.state;
       let dx = 0, dy = 0;
@@ -418,6 +419,7 @@
       if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
       if (!dx && !dy) { dx = joy.x; dy = joy.y; }
+      if (pl.dizzy > 0) { pl.dizzy = Math.max(0, pl.dizzy - dt); dx = 0; dy = 0; }
       const L = Math.hypot(dx, dy);
       pl.moving = L > 0.05;
       if (pl.moving) {
@@ -443,7 +445,7 @@
           pet.moving = true; pet.anim += dt * 9;
           if (Math.abs(ddx) > 3) pet.face = ddx > 0 ? 1 : -1;
         } else pet.moving = false;
-        pet.heart = Math.max(0, pet.heart - dt);
+        pet.heart = Math.max(0, pet.heart - dt); pet.jump = Math.max(0, (pet.jump || 0) - dt);
       }
       target = findTarget();
       for (const n of NPCS) {
@@ -456,6 +458,37 @@
     particles = particles.filter(p => (p.l -= dt) > 0);
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
   }
+
+  /* ---------- встряхивание телефона ---------- */
+  let shakeT = 0, shakeCool = 0, jolts = [];
+  function onShake() {
+    if (shakeCool > 0) return;
+    shakeCool = 2.2; shakeT = 0.45;
+    try { if (navigator.vibrate) navigator.vibrate(120); } catch (e) { /* нет вибрации */ }
+    if (mode === 'menu') {
+      if (mp.st === 'inside') { mp.t = 0; mp.dizzyAfter = true; } else { mp.dizzy = 2; mp.wave = 0; }
+    } else if (mode === 'game' && !CV.paused && !ui.top()) {
+      pl.dizzy = 1.6; pl.moving = false; pet.jump = 0.5;
+      CV.sfx('bad'); ui.toast('Ой, всё кружится!', P.purple);
+    }
+  }
+  addEventListener('devicemotion', e => {
+    let m = null;
+    const a = e.acceleration, g = e.accelerationIncludingGravity;
+    if (a && a.x != null) m = Math.hypot(a.x, a.y, a.z);
+    else if (g && g.x != null) m = Math.abs(Math.hypot(g.x, g.y, g.z) - 9.81);
+    if (m == null || m < 13) return;
+    const now = performance.now();
+    jolts = jolts.filter(t => now - t < 800);
+    if (!jolts.length || now - jolts[jolts.length - 1] > 70) jolts.push(now);
+    if (jolts.length >= 3) { jolts = []; onShake(); }
+  });
+  // iPhone просит разрешение на датчик движения: спрашиваем при первом нажатии
+  let motionAsked = false;
+  addEventListener('pointerdown', () => {
+    if (motionAsked) return; motionAsked = true;
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') DeviceMotionEvent.requestPermission().catch(() => {});
+  }, true);
 
   /* ---------- отрисовка мира ---------- */
   const shadow = (x, y, w) => { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(Math.round(x), Math.round(y), w, w * 0.38, 0, 0, 7); lx.fill(); };
@@ -500,7 +533,11 @@
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
-      if (o.player) drawChar(CV.chars.player, pl.x, pl.y, pl.dir, pl.moving, pl.anim);
+      if (o.player) {
+        const dz = pl.dizzy > 0;
+        drawChar(CV.chars.player, pl.x, pl.y, dz && pl.dizzy > 0.7 ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : pl.dir, pl.moving, pl.anim);
+        if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
+      }
       else if (o.pet) drawPet();
       else if (o.npc) {
         const n = o.npc;
@@ -545,7 +582,7 @@
   function drawPet() {
     shadow(pet.x - cam.x, pet.y - cam.y, 5);
     const fr = CV.spr.cat[pet.face > 0 ? 'r' : 'l'][pet.moving ? Math.floor(pet.anim) % 2 : 0];
-    const bob = !pet.moving && Math.floor(time * 1.5) % 4 === 0 ? 1 : 0; // дышит
+    const bob = (!pet.moving && Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - Math.round(Math.sin(Math.max(0, pet.jump || 0) / 0.5 * Math.PI) * 6); // дышит, подпрыгивает
     lx.drawImage(fr, Math.round(pet.x - 8 - cam.x), Math.round(pet.y - 11 - cam.y + bob));
     occlude(fr, pet.x - 8 - cam.x, pet.y - 11 - cam.y + bob);
     if (pet.heart > 0) {
@@ -647,7 +684,16 @@
   /* персонаж в меню: гуляет, заходит в дома, машет, если на него нажать.
      Координаты по x — доли ширины экрана, чтобы сцена не ломалась при повороте телефона */
   const DOORS = [0.17, 0.83];
-  const mp = { f: 0.3, dir: 2, st: 'walk', tf: DOORS[1], go: 1, t: 0, yo: 0, house: -1, wave: 0, door: [0, 0], light: [0, 0], waveAfter: false };
+  // небо меню: солнце/луну можно перетащить; если опустить за горизонт — день сменится ночью
+  const sk = { x: 0.14, y: 0.22, night: false, drag: false, b: 1, rise: 0, ry: 0.2 };
+  const SKY_DAY = ['#4aa9e6', '#55b1ea', '#62baee', '#70c3f1', '#80cbf3', '#92d4f5'];
+  const SKY_SET = ['#4d63b8', '#6f6fb8', '#b07aa8', '#e8907e', '#f6a76a', '#fbc06a'];
+  const SKY_NIGHT = ['#0a0f2c', '#0e1535', '#131b40', '#18224c', '#1e2a58', '#263466'];
+  const clamp01 = v => Math.max(0, Math.min(1, v));
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const lerpC = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
+  const rgb = A => `rgb(${A.map(Math.round).join(',')})`;
+  const mp = { f: 0.3, dir: 2, st: 'walk', tf: DOORS[1], go: 1, t: 0, yo: 0, house: -1, wave: 0, dizzy: 0, door: [0, 0], light: [0, 0], waveAfter: false, dizzyAfter: false };
   function menuNext() {
     // после выхода из дома: чаще к другому дому, иногда погулять и постоять
     const other = mp.house >= 0 ? 1 - mp.house : (mp.f < 0.5 ? 1 : 0);
@@ -657,6 +703,12 @@
   }
   function updateMenu(dt) {
     const pxs = 22 / Math.max(1, VW);
+    // небо
+    if (sk.rise > 0 && !sk.drag) { sk.rise -= dt; sk.y += (sk.ry - sk.y) * Math.min(1, dt * 2.2); }
+    const gyF = 0.66, tH = Math.max(0, (sk.y * VH - 14) / Math.max(1, gyF * VH - 14));
+    const tb = sk.night ? 0.08 : Math.max(0.22, 1 - 0.65 * Math.pow(Math.min(1.3, tH), 1.6));
+    sk.b += (tb - sk.b) * Math.min(1, dt * 5);
+    if (mp.dizzy > 0) { mp.dizzy = Math.max(0, mp.dizzy - dt); return; }
     for (const i of [0, 1]) {
       mp.door[i] = Math.max(0, mp.door[i] - dt);
       const lit = mp.st === 'inside' && mp.house === i;
@@ -692,16 +744,55 @@
       if (mp.yo >= 0) {
         mp.yo = 0;
         if (mp.waveAfter) { mp.waveAfter = false; startWave(); }
+        if (mp.dizzyAfter) { mp.dizzyAfter = false; mp.dizzy = 2; mp.wave = 0; }
         menuNext();
         if (mp.wave > 0) mp.dir = 0;
       }
     }
   }
+  function skyHit(x, y) { return Math.hypot(x - VW * sk.x, y - VH * sk.y) < 24; }
+  // солнце ставим туда, где его не закрывают заголовок и кнопки меню
+  const SKY_SPOTS = [[0.14, 0.22], [0.86, 0.22], [0.08, 0.3], [0.92, 0.3], [0.06, 0.42], [0.94, 0.42], [0.5, 0.06]];
+  function freeAt(fx, fy) {
+    const x = innerWidth * fx, y = innerHeight * fy, r = 14;
+    return [[0, 0], [-r, 0], [r, 0], [0, -r], [0, r]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === cv);
+  }
+  function freeSpot() { return SKY_SPOTS.find(([fx, fy]) => freeAt(fx, fy)) || SKY_SPOTS[0]; }
+  function placeSun() {
+    if (sk.user || mode !== 'menu') return;
+    const [fx, fy] = freeSpot(); sk.x = fx; sk.y = fy; sk.ry = fy;
+  }
+  addEventListener('resize', () => setTimeout(placeSun, 50));
+  addEventListener('load', () => setTimeout(placeSun, 50));
+  setTimeout(placeSun, 300);
+  cv.addEventListener('pointermove', e => {
+    if (mode !== 'menu') { if (cv.style.cursor) cv.style.cursor = ''; return; }
+    const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
+    if (sk.drag) { sk.x = Math.max(0.03, Math.min(0.97, x / VW)); sk.y = Math.max(0.03, Math.min(0.97, y / VH)); }
+    else cv.style.cursor = skyHit(x, y) ? 'grab' : '';
+  });
+  function dropSky() {
+    if (!sk.drag) return;
+    sk.drag = false; cv.style.cursor = '';
+    if (sk.y * VH > VH * 0.66 - 6) { // опустили за горизонт — сменить день и ночь
+      sk.night = !sk.night;
+      // новое светило поднимается там, где его отпустили, если это место не закрыто кнопками
+      let ry = null;
+      for (let fy = 0.34; fy >= 0.06; fy -= 0.01) if (freeAt(sk.x, fy)) { ry = fy; break; }
+      if (ry == null) { const [fx, fy] = freeSpot(); sk.x = fx; ry = fy; }
+      sk.y = (VH * 0.66 + 24) / VH; sk.ry = ry; sk.rise = 3;
+      CV.sfx(sk.night ? 'sleep' : 'ok');
+    }
+  }
+  cv.addEventListener('pointerup', dropSky);
+  cv.addEventListener('pointercancel', dropSky);
+
   function startWave() { mp.wave = 1.8; mp.dir = 0; CV.sfx('ok'); }
   // нажатие на сцену меню
   cv.addEventListener('pointerdown', e => {
     if (mode !== 'menu' || ui.top()) return;
     const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
+    if (skyHit(x, y)) { sk.drag = true; sk.user = true; sk.rise = 0; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; return; }
     const py = Math.round(VH * 0.84), feet = py + 12 + Math.round(mp.yo);
     const px = VW * mp.f;
     if (mp.st !== 'inside' && Math.abs(x - px) < 14 && y > feet - 30 && y < feet + 6) { startWave(); return; }
@@ -713,19 +804,32 @@
   function renderMenu() {
     lx.imageSmoothingEnabled = false;
     const gy = Math.round(VH * 0.66);
-    const sky = ['#4aa9e6', '#55b1ea', '#62baee', '#70c3f1', '#80cbf3', '#92d4f5'];
-    sky.forEach((c, i) => { lx.fillStyle = c; lx.fillRect(0, Math.floor(gy * i / sky.length), VW, Math.ceil(gy / sky.length) + 1); });
-    // солнце
-    const sx = Math.round(VW * 0.14), sy = Math.round(VH * 0.22);
-    for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) {
-      const d = Math.hypot(x, y);
-      if (d <= 15) { lx.fillStyle = d > 13.5 ? '#f0a020' : d > 9 ? '#ffd23f' : '#ffe680'; lx.fillRect(sx + x, sy + y, 1, 1); }
+    // небо: день, закат или ночь — зависит от того, где солнце (или луна)
+    const bx = Math.round(VW * sk.x), by = Math.round(VH * sk.y);
+    const tH = clamp01((by - 14) / Math.max(1, gy - 14));
+    const day = clamp01((sk.b - 0.08) / 0.92);
+    const ss = sk.night ? 0 : clamp01((tH - 0.35) / 0.65) * 0.85;
+    SKY_DAY.forEach((c, i) => {
+      lx.fillStyle = rgb(lerpC(lerpC(hex(SKY_NIGHT[i]), hex(c), day), hex(SKY_SET[i]), ss));
+      lx.fillRect(0, Math.floor(gy * i / SKY_DAY.length), VW, Math.ceil(gy / SKY_DAY.length) + 1);
+    });
+    // звёзды
+    const sa = clamp01((0.45 - sk.b) / 0.35);
+    if (sa > 0) for (let i = 0; i < 46; i++) {
+      const x = Math.round(md(i * 0.6180339 * 977, 1) * VW), y = Math.round(md(i * 0.4142135 * 613, 1) * gy * 0.86);
+      const tw = sa * (0.5 + 0.5 * Math.sin(time * 2.2 + i * 1.7));
+      lx.fillStyle = `rgba(255,250,220,${tw})`; lx.fillRect(x, y, 1, 1);
+      if (i % 7 === 0) { lx.fillStyle = `rgba(255,250,220,${tw * 0.5})`; lx.fillRect(x - 1, y, 3, 1); lx.fillRect(x, y - 1, 1, 3); }
     }
+    // солнце или луна (за холмами, если опустить ниже горизонта)
+    if (sk.night) drawMoon(bx, by); else drawSun(bx, by, ss);
     // облака
+    lx.globalAlpha = 0.25 + 0.75 * day;
     for (let i = 0; i < 5; i++) {
       const w = 34 + (i * 13) % 20, cx = ((i * 97 + time * (4 + i)) % (VW + 80)) - 40, cy = 18 + (i * 37) % Math.max(20, Math.round(gy * 0.45));
       cloud(Math.round(cx), Math.round(cy), w);
     }
+    lx.globalAlpha = 1;
     // холмы
     hills(gy - 14, '#8fd16c', 0.018, 10, 0);
     hills(gy - 4, '#74c255', 0.03, 8, 2);
@@ -751,34 +855,78 @@
       { img: CV.spr.bushes[0], x: Math.round(VW * 0.03), y: py - 14 },
       { img: CV.spr.bushes[1], x: Math.round(VW * 0.7), y: py - 13 },
     ];
-    // сначала дома, потом их двери и свет, и только потом деревья перед ними
+    // свет в окнах и дверях — в отдельном слое, чтобы его не затемняла ночь и закрывали деревья
+    glowOn = true;
+    if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
+    gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.clearRect(0, 0, VW, VH);
+    const nightLight = clamp01((0.62 - sk.b) / 0.3);
     for (const it of items.slice(0, 2)) lx.drawImage(it.img, it.x, it.y);
     for (const i of [0, 1]) {
       const hx = items[i].x, hy = items[i].y;
       if (mp.door[i] > 0) {
         lx.fillStyle = '#2b1a10'; lx.fillRect(hx + 38, hy + 56, 20, 26);
         lx.fillStyle = '#6b4320'; lx.fillRect(hx + 38, hy + 56, 3, 26); lx.fillRect(hx + 55, hy + 56, 3, 26);
-        lx.fillStyle = 'rgba(255,200,100,.35)'; lx.fillRect(hx + 41, hy + 66, 14, 16);
+        gx.globalAlpha = 0.35 + 0.4 * nightLight; gx.fillStyle = '#ffc864'; gx.fillRect(hx + 41, hy + 66, 14, 16);
       }
-      if (mp.light[i] > 0) for (const wx of [17, 63]) {
-        lx.fillStyle = `rgba(255,210,110,${0.7 * mp.light[i]})`;
-        lx.fillRect(hx + wx + 2, hy + 57, 12, 10);
-      }
+      const L = Math.max(mp.light[i], nightLight);
+      if (L > 0) { gx.globalAlpha = 0.75 * L; gx.fillStyle = '#ffd26e'; for (const wx of [17, 63]) gx.fillRect(hx + wx + 2, hy + 57, 12, 10); }
     }
-    for (const it of items.slice(2)) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); }
+    gx.globalAlpha = 1;
+    for (const it of items.slice(2)) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); occlude(it.img, it.x, it.y); }
     // персонаж
     if (mp.st !== 'inside') {
       const px = Math.round(VW * mp.f), feet = py + 12 + Math.round(mp.yo);
-      const walking = mp.wave <= 0 && (mp.st === 'walk' || mp.st === 'up' || mp.st === 'down');
+      const walking = mp.wave <= 0 && mp.dizzy <= 0 && (mp.st === 'walk' || mp.st === 'up' || mp.st === 'down');
       const ch = CV.chars.player;
-      const fr = mp.wave > 0 ? ch.wave[Math.floor(time * 6) % 2] : ch[mp.dir][walking ? [1, 0, 2, 0][Math.floor(time * 7) % 4] : 0];
+      let fr, wob = 0;
+      if (mp.dizzy > 0) {
+        const spin = mp.dizzy > 1.1;
+        fr = ch[spin ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : 0][0];
+        if (!spin) wob = Math.round(Math.sin(time * 14));
+      } else fr = mp.wave > 0 ? ch.wave[Math.floor(time * 6) % 2] : ch[mp.dir][walking ? [1, 0, 2, 0][Math.floor(time * 7) % 4] : 0];
       shadowAt(px, feet, 6);
-      lx.drawImage(fr, px - 9, feet - 25);
+      lx.drawImage(fr, px - 9 + wob, feet - 25);
+      occlude(fr, px - 9 + wob, feet - 25);
+      if (mp.dizzy > 0) dizzyStars(px, feet - 28);
     }
     // забор
     const fy = py + 20;
     for (let x = 0; x < VW; x += 16) lx.drawImage(CV.spr.fenceH, x, fy);
     lx.fillStyle = '#5aa63d'; lx.fillRect(0, fy + 18, VW, VH - fy - 18);
+    // сумерки и ночь на земле
+    const na = (1 - sk.b) * 0.62;
+    if (na > 0.01) {
+      const col = sk.night || sk.b < 0.3 ? '14,18,60' : '90,40,70';
+      const g = lx.createLinearGradient(0, gy - 34, 0, gy);
+      g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(1, `rgba(${col},${na})`);
+      lx.fillStyle = g; lx.fillRect(0, gy - 34, VW, 34);
+      lx.fillStyle = `rgba(${col},${na})`; lx.fillRect(0, gy, VW, VH - gy);
+    }
+    lx.drawImage(glowC, 0, 0);
+    glowOn = false;
+  }
+  function drawSun(cx, cy, ss) {
+    if (ss > 0.2) { lx.fillStyle = `rgba(255,170,80,${0.25 * ss})`; lx.beginPath(); lx.arc(cx, cy, 26, 0, 7); lx.fill(); }
+    for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= 15) { lx.fillStyle = d > 13.5 ? (ss > 0.4 ? '#e0602a' : '#f0a020') : d > 9 ? (ss > 0.4 ? '#ff9a3c' : '#ffd23f') : '#ffe680'; lx.fillRect(cx + x, cy + y, 1, 1); }
+    }
+  }
+  function drawMoon(cx, cy) {
+    lx.fillStyle = 'rgba(220,230,255,.12)'; lx.beginPath(); lx.arc(cx, cy, 22, 0, 7); lx.fill();
+    for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= 12.5) { lx.fillStyle = d > 11.2 ? '#c9c4a0' : '#f3efd6'; lx.fillRect(cx + x, cy + y, 1, 1); }
+    }
+    lx.fillStyle = '#d9d3b0';
+    for (const [x, y, r] of [[-4, -3, 3], [4, 3, 2], [-2, 6, 2], [5, -5, 1]]) { lx.beginPath(); lx.arc(cx + x + 0.5, cy + y + 0.5, r, 0, 7); lx.fill(); }
+  }
+  function dizzyStars(cx, cy) {
+    for (let k = 0; k < 3; k++) {
+      const a = time * 6 + k * 2.094, x = Math.round(cx + Math.cos(a) * 8), y = Math.round(cy + Math.sin(a) * 2.5);
+      lx.fillStyle = P.ol; lx.fillRect(x - 2, y - 1, 5, 3); lx.fillRect(x - 1, y - 2, 3, 5);
+      lx.fillStyle = P.yellow; lx.fillRect(x - 1, y, 3, 1); lx.fillRect(x, y - 1, 1, 3);
+    }
   }
   function shadowAt(x, y, w) { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(x, y, w, w * 0.38, 0, 0, 7); lx.fill(); }
   function cloud(x, y, w) {
@@ -811,11 +959,12 @@
     update(dt);
     if (mode === 'menu') renderMenu(); else renderWorld();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(low, 0, 0, VW * S, VH * S);
+    const sh = shakeT > 0 ? S * 2 : 0;
+    ctx.drawImage(low, sh ? Math.round((Math.random() - 0.5) * 2 * sh) : 0, sh ? Math.round((Math.random() - 0.5) * 2 * sh) : 0, VW * S, VH * S);
     if (mode === 'game') renderLabels();
-    else if (mp.wave > 0 && mp.st !== 'inside') {
+    else if ((mp.wave > 0 || mp.dizzy > 0) && mp.st !== 'inside') {
       const fs = Math.max(11, Math.round(3.4 * S));
-      labelPill('Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
+      labelPill(mp.dizzy > 0 ? 'Ой-ой-ой!' : 'Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
     }
     requestAnimationFrame(frame);
   }
