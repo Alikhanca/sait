@@ -685,7 +685,11 @@
      Координаты по x — доли ширины экрана, чтобы сцена не ломалась при повороте телефона */
   const DOORS = [0.17, 0.83];
   // небо меню: солнце/луну можно перетащить; если опустить за горизонт — день сменится ночью
-  const sk = { x: 0.14, y: 0.22, night: false, drag: false, b: 1, rise: 0, ry: 0.2 };
+  // u — путь по дуге от левого края (восход) до правого (закат)
+  const sk = { u: 0.22, x: 0, y: 0, night: false, drag: false, b: 1 };
+  const SKY_DUR = { day: 50, night: 32 }; // секунд на проход солнца и луны
+  const arcX = u => 0.08 + 0.84 * u, arcY = u => 0.72 - 0.62 * Math.sin(Math.PI * u);
+  sk.x = arcX(sk.u); sk.y = arcY(sk.u);
   const SKY_DAY = ['#4aa9e6', '#55b1ea', '#62baee', '#70c3f1', '#80cbf3', '#92d4f5'];
   const SKY_SET = ['#4d63b8', '#6f6fb8', '#b07aa8', '#e8907e', '#f6a76a', '#fbc06a'];
   const SKY_NIGHT = ['#0a0f2c', '#0e1535', '#131b40', '#18224c', '#1e2a58', '#263466'];
@@ -704,7 +708,12 @@
   function updateMenu(dt) {
     const pxs = 22 / Math.max(1, VW);
     // небо
-    if (sk.rise > 0 && !sk.drag) { sk.rise -= dt; sk.y += (sk.ry - sk.y) * Math.min(1, dt * 2.2); }
+    if (!sk.drag) {
+      sk.u += dt / (sk.night ? SKY_DUR.night : SKY_DUR.day);
+      if (sk.u >= 1) { sk.u = 0; sk.night = !sk.night; sk.y = arcY(0); } // светило село — выходит следующее
+      const k = Math.min(1, dt * 1.6); // после перетаскивания плавно возвращаемся на дугу
+      sk.x += (arcX(sk.u) - sk.x) * k; sk.y += (arcY(sk.u) - sk.y) * k;
+    }
     const gyF = 0.66, tH = Math.max(0, (sk.y * VH - 14) / Math.max(1, gyF * VH - 14));
     const tb = sk.night ? 0.08 : Math.max(0.22, 1 - 0.65 * Math.pow(Math.min(1.3, tH), 1.6));
     sk.b += (tb - sk.b) * Math.min(1, dt * 5);
@@ -752,19 +761,6 @@
   }
   function skyHit(x, y) { return Math.hypot(x - VW * sk.x, y - VH * sk.y) < 24; }
   // солнце ставим туда, где его не закрывают заголовок и кнопки меню
-  const SKY_SPOTS = [[0.14, 0.22], [0.86, 0.22], [0.08, 0.3], [0.92, 0.3], [0.06, 0.42], [0.94, 0.42], [0.5, 0.06]];
-  function freeAt(fx, fy) {
-    const x = innerWidth * fx, y = innerHeight * fy, r = 14;
-    return [[0, 0], [-r, 0], [r, 0], [0, -r], [0, r]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === cv);
-  }
-  function freeSpot() { return SKY_SPOTS.find(([fx, fy]) => freeAt(fx, fy)) || SKY_SPOTS[0]; }
-  function placeSun() {
-    if (sk.user || mode !== 'menu') return;
-    const [fx, fy] = freeSpot(); sk.x = fx; sk.y = fy; sk.ry = fy;
-  }
-  addEventListener('resize', () => setTimeout(placeSun, 50));
-  addEventListener('load', () => setTimeout(placeSun, 50));
-  setTimeout(placeSun, 300);
   cv.addEventListener('pointermove', e => {
     if (mode !== 'menu') { if (cv.style.cursor) cv.style.cursor = ''; return; }
     const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
@@ -776,26 +772,29 @@
     sk.drag = false; cv.style.cursor = '';
     if (sk.y * VH > VH * 0.66 - 6) { // опустили за горизонт — сменить день и ночь
       sk.night = !sk.night;
-      // новое светило поднимается там, где его отпустили, если это место не закрыто кнопками
-      let ry = null;
-      for (let fy = 0.34; fy >= 0.06; fy -= 0.01) if (freeAt(sk.x, fy)) { ry = fy; break; }
-      if (ry == null) { const [fx, fy] = freeSpot(); sk.x = fx; ry = fy; }
-      sk.y = (VH * 0.66 + 24) / VH; sk.ry = ry; sk.rise = 3;
+      sk.u = 0; sk.x = arcX(0); sk.y = arcY(0) + 0.04; // следующее светило восходит слева
       CV.sfx(sk.night ? 'sleep' : 'ok');
-    }
+    } else sk.u = Math.max(0, Math.min(0.98, (sk.x - 0.08) / 0.84)); // продолжить путь с того места, где отпустили
   }
   cv.addEventListener('pointerup', dropSky);
   cv.addEventListener('pointercancel', dropSky);
 
+  let taps = [];
   function startWave() { mp.wave = 1.8; mp.dir = 0; CV.sfx('ok'); }
   // нажатие на сцену меню
   cv.addEventListener('pointerdown', e => {
     if (mode !== 'menu' || ui.top()) return;
     const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
-    if (skyHit(x, y)) { sk.drag = true; sk.user = true; sk.rise = 0; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; return; }
+    if (skyHit(x, y)) { sk.drag = true; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; return; }
     const py = Math.round(VH * 0.84), feet = py + 12 + Math.round(mp.yo);
     const px = VW * mp.f;
-    if (mp.st !== 'inside' && Math.abs(x - px) < 14 && y > feet - 30 && y < feet + 6) { startWave(); return; }
+    if (mp.st !== 'inside' && Math.abs(x - px) < 14 && y > feet - 30 && y < feet + 6) {
+      const now = performance.now();
+      taps = taps.filter(t => now - t < 900); taps.push(now);
+      if (taps.length >= 3) { taps = []; mp.wave = 0; mp.dizzy = 2; shakeT = 0.3; CV.sfx('bad'); try { if (navigator.vibrate) navigator.vibrate(80); } catch (err) { /* нет вибрации */ } }
+      else if (mp.dizzy <= 0) startWave();
+      return;
+    }
     if (mp.st === 'inside') {
       const hx = VW * DOORS[mp.house];
       if (Math.abs(x - hx) < 50 && y > py - 90 && y < py + 4) { mp.t = 0; mp.waveAfter = true; }
