@@ -10,6 +10,14 @@
   const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false };
   let particles = [], target = null, fade = 0;
   const pet = { x: 0, y: 0, face: 1, moving: false, anim: 0, heart: 0 };
+  // ночной свет в окнах рисуется в отдельный слой; всё, что стоит перед домом, вырезает из него свой силуэт
+  const [glowC, gx] = CV.gfx.mk(1, 1);
+  let glowOn = false;
+  function occlude(img, x, y) {
+    if (!glowOn) return;
+    gx.globalCompositeOperation = 'destination-out';
+    gx.drawImage(img, Math.round(x), Math.round(y));
+  }
 
   function resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -455,6 +463,7 @@
     const f = moving ? [1, 0, 2, 0][Math.floor(anim) % 4] : 0;
     shadow(x - cam.x, y - cam.y, 6);
     lx.drawImage(frames[dir][f], Math.round(x - 9 - cam.x), Math.round(y - 25 - cam.y));
+    occlude(frames[dir][f], x - 9 - cam.x, y - 25 - cam.y);
   }
 
   function renderWorld() {
@@ -481,6 +490,11 @@
       list.push(o);
     }
     W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: CV.spr.crops[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13 }); });
+    glowOn = s.minutes / 60 > 17.5;
+    if (glowOn) {
+      if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
+      gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
+    }
     for (const n of NPCS) list.push({ sy: n.y, npc: n });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
@@ -499,7 +513,13 @@
         }
       } else {
         if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
-        lx.drawImage(o.kind === 'tree' || o.kind === 'bush' ? seasonal(o.img, seNow) : o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+        const oimg = o.kind === 'tree' || o.kind === 'bush' ? seasonal(o.img, seNow) : o.img;
+        lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+        const bld = W.buildings[o.kind];
+        if (glowOn && bld && bld.x === o.x && bld.y === o.y) {
+          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
+          for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
+        } else occlude(oimg, o.x - cam.x, o.y - cam.y);
         if (o.kind === 'mine') drawMineLights(o);
         if (o.kind === 'fountain') drawSpray(o);
         if (o.kind === 'terminal') drawTerminal(o, s);
@@ -517,10 +537,9 @@
     if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
     if (se === 'summer' && m > 18.5) fireflies(Math.min(1, (m - 18.5) / 1.5));
     if (m > 17.5) { // тёплые окна
-      for (const b of Object.values(W.buildings)) for (const wx of [17, 63]) {
-        lx.fillStyle = `rgba(255,210,110,${Math.min(0.75, (m - 17.5) / 2)})`;
-        lx.fillRect(b.x + wx + 2 - cam.x, b.y + 57 - cam.y, 12, 10);
-      }
+      lx.globalAlpha = Math.min(0.75, (m - 17.5) / 2);
+      lx.drawImage(glowC, 0, 0);
+      lx.globalAlpha = 1;
     }
   }
   function drawPet() {
@@ -528,6 +547,7 @@
     const fr = CV.spr.cat[pet.face > 0 ? 'r' : 'l'][pet.moving ? Math.floor(pet.anim) % 2 : 0];
     const bob = !pet.moving && Math.floor(time * 1.5) % 4 === 0 ? 1 : 0; // дышит
     lx.drawImage(fr, Math.round(pet.x - 8 - cam.x), Math.round(pet.y - 11 - cam.y + bob));
+    occlude(fr, pet.x - 8 - cam.x, pet.y - 11 - cam.y + bob);
     if (pet.heart > 0) {
       const hx = Math.round(pet.x - cam.x) - 2, hy = Math.round(pet.y - 20 - cam.y - (1.4 - pet.heart) * 6);
       lx.fillStyle = P.ol; lx.fillRect(hx - 1, hy - 1, 7, 6);
@@ -731,8 +751,8 @@
       { img: CV.spr.bushes[0], x: Math.round(VW * 0.03), y: py - 14 },
       { img: CV.spr.bushes[1], x: Math.round(VW * 0.7), y: py - 13 },
     ];
-    for (const it of items) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); }
-    // двери и свет в окнах
+    // сначала дома, потом их двери и свет, и только потом деревья перед ними
+    for (const it of items.slice(0, 2)) lx.drawImage(it.img, it.x, it.y);
     for (const i of [0, 1]) {
       const hx = items[i].x, hy = items[i].y;
       if (mp.door[i] > 0) {
@@ -745,6 +765,7 @@
         lx.fillRect(hx + wx + 2, hy + 57, 12, 10);
       }
     }
+    for (const it of items.slice(2)) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); }
     // персонаж
     if (mp.st !== 'inside') {
       const px = Math.round(VW * mp.f), feet = py + 12 + Math.round(mp.yo);
