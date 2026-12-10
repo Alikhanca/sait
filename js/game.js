@@ -397,7 +397,7 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; } };
 
   /* ---------- обновление ---------- */
   function update(dt) {
@@ -444,6 +444,7 @@
         else if (d > 60) n.dir = 0;
       }
     }
+    if (mode === 'menu') updateMenu(dt);
     particles = particles.filter(p => (p.l -= dt) > 0);
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
   }
@@ -623,6 +624,72 @@
 
   /* ---------- главное меню: сцена ---------- */
   let grassPat = null;
+  /* персонаж в меню: гуляет, заходит в дома, машет, если на него нажать.
+     Координаты по x — доли ширины экрана, чтобы сцена не ломалась при повороте телефона */
+  const DOORS = [0.17, 0.83];
+  const mp = { f: 0.3, dir: 2, st: 'walk', tf: DOORS[1], go: 1, t: 0, yo: 0, house: -1, wave: 0, door: [0, 0], light: [0, 0], waveAfter: false };
+  function menuNext() {
+    // после выхода из дома: чаще к другому дому, иногда погулять и постоять
+    const other = mp.house >= 0 ? 1 - mp.house : (mp.f < 0.5 ? 1 : 0);
+    if (Math.random() < 0.6) { mp.tf = DOORS[other]; mp.go = other; }
+    else { mp.tf = 0.3 + Math.random() * 0.4; mp.go = -1; }
+    mp.st = 'walk';
+  }
+  function updateMenu(dt) {
+    const pxs = 22 / Math.max(1, VW);
+    for (const i of [0, 1]) {
+      mp.door[i] = Math.max(0, mp.door[i] - dt);
+      const lit = mp.st === 'inside' && mp.house === i;
+      mp.light[i] = Math.max(0, Math.min(1, mp.light[i] + (lit ? dt * 2 : -dt * 1.5)));
+    }
+    if (mp.wave > 0) {
+      mp.wave -= dt;
+      if (mp.wave <= 0) { mp.wave = 0; if (mp.st === 'idle') mp.t = Math.min(mp.t, 0.4); }
+      return;
+    }
+    if (mp.st === 'walk') {
+      const d = mp.tf - mp.f;
+      if (Math.abs(d) <= pxs * dt * 1.2) {
+        mp.f = mp.tf;
+        if (mp.go >= 0) { mp.st = 'up'; mp.house = mp.go; mp.dir = 3; }
+        else { mp.st = 'idle'; mp.t = 1.4 + Math.random() * 1.6; mp.dir = 0; }
+      } else { mp.f += Math.sign(d) * pxs * dt; mp.dir = d > 0 ? 2 : 1; }
+    } else if (mp.st === 'idle') {
+      mp.t -= dt;
+      if (mp.t < 0.9 && mp.t > 0.5) mp.dir = Math.sin(time * 3) > 0 ? 1 : 2; // осматривается
+      else mp.dir = 0;
+      if (mp.t <= 0) { const h = mp.f < 0.5 ? 0 : 1; mp.tf = DOORS[h]; mp.go = h; mp.st = 'walk'; }
+    } else if (mp.st === 'up') {
+      mp.door[mp.house] = 0.5;
+      mp.yo -= 16 * dt;
+      if (mp.yo <= -16) { mp.yo = -16; mp.st = 'inside'; mp.t = 2.2 + Math.random() * 2.5; }
+    } else if (mp.st === 'inside') {
+      mp.t -= dt;
+      if (mp.t <= 0) { mp.st = 'down'; mp.dir = 0; mp.door[mp.house] = 0.6; }
+    } else if (mp.st === 'down') {
+      mp.door[mp.house] = Math.max(mp.door[mp.house], 0.3);
+      mp.yo += 16 * dt;
+      if (mp.yo >= 0) {
+        mp.yo = 0;
+        if (mp.waveAfter) { mp.waveAfter = false; startWave(); }
+        menuNext();
+        if (mp.wave > 0) mp.dir = 0;
+      }
+    }
+  }
+  function startWave() { mp.wave = 1.8; mp.dir = 0; CV.sfx('ok'); }
+  // нажатие на сцену меню
+  cv.addEventListener('pointerdown', e => {
+    if (mode !== 'menu' || ui.top()) return;
+    const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
+    const py = Math.round(VH * 0.84), feet = py + 12 + Math.round(mp.yo);
+    const px = VW * mp.f;
+    if (mp.st !== 'inside' && Math.abs(x - px) < 14 && y > feet - 30 && y < feet + 6) { startWave(); return; }
+    if (mp.st === 'inside') {
+      const hx = VW * DOORS[mp.house];
+      if (Math.abs(x - hx) < 50 && y > py - 90 && y < py + 4) { mp.t = 0; mp.waveAfter = true; }
+    }
+  });
   function renderMenu() {
     lx.imageSmoothingEnabled = false;
     const gy = Math.round(VH * 0.66);
@@ -665,13 +732,28 @@
       { img: CV.spr.bushes[1], x: Math.round(VW * 0.7), y: py - 13 },
     ];
     for (const it of items) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); }
-    // игрок гуляет
-    const span = VW * 0.5, t = (time * 22) % (span * 2);
-    const goingRight = t < span;
-    const px = VW * 0.25 + (goingRight ? t : span * 2 - t);
-    const fr = CV.chars.player[goingRight ? 2 : 1][[1, 0, 2, 0][Math.floor(time * 7) % 4]];
-    shadowAt(px, py + 12, 6);
-    lx.drawImage(fr, Math.round(px - 9), py + 12 - 25);
+    // двери и свет в окнах
+    for (const i of [0, 1]) {
+      const hx = items[i].x, hy = items[i].y;
+      if (mp.door[i] > 0) {
+        lx.fillStyle = '#2b1a10'; lx.fillRect(hx + 38, hy + 56, 20, 26);
+        lx.fillStyle = '#6b4320'; lx.fillRect(hx + 38, hy + 56, 3, 26); lx.fillRect(hx + 55, hy + 56, 3, 26);
+        lx.fillStyle = 'rgba(255,200,100,.35)'; lx.fillRect(hx + 41, hy + 66, 14, 16);
+      }
+      if (mp.light[i] > 0) for (const wx of [17, 63]) {
+        lx.fillStyle = `rgba(255,210,110,${0.7 * mp.light[i]})`;
+        lx.fillRect(hx + wx + 2, hy + 57, 12, 10);
+      }
+    }
+    // персонаж
+    if (mp.st !== 'inside') {
+      const px = Math.round(VW * mp.f), feet = py + 12 + Math.round(mp.yo);
+      const walking = mp.wave <= 0 && (mp.st === 'walk' || mp.st === 'up' || mp.st === 'down');
+      const ch = CV.chars.player;
+      const fr = mp.wave > 0 ? ch.wave[Math.floor(time * 6) % 2] : ch[mp.dir][walking ? [1, 0, 2, 0][Math.floor(time * 7) % 4] : 0];
+      shadowAt(px, feet, 6);
+      lx.drawImage(fr, px - 9, feet - 25);
+    }
     // забор
     const fy = py + 20;
     for (let x = 0; x < VW; x += 16) lx.drawImage(CV.spr.fenceH, x, fy);
@@ -710,6 +792,10 @@
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(low, 0, 0, VW * S, VH * S);
     if (mode === 'game') renderLabels();
+    else if (mp.wave > 0 && mp.st !== 'inside') {
+      const fs = Math.max(11, Math.round(3.4 * S));
+      labelPill('Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
+    }
     requestAnimationFrame(frame);
   }
 

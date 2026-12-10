@@ -384,7 +384,7 @@
   })();
 
   /* ---------- персонажи ---------- */
-  function drawChar(x, dir, fr, p) {
+  function drawChar(x, dir, fr, p, wave) {
     const o = 1; // отступ под контур
     const r = (X, Y, w, h, c) => R(x, X + o, Y + o, w, h, c);
     const step = fr === 1 ? 1 : fr === 2 ? -1 : 0;
@@ -398,7 +398,11 @@
       r(4, 13, 8, 6, p.shirt); r(4, 17, 8, 1, p.shirtD); r(4, 13, 1, 5, p.shirtL || p.shirt);
       const aL = step === 1 ? -1 : step === -1 ? 1 : 0;
       r(2, 14 + aL, 2, 2, p.shirt); r(2, 16 + aL, 2, 2, P.skin);
-      r(12, 14 - aL, 2, 2, p.shirt); r(12, 16 - aL, 2, 2, P.skin);
+      if (wave) { // рука поднята и машет
+        r(12, 13, 3, 2, p.shirt); r(14, 10, 2, 3, p.shirt);
+        if (wave === 1) { r(14, 7, 2, 3, P.skin); r(13, 7, 1, 1, P.skin); }
+        else { r(15, 7, 2, 3, P.skin); r(17, 8, 1, 1, P.skin); }
+      } else { r(12, 14 - aL, 2, 2, p.shirt); r(12, 16 - aL, 2, 2, P.skin); }
       // голова
       if (dir === 0) {
         r(3, 4, 10, 9, P.skin);
@@ -458,6 +462,7 @@
       frames[d][f] = outline(c);
     }
     for (let f = 0; f < 3; f++) frames[2][f] = mirror(frames[1][f]);
+    frames.wave = [1, 2].map(w => { const [c, x] = mk(20, 26); drawChar(x, 0, 0, p, w); return outline(c); });
     return frames;
   };
   CV.PALS = {
