@@ -53,26 +53,41 @@
     asel: { act: 'phone', face: 0 },      // Mobile — тестирует приложение на телефоне
     daniyar: { act: 'bug', face: 0 },     // QA — ловит жука с лупой
     aigerim: { act: 'chart', face: 0 },   // Data — рисует график на планшете
-    timur: { act: 'scope', face: 2 },     // Git-капитан — смотрит на море в подзорную трубу
+    timur: { act: 'scope', face: 2, night: true }, // Git-капитан — смотрит на море в подзорную трубу, ночью на звёзды
+    // город и остров
+    aliya: { act: 'review', face: 0 },    // тимлид — читает распечатку кода и правит красной ручкой
+    dana: { act: 'coffee', face: 0 },     // бариста — несёт горячий кофе, от чашки идёт пар
+    ruslan: { act: 'crate', face: 0 },    // DevOps — таскает контейнеры на склад
+    akim: { act: 'stamp', face: 0 },      // аким — подписывает и штампует указы
+    kamila: { act: 'mic', face: 0 },      // организатор хакатона — объявляет в микрофон
+    guest: { act: 'camera', face: 0 },    // гость недели — фотографирует город
   };
-  const npcFree = (x, y) => !W.blocked(x - 5, y - 4, x + 5, y + 1);
-  const lineFree = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2); for (let i = 1; i <= n; i++) if (!npcFree(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
-  NPCS.forEach((n, k) => {
-    n.dir = 0; n.anim = 0; n.moving = false;
-    n.home = { x: n.x, y: n.y };
-    n.pts = [{ x: n.x, y: n.y }];
-    for (const [ox, oy] of [[-30, 6], [30, 6], [-22, 16], [22, 16], [0, 20], [-40, 0], [40, 0], [-16, 26], [16, 26]]) {
-      if (n.pts.length >= 3) break;
-      const x = n.x + ox, y = n.y + oy;
-      if (npcFree(x, y) && lineFree(n.x, n.y, x, y) && n.pts.every(p => Math.hypot(p.x - x, p.y - y) > 20)) n.pts.push({ x, y });
-    }
-    n.job = JOBS[n.id]; n.act = n.job.act; n.dir = n.job.face;
-    n.pi = 0; n.goal = null; n.t = 4 + k * 1.3; n.look = 0;
-  });
+  const jobFor = id => JOBS[id] || (/^guest/.test(id) ? JOBS.guest : { act: '', face: 0 });
+  // у каждого 2–3 места рядом с домом, между которыми он ходит; путь между ними должен быть свободен
+  function setupWorkers(list, blocked) {
+    const free = (x, y) => !blocked(x - 5, y - 4, x + 5, y + 1);
+    const lineFree = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2); for (let i = 1; i <= n; i++) if (!free(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
+    list.forEach((n, k) => {
+      n.anim = 0; n.moving = false; n.free = free;
+      n.home = { x: n.x, y: n.y };
+      n.pts = [{ x: n.x, y: n.y }];
+      for (const [ox, oy] of [[-30, 6], [30, 6], [-22, 16], [22, 16], [0, 20], [-40, 0], [40, 0], [-16, 26], [16, 26]]) {
+        if (n.pts.length >= 3) break;
+        const x = n.x + ox, y = n.y + oy;
+        if (free(x, y) && lineFree(n.x, n.y, x, y) && n.pts.every(p => Math.hypot(p.x - x, p.y - y) > 20)) n.pts.push({ x, y });
+      }
+      n.job = jobFor(n.id); n.act = n.job.act; n.dir = n.job.face;
+      n.pi = 0; n.goal = null; n.t = 4 + k * 1.3; n.look = 0;
+    });
+  }
+  setupWorkers(NPCS, W.blocked);
   CV.village.bodies = NPCS;
-  function mentorTick(n, dt, night) {
+  // кто мешает пройти NPC на текущей карте
+  const villageBodies = () => [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS];
+  const areaBodies = A => [pl, ...(A.walkers || []), ...A.npcs];
+  function mentorTick(n, dt, night, others, here) {
     n.moving = false;
-    const d = Math.hypot(pl.x - n.x, pl.y - n.y);
+    const d = here ? Math.hypot(pl.x - n.x, pl.y - n.y) : 999; // игрок на другой карте — не отвлекает
     if (d < 40) { // подошёл игрок — отвлекается и смотрит на него
       n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
       n.busy = true; return;
@@ -81,10 +96,9 @@
     if (n.busy) return;
     if (n.goal) {
       const dx = n.goal.x - n.x, dy = n.goal.y - n.y, L = Math.hypot(dx, dy);
-      if (L < 1) { n.x = n.goal.x; n.y = n.goal.y; n.goal = null; n.act = night && n.id !== 'timur' ? '' : n.job.act; n.dir = n.act ? n.job.face : 0; n.t = 6 + Math.random() * 7; return; }
+      if (L < 1) { n.x = n.goal.x; n.y = n.goal.y; n.goal = null; n.act = night && !n.job.night ? '' : n.job.act; n.dir = n.act ? n.job.face : 0; n.t = 6 + Math.random() * 7; return; }
       const sp = Math.min(L, 24 * dt), nx = n.x + dx / L * sp, ny = n.y + dy / L * sp;
-      const others = [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS];
-      if (others.some(o => o !== n && CV.bodyBlocks(n.x, n.y, nx, ny, o)) || !npcFree(nx, ny)) { n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); return; } // подождём, пока пройдут
+      if (others.some(o => o !== n && (o !== pl || here) && CV.bodyBlocks(n.x, n.y, nx, ny, o)) || !n.free(nx, ny)) { n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); return; } // подождём, пока пройдут
       n.x = nx; n.y = ny; n.moving = true; n.anim += dt * 6;
       n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
       return;
@@ -94,7 +108,7 @@
     if (n.t > 0) return;
     // вечером все, кроме капитана со звёздами, возвращаются к своему дому
     const next = night ? 0 : n.pts.length > 1 ? (n.pi + 1 + Math.floor(Math.random() * (n.pts.length - 1))) % n.pts.length : 0;
-    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) { n.t = 5; n.act = night && n.id !== 'timur' ? '' : n.job.act; return; }
+    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) { n.t = 5; n.act = night && !n.job.night ? '' : n.job.act; return; }
     n.pi = next; n.goal = n.pts[next]; n.act = '';
   }
 
@@ -723,7 +737,7 @@
         const mx = dx * sp * dt, my = dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
-        const bl = cave || home ? [] : area ? area.walkers || [] : CV.village.list.filter(v => !v.inside).concat(NPCS);
+        const bl = cave || home ? [] : area ? (area.walkers || []).concat(area.npcs) : CV.village.list.filter(v => !v.inside).concat(NPCS);
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
@@ -736,11 +750,6 @@
       if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 23 * T && pl.x < 27 * T) enterArea('city');
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
       if (area && area.walkers) cityTick(area, dt);
-      if (area) for (const n of area.npcs) {
-        const d = Math.hypot(pl.x - n.x, pl.y - n.y);
-        if (d < 40) n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
-        else if (d > 60) n.dir = 0;
-      }
       s.minutes += dt * 2;
       CV.life.tick();
       if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
@@ -761,7 +770,13 @@
       CV.village.update(dt, s.minutes, !cave && !home && !area ? pl : null);
       target = findTarget();
       const night = s.minutes >= 19.5 * 60 || s.minutes < 7 * 60;
-      for (const n of NPCS) mentorTick(n, dt, night);
+      const vb = villageBodies();
+      for (const n of NPCS) mentorTick(n, dt, night, vb, !cave && !home && !area);
+      if (area) {
+        if (!area.workersReady) { setupWorkers(area.npcs, area.blocked); area.workersReady = true; }
+        const ab = areaBodies(area);
+        for (const n of area.npcs) mentorTick(n, dt, night, ab, true);
+      }
     }
     if (mode === 'menu') updateMenu(dt);
     for (const f of floats) f.t += dt;
@@ -1013,7 +1028,7 @@
     const b = A.ball, f = A.field;
     // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
     const blockW = (w, nx, ny) => {
-      for (const o of [pl, ...A.walkers]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
+      for (const o of [pl, ...A.walkers, ...A.npcs]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
       return null;
     };
     const freeAt = (w, nx, ny) => !A.blocked(nx - 5, ny - 4, nx + 5, ny + 1) && !blockW(w, nx, ny);
@@ -1143,7 +1158,11 @@
     for (const o of list) {
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
-      else if (o.anpc) drawChar(CV.chars[o.anpc.id], o.anpc.x, o.anpc.y, o.anpc.dir, false, 0);
+      else if (o.anpc) {
+        const n = o.anpc;
+        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
+        if (!n.moving && !n.busy) drawMentorJob(n);
+      }
       else if (o.walker) drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim);
       else if (o.ball) { // мяч: тень на земле, сам мяч подпрыгивает
         const b = o.ball, X = Math.round(b.x - cam.x), Y = Math.round(b.y - cam.y);
@@ -1532,6 +1551,68 @@
       for (let i = 0; i < 12; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -21 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 4 : 3, P.ol);
       for (let i = 0; i < 11; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -20 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 2 : 1, i > 7 ? P.yellowD : '#b07a4a');
       if (Math.floor(time * 0.5 + k) % 3 === 0) { px(sgn * 18 - (sgn > 0 ? 0 : 1), -23 + up, 1, 1, P.white); }
+    } else if (n.act === 'review') {
+      // распечатка кода (ниже лица): ручка ходит по строкам и подчёркивает; иногда — комментарий «…»
+      px(-5, -13, 10, 10, P.ol); px(-4, -12, 8, 8, P.white);
+      const ph = (time * 0.3 + k) % 1, line = Math.floor(ph * 4), LW = [5, 3, 6, 4];
+      for (let i = 0; i < 3; i++) {
+        px(-3, -11 + i * 2, LW[i], 1, '#9aa3b5');
+        if (i < line) px(-3, -10 + i * 2, LW[i], 1, i === 1 ? '#3d8a2a' : '#e05050'); // проверенные строки подчёркнуты
+      }
+      const pxp = -3 + Math.round(((time * 2.5) % 1) * 5), py0 = -10 + Math.min(2, line) * 2;
+      px(pxp + 1, py0 - 3, 1, 3, '#c0392b'); px(pxp, py0, 1, 1, P.ol);
+      if (ph > 0.88) { px(-2, -32, 9, 6, P.ol); px(-1, -31, 7, 4, P.white); px(0, -29, 1, 1, P.ol); px(2, -29, 1, 1, P.ol); px(4, -29, 1, 1, P.ol); px(0, -26, 2, 1, P.ol); }
+    } else if (n.act === 'coffee') {
+      // чашка кофе в руках (ниже лица), ложечка мешает, сверху пар
+      px(-4, -10, 8, 6, P.ol); px(-3, -9, 6, 4, P.white); px(-3, -9, 6, 1, '#6b3e1f'); px(4, -8, 2, 2, P.ol);
+      const st = Math.round(Math.sin(time * 6 + k) * 1.5);
+      px(st, -12, 1, 3, '#b8bcc6');
+      for (let i = 0; i < 3; i++) {
+        const t = (time * 0.6 + i / 3 + k) % 1;
+        lx.globalAlpha = 0.6 * (1 - t);
+        px(-2 + i * 2 + Math.round(Math.sin(t * 7 + i)), -11 - Math.round(t * 4), 1, 1, P.white); // пар невысокий, лицо не закрывает
+      }
+      lx.globalAlpha = 1;
+    } else if (n.act === 'crate') {
+      // несёт ящик-контейнер; каждые несколько секунд «отгружает» его и берёт следующий
+      const cyc = Math.floor(time * 0.25 + k), ph = (time * 0.25 + k) % 1, bob = Math.floor(time * 3) % 2;
+      const C = [['#e07a2a', '#a8541a'], ['#2fa89a', '#1f7f74'], ['#c0478a', '#8f2f66']][cyc % 3];
+      if (ph < 0.8) {
+        px(-9, -12 + bob, 18, 10, P.ol); px(-8, -11 + bob, 16, 8, C[0]); px(-8, -11 + bob, 16, 1, C[1]); px(-8, -4 + bob, 16, 1, C[1]);
+        for (let i = 0; i < 5; i++) px(-6 + i * 3, -10 + bob, 1, 6, C[1]);
+        px(-2, -9 + bob, 4, 3, P.white); px(-1, -10 + bob, 1, 1, P.white); // «кит» на ящике
+        px(-10, -9 + bob, 2, 2, P.skin); px(8, -9 + bob, 2, 2, P.skin);  // руки держат ящик
+      } else { // отгрузил: зелёная стрелка вверх — push
+        const t = (ph - 0.8) / 0.2, y = -30 - Math.round(t * 6);
+        lx.globalAlpha = 1 - t; px(-1, y, 2, 5, '#3d8a2a'); px(-3, y + 1, 6, 1, '#3d8a2a'); px(-2, y, 4, 1, '#3d8a2a'); lx.globalAlpha = 1;
+      }
+    } else if (n.act === 'stamp') {
+      // указ в руке и печать (ниже лица): бах — и на бумаге красный оттиск
+      px(-8, -11, 9, 10, P.ol); px(-7, -10, 7, 8, '#f4ecd8');
+      for (let i = 0; i < 3; i++) px(-6, -9 + i * 2, 5, 1, '#b9a98a');
+      const ph = (time * 0.5 + k) % 1, up = ph < 0.6 ? Math.round(Math.sin(ph / 0.6 * Math.PI) * 3) : 0;
+      if (ph >= 0.45) { px(-5, -4, 3, 2, '#c0392b'); px(-4, -5, 1, 1, '#c0392b'); }
+      const sx = ph < 0.6 ? 2 : -5; // печать переносится на бумагу и обратно
+      px(sx, -8 - up, 5, 3, '#7a4a1e'); px(sx + 1, -11 - up, 3, 3, '#5c3414'); px(sx, -5 - up, 5, 1, '#c0392b');
+    } else if (n.act === 'mic') {
+      // объявляет в микрофон: от него расходятся волны
+      px(3, -14, 2, 5, P.ol); px(2, -16, 4, 3, '#555a66'); px(3, -15, 2, 1, '#9aa3b5');
+      const ph = (time * 1.5 + k) % 1;
+      lx.globalAlpha = 1 - ph;
+      const r = 3 + Math.round(ph * 5);
+      px(4 + r, -18, 1, 4, P.pink); px(5 + r, -17, 1, 2, P.pink);
+      px(7 + r, -20, 1, 7, P.pink);
+      lx.globalAlpha = 1;
+    } else if (n.act === 'camera') {
+      // фотографирует: фотоаппарат у груди, иногда вспышка
+      px(-6, -12, 12, 8, P.ol); px(-5, -11, 10, 6, '#3a3346'); px(-2, -10, 4, 4, '#7ad7ff'); px(-1, -10, 1, 1, P.white); px(3, -13, 2, 1, P.ol);
+      const ph = (time * 0.35 + k) % 1;
+      if (ph > 0.9) {
+        lx.globalAlpha = 1 - (ph - 0.9) * 10;
+        px(-2, -10, 4, 4, P.white); // вспышка: объектив светится, лучи в стороны от фотоаппарата
+        px(-10, -8, 3, 1, P.yellowL); px(7, -8, 3, 1, P.yellowL); px(-9, -12, 2, 1, P.yellowL); px(7, -12, 2, 1, P.yellowL); px(-9, -4, 2, 1, P.yellowL); px(7, -4, 2, 1, P.yellowL);
+        lx.globalAlpha = 1;
+      }
     } else if (n.act === 'paint') {
       // мольберт перед ней: рука с кистью водит по холсту, и под кистью проявляется макет страницы
       const sgn = n.dir === 1 ? -1 : 1, ex = sgn > 0 ? 5 : -15, cx = ex + 1, cy = -20; // холст 8×12

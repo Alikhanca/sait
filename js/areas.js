@@ -21,7 +21,8 @@
       A.labels.push({ text: label, x: x + 48, y: y - 4, color });
       return b;
     };
-    const npc = (o) => { o.dir = o.dir || 0; o.home = { x: o.x, y: o.y }; A.npcs.push(o); solid(o.x - 6, o.y - 5, 12, 6); return o; };
+    // жители ходят по своим делам (см. setupWorkers в game.js), поэтому они не стенка, а тела, как прохожие
+    const npc = (o) => { o.dir = o.dir || 0; o.home = { x: o.x, y: o.y }; A.npcs.push(o); return o; };
     const tree = (px, py, i, img) => { add({ img: img || CV.spr.trees[i % 3], x: px - 17, y: py - 39, sy: py, kind: img ? 'palm' : 'tree', shadow: 12 }); solid(px - 5, py - 6, 10, 6); };
     layout({ A, get, set, add, solid, building, npc, tree });
     const [gc] = CV.paintGround(get, MW, MH);
