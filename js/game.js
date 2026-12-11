@@ -878,6 +878,7 @@
     }
     for (const n of NPCS) list.push({ sy: n.y, npc: n });
     for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
+    if (W.orePile && W.orePile.n > 0) list.push({ sy: W.orePile.y, ore: true });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
@@ -885,6 +886,7 @@
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
+      else if (o.ore) drawOre();
       else if (o.npc) {
         const n = o.npc;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, false, 0);
@@ -1198,8 +1200,45 @@
   }
 
   /* ---------- жители: персонаж и рабочий инструмент ---------- */
+  // куча руды у обменника: шахтёр насыпает её за день
+  const ORE_C = ['#d9733a', '#2a2630', '#b8a08a', '#d8dde6', '#f2c94c', '#2a2630'];
+  function drawOre() {
+    const p = W.orePile, X = Math.round(p.x - cam.x), Y = Math.round(p.y - cam.y), n = p.n;
+    const drop = p.at ? nowS() - p.at : 9, pop = drop < 0.25 ? 1 : 0; // насыпали — куча на миг подпрыгивает
+    const rx = 5 + n * 1.1, ry = 3 + n * 0.85;
+    shadow(p.x - cam.x, p.y - cam.y, rx + 2);
+    // холмик породы
+    for (let dy = -Math.ceil(ry) - 1; dy <= 1; dy++) for (let dx = -Math.ceil(rx) - 1; dx <= Math.ceil(rx) + 1; dx++) {
+      const d = (dx / rx) ** 2 + ((dy - 0.5) / ry) ** 2;
+      if (d > 1.15 || dy > 1) continue;
+      lx.fillStyle = d > 0.85 ? P.ol : (dx + dy * 2) < -rx * 0.6 ? '#837769' : d > 0.5 ? '#4a423c' : '#5e554d';
+      lx.fillRect(X + dx, Y + dy - pop, 1, 1);
+    }
+    // блестящие куски руды на нём
+    for (let i = 0; i < n * 2; i++) {
+      const a = i * 2.39996, r = Math.sqrt((i + 0.5) / (n * 2)) * 0.8;
+      const dx = Math.round(Math.cos(a) * rx * r), dy = Math.round(Math.sin(a) * ry * r - ry * 0.35);
+      lx.fillStyle = ORE_C[i % 6]; lx.fillRect(X + dx, Y + dy - pop, 2, 1);
+      if (i % 3 === 0) { lx.fillStyle = 'rgba(255,255,255,.6)'; lx.fillRect(X + dx, Y + dy - 1 - pop, 1, 1); }
+    }
+  }
+  // вагонетка шахтёра: на ходу катится впереди, на месте стоит рядом
+  function drawCart(v, front) {
+    const img = v.cart === 'full' ? CV.spr.cart : CV.spr.cartEmpty;
+    const sgn = v.dir === 1 ? -1 : 1;
+    let ox = 0, oy = 0;
+    if (v.moving || v.act === 'dump') {
+      if (v.dir === 0) oy = 12; else if (v.dir === 3) oy = -9; else ox = sgn * 19;
+    } else ox = -sgn * 20;
+    if ((oy > 0) !== front && oy !== 0) return;
+    if (oy === 0 && !front) return;
+    const bob = v.moving ? Math.floor(v.anim) % 2 : v.act === 'dump' ? Math.floor(time * 10) % 2 : 0;
+    lx.drawImage(img, Math.round(v.x + ox - 13 - cam.x), Math.round(v.y + oy - 18 - bob - cam.y));
+  }
   function drawVillager(v) {
+    if (v.cart) drawCart(v, false);
     drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim);
+    if (v.cart) drawCart(v, true);
     if (v.moving) return;
     const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);
     const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
@@ -1228,6 +1267,17 @@
       if (up) { px(sgn * 4, -26, 1, 12, P.woodD); px(sgn * 4 - (sgn > 0 ? 0 : 3), -28, 4, 4, P.stoneD); px(sgn * 4 - (sgn > 0 ? 0 : 3), -28, 4, 1, P.stoneL); }
       else { for (let i = 0; i < 10; i++) px(sgn * (6 + i), -14 + Math.round(i * 0.3), 1, 1, P.woodD); px(sgn * 15 - (sgn > 0 ? 0 : 3), -15, 4, 5, P.stoneD); px(sgn * 15 - (sgn > 0 ? 0 : 3), -15, 4, 1, P.stoneL); }
       if (!up && ph < 0.62 && !v.chip) { v.chip = 1; if (v.tree) v.tree.hitAt = nowS(); for (let i = 0; i < 4; i++) particles.push({ x: v.x + sgn * 16, y: v.y - 10, vx: sgn * (10 + Math.random() * 30), vy: -20 - Math.random() * 30, l: 0.5, c: i % 2 ? P.woodL : '#e8c07a' }); }
+      if (up) v.chip = 0;
+    } else if (v.act === 'pick') {
+      // кирка: замах вверх — удар по скале, летят искры и крошка
+      const ph = (time * 1.4 + v.x * 0.01) % 1, up = ph < 0.55, o = sgn > 0 ? 0 : 1;
+      if (up) { px(sgn * 4, -27, 1, 13, P.woodD); px(sgn * 4 - 3, -28, 7, 2, '#8a8f99'); px(sgn * 4 - 3, -28, 7, 1, '#c4c9d2'); px(sgn * 4 - 4 + o * 8, -27, 1, 1, '#8a8f99'); }
+      else { for (let i = 0; i < 10; i++) px(sgn * (6 + i), -15 + Math.round(i * 0.3), 1, 1, P.woodD); px(sgn * 15 - o, -19, 2, 8, '#8a8f99'); px(sgn * 15 - o, -19, 1, 8, '#c4c9d2'); }
+      if (!up && ph < 0.62 && !v.chip) {
+        v.chip = 1;
+        for (let i = 0; i < 6; i++) particles.push({ x: v.x + sgn * 17, y: v.y - 14, vx: -sgn * (10 + Math.random() * 40), vy: -15 - Math.random() * 35, l: 0.45, c: i < 3 ? (i % 2 ? P.yellowL : '#ffffff') : (i % 2 ? '#837769' : '#5e554d') });
+        if (Math.abs(v.x - pl.x) < 140 && Math.abs(v.y - pl.y) < 100 && Math.random() < 0.5) CV.sfx('rock');
+      }
       if (up) v.chip = 0;
     } else if (v.act === 'water') {
       px(6, -13, 6, 5, P.teal); px(6, -13, 6, 1, P.tealL); px(12, -12, 3, 1, P.tealD); px(14, -11, 1, 1, P.tealD);

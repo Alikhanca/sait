@@ -83,6 +83,13 @@
     SPOT.fish = Object.assign(center(72, 16), { dir: 2 });
     SPOT.bake = Object.assign(center(30, 13), { dir: 0 });
     SPOT.mine = Object.assign(center(38, 39), { dir: 3 });
+    // шахтёр: куча руды у обменника и скала у входа, которую он долбит киркой
+    const cv = W.cave;
+    W.orePile = { x: cv.x - 62, y: cv.y + 30, n: 0 };
+    SPOT.pile = tileSpot(W.orePile.x + 36, W.orePile.y, 1);
+    if (SPOT.pile) { SPOT.pile.dir = SPOT.pile.x < W.orePile.x ? 2 : 1; }
+    SPOT.pick = [tileSpot(cv.x + 52, cv.y - 8, 1)].filter(s => s && Math.abs(s.y - (cv.y - 8)) < 12 && Math.abs(Math.abs(s.x - cv.x) - 52) < 10);
+    for (const s of SPOT.pick) { s.dir = s.x < cv.x ? 2 : 1; s.hx = s.dir === 1 ? cv.x + 47 : cv.x - 47; if (!boxFree(s.hx, s.y)) s.hx = s.x; } // вплотную к скале
     SPOT.beds = W.beds.map(b => Object.assign(center(Math.floor(b.x / T), W.streetRow + 1), { dir: 0, bed: b }));
     // лесоруб: деревья на опушке леса, к которым можно подойти сбоку
     const trees = [];
@@ -242,7 +249,15 @@
       const w = v.work;
       if (w === 'fish') return goTo(v, SPOT.fish, () => stay(v, rnd(25, 50), 'fish', SPOT.fish.dir));
       if (w === 'bake') return goTo(v, SPOT.bake, () => stay(v, rnd(20, 40), 'bake', SPOT.bake.dir));
-      if (w === 'mine') return goTo(v, SPOT.mine, () => { v.inside = 'mine'; v.task = null; }, [{ x: W.cave.x, y: W.cave.y + 4 }]);
+      if (w === 'mine') {
+        // полная вагонетка — к куче у обменника; иногда долбит скалу у входа; потом снова в шахту
+        if (v.cart === 'full' && SPOT.pile) return goTo(v, SPOT.pile, () => stay(v, 2.4, 'dump', SPOT.pile.dir, () => dump(v)));
+        if (v.cart && SPOT.pick.length && v.ci++ % 2 === 0) {
+          const s = pick(SPOT.pick);
+          return goTo(v, s, () => stay(v, rnd(9, 14), 'pick', s.dir, () => { if (Math.random() < 0.5) say(v, pick(['Крепкая порода!', 'Тут жила серебра, точно!', 'Уф, обратно под землю.'])); }), [{ x: s.hx, y: s.y }]);
+        }
+        return goTo(v, SPOT.mine, () => { v.inside = 'mine'; v.inT = rnd(18, 30); v.task = null; v.cart = null; }, [{ x: W.cave.x, y: W.cave.y + 4 }]);
+      }
       if (w === 'chop' && SPOT.chop.length) {
         // рубит только взрослые деревья, и не больше трёх за раз: лес должен успевать вырасти
         const grown = SPOT.chop.filter(c => treeGrow(c.tree) < 0);
@@ -284,6 +299,16 @@
     return goTo(v, s, () => stay(v, rnd(4, 9), 'idle'));
   }
 
+  function dump(v) {
+    const p = W.orePile;
+    v.cart = 'empty';
+    p.n = Math.min(10, p.n + 1);
+    p.at = performance.now() / 1000;
+    if (CV.game.sparkle) CV.game.sparkle(p.x, p.y - 6, ['#2a2630', '#d9733a', '#b8a08a', '#d8dde6', P.yellow], 14);
+    CV.sfx && Math.hypot(CV.game.player.x - p.x, CV.game.player.y - p.y) < 160 && CV.sfx('rock');
+    say(v, pick(['Бахыт, принимай руду!', 'Ещё вагонетка!', 'Медь, железо и немного золота.', 'Куча растёт!']));
+  }
+
   function startChat(a, b, lines) {
     if (a.chat || b.chat) return;
     if (!lines) {
@@ -311,12 +336,17 @@
         const was = v.mode;
         v.mode = want;
         if (v.chat) endChat(v.chat);
-        v.task = null; v.path = [];
+        v.task = null; v.path = []; v.cart = null;
         if (v.inside && !(want === 'home' && v.inside === 'home')) leave(v);
         if (was === 'work' && want === 'free' && !v.inside) say(v, pick(['Смена окончена!', 'Ух, поработали!', 'Пора отдохнуть.']));
         if (want === 'home' && !v.inside) say(v, pick(['Пора спать!', 'Доброй ночи!', 'Домой, домой…']));
       }
-      if (v.inside) { v.moving = false; continue; }
+      if (v.inside) {
+        v.moving = false;
+        // шахтёр через время выкатывает из шахты полную вагонетку
+        if (v.inside === 'mine' && v.mode === 'work' && (v.inT = (v.inT || 0) - dt) <= 0) { leave(v); v.cart = 'full'; v.task = null; v.dir = 0; say(v, pick(['Вагонетка полная!', 'Свежая руда!', 'Посторонись!'])); }
+        continue;
+      }
       const tk = v.task;
       if (!tk) { think(v); continue; }
       if (tk.t === 'go') {
@@ -397,14 +427,16 @@
     if (!ready) { buildGrid(); buildSpots(); ready = true; }
     const m = CV.state.minutes;
     chats = [];
+    // за ночь Бахыт увозит руду, утром куча пустая; днём её успели немного насыпать
+    if (W.orePile) W.orePile.n = m > 8 * 60 ? Math.min(10, Math.floor((Math.min(m, 16.5 * 60) - 8 * 60) / 50)) : 0;
     const used = new Set();
     for (const v of vs) {
-      Object.assign(v, { mode: mode(v, m), task: null, path: [], chat: null, say: '', sayT: 0, act: '', cool: rnd(5, 20), wait: 0, moving: false, ci: Math.floor(Math.random() * 20), tree: null, flower: null, fishN: 0, catch: 0 });
+      Object.assign(v, { mode: mode(v, m), task: null, path: [], chat: null, say: '', sayT: 0, act: '', cool: rnd(5, 20), wait: 0, moving: false, ci: Math.floor(Math.random() * 20), tree: null, flower: null, fishN: 0, catch: 0, cart: null });
       v.inside = null;
       let s = null;
       if (v.mode === 'home') { v.inside = 'home'; Object.assign(v, doorStep(v)); continue; }
       if (v.mode === 'work') {
-        if (v.work === 'mine') { v.inside = 'mine'; Object.assign(v, doorStep(v)); continue; }
+        if (v.work === 'mine') { v.inside = 'mine'; v.inT = rnd(3, 15); Object.assign(v, doorStep(v)); continue; }
         s = v.work === 'fish' ? SPOT.fish : v.work === 'bake' ? SPOT.bake
           : v.work === 'chop' ? SPOT.chop[v.ci % SPOT.chop.length] : v.work === 'garden' ? SPOT.beds[v.ci % SPOT.beds.length] : SPOT.post[v.ci % SPOT.post.length];
         v.x = s.x; v.y = s.y;
