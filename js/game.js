@@ -1167,7 +1167,9 @@
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
         if (glowOn && o.kind === 'bld') {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
-          for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
+          // у домиков горожан окна свои (как у домиков на улице долины), у больших зданий — свои
+          const WIN = o.hut ? [[11, 42, 10, 8], [43, 42, 10, 8]] : [[19, 57, 12, 10], [65, 57, 12, 10]];
+          for (const [wx, wy, ww, wh] of WIN) gx.fillRect(Math.round(o.x + wx - cam.x), Math.round(o.y + wy - cam.y), ww, wh);
         } else if (glowOn && o.kind === 'lamp') {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffe9a0';
           gx.fillRect(Math.round(o.x + 2 - cam.x), Math.round(o.y + 3 - cam.y), 6, 5);
