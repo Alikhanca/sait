@@ -10,6 +10,7 @@
   const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false };
   let particles = [], target = null, fade = 0;
   let cave = null, tr = null; // cave — текущий ярус шахты (null — мы в долине); tr — затемнение при переходе
+  let home = false;           // игрок у себя дома
   const pet = { x: 0, y: 0, face: 1, moving: false, anim: 0, heart: 0 };
   // ночной свет в окнах рисуется в отдельный слой; всё, что стоит перед домом, вырезает из него свой силуэт
   const [glowC, gx] = CV.gfx.mk(1, 1);
@@ -101,6 +102,15 @@
 
   function targets() {
     const s = CV.state, L = [];
+    if (home) {
+      const R = CV.homeRoom;
+      L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: 'Выйти на улицу', act: leaveHome });
+      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: 'Лечь спать', act: () => sleep() });
+      L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: Код-сад', act: () => CV.codeGarden.open() });
+      L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
+      if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+      return L;
+    }
     if (cave) {
       const C = cave;
       L.push({ x: C.up.x, y: C.up.y - 4, r: 16, label: C.floor === 1 ? 'Выйти наружу' : 'Подняться на ярус ' + (C.floor - 1), act: goUp });
@@ -112,7 +122,12 @@
     L.push({ x: W.cave.x, y: W.cave.y - 10, r: 16, label: 'Войти в шахту', act: enterCave });
     L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
     for (const n of NPCS) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
+    for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: 'Говорить: ' + v.name, act: () => CV.village.talk(v), npc: v });
+    for (const h of Object.values(W.huts)) L.push({ x: h.door.x, y: h.door.y - 2, r: 13, label: 'Постучать', act: () => CV.village.knock(h.id) });
     const B = W.buildings;
+    L.push({ x: B.home.door.x, y: B.home.door.y, r: 18, label: 'Войти домой', act: enterHome });
+    L.push({ x: B.bakery.door.x, y: B.bakery.door.y, r: 16, label: 'Пекарня', act: () => CV.village.bakery() });
+    L.push({ x: W.mailbox.x, y: W.mailbox.y - 4, r: 12, label: CV.village.hasMail() ? 'Почта: новое письмо!' : 'Почтовый ящик', act: () => CV.village.readMail() });
     L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: 'Библиотека: задача', act: () => CV.mini.sort() });
     L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Шахта: чинить сервер', act: () => CV.mini.server() });
     L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
@@ -145,6 +160,7 @@
     if (CV.paused || tr) return;
     const t = findTarget();
     if (t) t.act();
+    else { const it = CV.state.inv[CV.state.sel]; if (it && CV.FOOD[it.id]) CV.eat(it.id); }
   }
 
   function plotAct(i) {
@@ -256,7 +272,28 @@
     CV.reward({ xp: { backend: o.k === 'diamond' ? 10 : 2 } });
     if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast('На этом ярусе руда кончилась. Завтра нарастёт новая', '#b07a4a'), 900);
   }
-  function savePos() { return cave ? { x: W.cave.x, y: W.cave.y + 12, dir: 0 } : { x: pl.x, y: pl.y, dir: pl.dir }; }
+  function savePos() {
+    if (cave) return { x: W.cave.x, y: W.cave.y + 12, dir: 0 };
+    if (home) return { x: W.buildings.home.door.x, y: W.buildings.home.door.y + 10, dir: 0 };
+    return { x: pl.x, y: pl.y, dir: pl.dir };
+  }
+  function enterHome() {
+    fadeTo(() => {
+      home = true;
+      pl.x = 88; pl.y = 108; pl.dir = 3; pl.moving = false; placePet();
+      CV.sfx('click');
+      const s = CV.state;
+      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать, ноутбук — Код-сад, полка — твои значки', P.orange), 400); }
+    });
+  }
+  function leaveHome() {
+    fadeTo(() => {
+      home = false;
+      const d = W.buildings.home.door;
+      pl.x = d.x; pl.y = d.y + 10; pl.dir = 0; pl.moving = false; placePet();
+      CV.save();
+    });
+  }
 
   function shop() {
     const s = CV.state;
@@ -384,7 +421,7 @@
     for (const o of W.objects) if (o.kind === 'tree') { x.fillStyle = 'rgba(45,117,54,.85)'; x.fillRect(Math.round((o.x + 11) / T * k), Math.round((o.y + 20) / T * k), 3, 3); }
     const zones = [
       ['library', 'CS50', P.purple], ['mine', 'Backend', P.teal], ['workshop', 'Mobile', P.pink],
-      ['qalab', 'QA', '#6aa83a'], ['office', 'SQL', P.blue],
+      ['qalab', 'QA', '#6aa83a'], ['office', 'SQL', P.blue], ['bakery', 'Пекарня', '#b5653a'], ['home', 'Дом', P.orange],
     ];
     for (const [key, , col] of zones) {
       const b = W.buildings[key];
@@ -396,13 +433,15 @@
     if (!s.secret && CV.bonus().qa + CV.bonus().sql > 0) dot(W.secret.x, W.secret.y, '#ffffff', 2);
     for (const n of NPCS) if (!s.talked[n.id]) dot(n.x, n.y - 8, P.yellow, 2);
     dot(W.cave.x, W.cave.y - 16, '#b07a4a', 4); dot(W.kiosk.x, W.kiosk.y - 10, P.yellowD, 3);
+    for (const h of Object.values(W.huts)) { x.fillStyle = P.ol; x.fillRect(h.x / T * k + 1, h.y / T * k + 6, 14, 11); x.fillStyle = CV.HUTS[h.id].roof; x.fillRect(h.x / T * k + 2, h.y / T * k + 7, 12, 9); }
+    for (const v of CV.village.list) if (!v.inside) dot(v.x, v.y - 6, CV.PALS[v.id].shirt, 2);
     let blink = true;
     const me = savePos();
     const drawMe = () => { if (!m.wrap.isConnected) return; dot(me.x, me.y - 6, blink ? '#ff3b3b' : '#ffffff', 3); blink = !blink; };
     drawMe(); const iv = setInterval(drawMe, 400);
     m.cleanup = () => clearInterval(iv);
     m.el.querySelector('.map-legend').innerHTML = zones.map(([key, n, col]) => `<span><i style="background:${col}"></i>${CV.esc(W.buildings[key].label)}</span>`).join('')
-      + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:#b07a4a"></i>Шахта · руда</span><span><i style="background:${P.yellowD}"></i>Обменник</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
+      + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:#b07a4a"></i>Шахта · руда</span><span><i style="background:${P.yellowD}"></i>Обменник</span><span><i style="background:#5f8ad6"></i>Домики и жители улицы</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
       + (!s.secret && CV.bonus().qa + CV.bonus().sql > 0 ? `<span><i style="background:#fff"></i>Что-то спрятано в лесу…</span>` : '');
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
@@ -440,6 +479,7 @@
       s.day++; s.minutes = 7 * 60; s.energy = 100;
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
       s.plots.forEach(p => { p.wet = false; });
+      CV.village.reset();
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
       CV.codeGarden.night().then(r => {
@@ -465,8 +505,9 @@
   /* ---------- режимы ---------- */
   function startGame(state) {
     CV.state = state;
-    cave = null; tr = null;
+    cave = null; tr = null; home = false;
     CV.mineState();
+    CV.village.reset();
     W.rocks.forEach(rk => { rk.broken = state.rocks.includes(rk.id); rk.solid.off = rk.broken; });
     Object.assign(pl, state.player);
     if (!state.pet && CV.totalProjects() > 0) state.pet = true;
@@ -481,7 +522,7 @@
   }
   function toMenu() {
     if (CV.state && CV.hasSave()) { CV.state.player = savePos(); CV.save(); }
-    cave = null;
+    cave = null; home = false;
     mode = 'menu';
     $('#menu').classList.remove('hidden');
     $('#hud').classList.add('hidden');
@@ -489,7 +530,7 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, enterCave, goDown, goUp };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- обновление ---------- */
   function update(dt) {
@@ -517,7 +558,7 @@
       if (pl.moving) {
         const sp = 74 * Math.min(1, L) / L;
         const mx = dx * sp * dt, my = dy * sp * dt;
-        const box = cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+        const box = cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         if (!box(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my)) pl.y += my;
         pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
@@ -539,6 +580,7 @@
         } else pet.moving = false;
         pet.heart = Math.max(0, pet.heart - dt); pet.jump = Math.max(0, (pet.jump || 0) - dt);
       }
+      CV.village.update(dt, s.minutes, !cave && !home ? pl : null);
       target = findTarget();
       for (const n of NPCS) {
         const d = Math.hypot(pl.x - n.x, pl.y - n.y);
@@ -593,6 +635,7 @@
 
   function renderWorld() {
     if (cave) return renderCave();
+    if (home) return renderHome();
     const s = CV.state;
     const mw = CV.MW * T, mh = CV.MH * T;
     cam.x = VW >= mw ? (mw - VW) / 2 : Math.max(0, Math.min(mw - VW, pl.x - VW / 2));
@@ -622,6 +665,7 @@
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
     }
     for (const n of NPCS) list.push({ sy: n.y, npc: n });
+    for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
@@ -632,6 +676,7 @@
         if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
       }
       else if (o.pet) drawPet();
+      else if (o.vil) drawVillager(o.vil);
       else if (o.npc) {
         const n = o.npc;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, false, 0);
@@ -653,7 +698,11 @@
         const oimg = o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
         const bld = W.buildings[o.kind];
-        if (glowOn && bld && bld.x === o.x && bld.y === o.y) {
+        const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
+        if (glowOn && owner && owner.inside === 'home') {
+          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
+          for (const [wx, wy, ww, wh] of o.hut.win) gx.fillRect(Math.round(wx - cam.x), Math.round(wy - cam.y), ww, wh);
+        } else if (glowOn && bld && bld.x === o.x && bld.y === o.y) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
         } else occlude(oimg, o.x - cam.x, o.y - cam.y);
@@ -767,6 +816,86 @@
       lx.fillRect(hx, hy, 2, 1); lx.fillRect(hx + 3, hy, 2, 1); lx.fillRect(hx, hy + 1, 5, 1); lx.fillRect(hx + 1, hy + 2, 3, 1); lx.fillRect(hx + 2, hy + 3, 1, 1);
     }
   }
+  /* ---------- жители: персонаж и рабочий инструмент ---------- */
+  function drawVillager(v) {
+    drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim);
+    if (v.moving) return;
+    const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);
+    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const sgn = v.dir === 1 ? -1 : 1; // смотрит влево — инструмент слева
+    if (v.act === 'fish') {
+      for (let i = 0; i < 12; i++) px(sgn * (5 + i), -12 - Math.round(i * 0.9), 1, 1, i < 4 ? P.woodD : P.wood);
+      const tipX = sgn * 16, tipY = -23, dip = v.catch > 0 ? 2 : Math.round(Math.sin(time * 2.4) * 0.8);
+      const bx = sgn * 24, by = 2 + dip;
+      for (let i = 1; i < 10; i++) px(Math.round(tipX + (bx - tipX) * i / 10), Math.round(tipY + (by - tipY) * (i / 10) ** 1.6), 1, 1, '#e8e8e8');
+      px(bx - 1, by - 1, 2, 1, P.red); px(bx - 1, by, 2, 1, P.white);
+      if (v.catch > 0.8) { px(bx - 3, by + 1, 1, 1, P.waterL); px(bx + 2, by, 1, 1, P.waterL); px(bx, by - 3, 1, 1, P.waterL); }
+    } else if (v.act === 'chop') {
+      const ph = (time * 1.6 + v.x * 0.01) % 1, up = ph < 0.55;
+      if (up) { px(sgn * 4, -26, 1, 12, P.woodD); px(sgn * 4 - (sgn > 0 ? 0 : 3), -28, 4, 4, P.stoneD); px(sgn * 4 - (sgn > 0 ? 0 : 3), -28, 4, 1, P.stoneL); }
+      else { for (let i = 0; i < 10; i++) px(sgn * (6 + i), -14 + Math.round(i * 0.3), 1, 1, P.woodD); px(sgn * 15 - (sgn > 0 ? 0 : 3), -15, 4, 5, P.stoneD); px(sgn * 15 - (sgn > 0 ? 0 : 3), -15, 4, 1, P.stoneL); }
+      if (!up && ph < 0.62 && !v.chip) { v.chip = 1; for (let i = 0; i < 4; i++) particles.push({ x: v.x + sgn * 16, y: v.y - 10, vx: sgn * (10 + Math.random() * 30), vy: -20 - Math.random() * 30, l: 0.5, c: i % 2 ? P.woodL : '#e8c07a' }); }
+      if (up) v.chip = 0;
+    } else if (v.act === 'water') {
+      px(6, -13, 6, 5, P.teal); px(6, -13, 6, 1, P.tealL); px(12, -12, 3, 1, P.tealD); px(14, -11, 1, 1, P.tealD);
+      for (let i = 0; i < 3; i++) { const t = (time * 1.8 + i / 3) % 1; px(15 + (i % 2), Math.round(-10 + t * 20), 1, 2, P.waterL); }
+    } else if (v.act === 'post' && v.dir === 3) {
+      px(-2, -22, 5, 4, P.white); px(-2, -22, 5, 1, P.stoneD);
+    }
+  }
+  /* ---------- твой дом изнутри ---------- */
+  function renderHome() {
+    const s = CV.state, R = CV.homeRoom, m = s.minutes / 60;
+    glowOn = false;
+    cam.x = VW >= R.w ? Math.round((R.w - VW) / 2) : Math.round(Math.max(0, Math.min(R.w - VW, pl.x - VW / 2)));
+    cam.y = VH >= R.h ? Math.round((R.h - VH) / 2) : Math.round(Math.max(0, Math.min(R.h - VH, pl.y - 10 - VH / 2)));
+    lx.fillStyle = '#1a120c'; lx.fillRect(0, 0, VW, VH);
+    lx.drawImage(R.img, -cam.x, -cam.y);
+    // за окном — небо по времени суток
+    const sky = m < 7.5 ? '#f6a76a' : m < 16.5 ? '#92d4f5' : m < 18.5 ? '#f6a76a' : m < 19.5 ? '#6f6fb8' : '#18224c';
+    for (const [wx, wy, ww, wh] of [[52, 8, 12, 9], [66, 8, 12, 9], [52, 19, 12, 9], [66, 19, 12, 9]]) {
+      lx.fillStyle = sky; lx.fillRect(wx - cam.x, wy - cam.y, ww, wh);
+      if (m >= 19.5) { lx.fillStyle = '#fff'; lx.fillRect(wx + 3 - cam.x, wy + 2 - cam.y, 1, 1); lx.fillRect(wx + 8 - cam.x, wy + 5 - cam.y, 1, 1); }
+      else if (m < 16.5 && m >= 7.5) { lx.fillStyle = '#c9ecff'; lx.fillRect(wx + 1 - cam.x, wy + 1 - cam.y, 3, 1); }
+    }
+    // кубки на полке — по числу значков
+    const n = CV.ACH.filter(a => (s.ach || {})[a.id]).length;
+    for (let i = 0; i < Math.min(16, n); i++) {
+      const cx = 132 + (i % 8) * 4 - cam.x, cy = (i < 8 ? 11 : 25) - cam.y;
+      lx.fillStyle = P.yellow; lx.fillRect(cx, cy, 3, 3); lx.fillStyle = P.yellowD; lx.fillRect(cx + 1, cy + 3, 1, 2); lx.fillRect(cx, cy + 5, 3, 1);
+      lx.fillStyle = P.yellowL; lx.fillRect(cx, cy, 1, 1);
+    }
+    const list = [{ sy: pl.y, player: true }];
+    if (s.pet) list.push({ sy: pet.y, pet: true });
+    list.sort((a, b) => a.sy - b.sy);
+    for (const o of list) {
+      if (o.pet) drawPet();
+      else drawChar(CV.chars.player, pl.x, pl.y, pl.dir, pl.moving, pl.anim);
+    }
+    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    if (m > 19) { lx.fillStyle = 'rgba(30,25,80,.22)'; lx.fillRect(0, 0, VW, VH); }
+  }
+  // реплика жителя — облачко над головой
+  function bubble(text, x, y, fs, alpha) {
+    ctx.font = `${fs}px "Press Start 2P", monospace`;
+    const words = text.split(' '), lines = [];
+    let cur = '';
+    for (const w of words) { if ((cur + ' ' + w).trim().length > 18 && cur) { lines.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }
+    if (cur) lines.push(cur);
+    const lw = Math.max(...lines.map(l => ctx.measureText(l).width)), lh = fs * 1.45, pad = fs * 0.7;
+    const w = lw + pad * 2, h = lines.length * lh + pad * 1.2, b = Math.max(2, Math.round(fs / 4));
+    const X = Math.round(x - w / 2), Y = Math.round(y - h - fs * 0.8);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = '#2b1a10';
+    ctx.fillRect(X - b, Y - b, w + b * 2, h + b * 2);
+    ctx.fillRect(Math.round(x - fs * 0.6) - b, Y + h, Math.round(fs * 1.2) + b * 2, Math.round(fs * 0.5) + b);
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(X, Y, w, h);
+    ctx.fillRect(Math.round(x - fs * 0.6), Y + h - 1, Math.round(fs * 1.2), Math.round(fs * 0.5));
+    ctx.fillStyle = '#2b1a10'; ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, X + pad, Y + pad * 0.6 + lh * (i + 0.5) + 1));
+    ctx.globalAlpha = 1;
+  }
   const md = (a, n) => ((a % n) + n) % n;
   const seasonCache = new Map();
   function seasonal(img, se, ground) {
@@ -850,10 +979,21 @@
       const ref = document.querySelector(touch ? '.hud-time' : '#hotbar'), rr = ref ? ref.getBoundingClientRect() : null;
       const y = touch ? (rr ? rr.bottom * CV.dpr : 0) + fb * 2 + 10 * CV.dpr : (rr ? rr.top * CV.dpr : cv.height) - fb * 0.8 - 8 * CV.dpr;
       labelPill(CV.FLOORS[cave.floor].n + ' · руды: ' + left, cv.width / 2, y, '#b07a4a', fb, true);
-    }    for (const l of cave ? [] : W.labels) {
+    }
+    if (home) {
+      const fb = Math.round(Math.max(12 * CV.dpr, 3.2 * S));
+      labelPill('Твой дом · день ' + CV.state.day, cv.width / 2, Math.max(fb * 3, (-cam.y - 6) * S), P.orange, fb, true);
+    }
+    for (const l of cave || home ? [] : W.labels) {
       const x = (l.x - cam.x) * S, y = (l.y - cam.y) * S;
       if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
       labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);
+    }
+    if (!cave && !home) for (const v of CV.village.list) {
+      if (v.inside || v.sayT <= 0) continue;
+      const x = (v.x - cam.x) * S, y = (v.y - 27 - cam.y) * S - (target && target.npc === v && !CV.paused ? fs * 2.6 : 0);
+      if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) continue;
+      bubble(v.say, x, y, Math.round(Math.max(9 * CV.dpr, fs * 0.95)), Math.min(1, v.sayT / 0.3));
     }
     if (target && !CV.paused) {
       const lift = target.npc ? 30 : target.plot !== undefined ? 14 : 22;

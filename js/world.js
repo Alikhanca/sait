@@ -3,7 +3,7 @@
   const CV = window.CV;
   const { mk, rng } = CV.gfx;
   const T = (CV.T = 16);
-  const MW = (CV.MW = 80), MH = (CV.MH = 56);
+  const MW = (CV.MW = 92), MH = (CV.MH = 70);
   const GRASS = 0, PATH = 1, COBBLE = 2, WATER = 3, DOCK = 4;
 
   const W = (CV.world = {
@@ -50,6 +50,16 @@
   // рудная шахта на юге: тропа от южной дороги к входу и к обменнику
   for (let y = 39; y < 44; y++) { set(37, y, PATH); set(38, y, PATH); }
   for (let x = 39; x < 45; x++) { set(x, 42, PATH); set(x, 43, PATH); }
+
+  // жилая улица на юге: дома жителей, твой дом и пекарня у площади
+  const SR = (W.streetRow = 58);
+  for (let x = 14; x < 88; x++) { set(x, SR, PATH); set(x, SR + 1, PATH); }
+  for (let y = 46; y < SR; y++) { set(46, y, PATH); set(47, y, PATH); }            // от южной тропы к улице
+  set(18, SR - 1, PATH); set(19, SR - 1, PATH);                                      // к твоему дому
+  // лесная тропа на восточный берег озера
+  for (let y = 16; y < SR; y++) { set(86, y, PATH); set(87, y, PATH); }
+  for (let x = 81; x < 86; x++) { set(x, 16, PATH); set(x, 17, PATH); }
+  for (let y = 13; y < 16; y++) { set(29, y, PATH); set(30, y, PATH); }            // к пекарне
 
   // причал заходит в озеро
   for (let x = 67; x < 73; x++) { set(x, 16, DOCK); set(x, 17, DOCK); }
@@ -151,6 +161,30 @@
   building('workshop', 36, 19, CV.spr.workshop, 'Мастерская · Mobile', P.pink);
   building('qalab', 56, 7, CV.spr.qalab, 'Лаборатория тестов · QA', '#6aa83a');
   building('office', 12, 37, CV.spr.office, 'Офис аналитики · SQL', P.blue);
+  building('bakery', 27, 7, CV.spr.bakery, 'Пекарня', '#b5653a');
+  building('home', 16, SR - 6, CV.spr.cottage, 'Твой дом', P.orange);
+  // почтовый ящик у твоего дома
+  W.mailbox = { x: 352, y: SR * T - 6 };
+  W.mailboxObj = addObj({ img: CV.spr.mailbox[0], x: W.mailbox.x - 7, y: W.mailbox.y - 22, sy: W.mailbox.y, kind: 'mailbox', shadow: 5 });
+  solid(W.mailbox.x - 5, W.mailbox.y - 5, 10, 5);
+  // домики жителей вдоль улицы; дверь выходит прямо на улицу
+  W.huts = {};
+  [['nurlan', 28], ['zhanar', 34], ['aidos', 40], ['gulnara', 50], ['bauyrzhan', 56], ['serik', 62]].forEach(([id, tx]) => {
+    const x = tx * T, y = SR * T - 66;
+    const h = (W.huts[id] = { id, x, y, door: { x: x + 32, y: y + 64 }, win: [[x + 11, y + 42, 10, 8], [x + 43, y + 42, 10, 8]] });
+    h.obj = addObj({ img: CV.spr.huts[id], x, y, sy: y + 60, kind: 'hut', hut: h });
+    solid(x + 5, y + 38, 54, 22);
+  });
+  W.labels.push({ text: 'Жилая улица', x: 25 * T, y: (SR - 3) * T, color: P.orange });
+  W.labels.push({ text: 'Восточный берег', x: 85 * T, y: 13 * T, color: P.water });
+  // клумбы перед заборчиком: за ними ухаживает садовница
+  W.beds = [];
+  [272, 336].concat(Object.values(W.huts).map(h => h.x + 32)).forEach((bx, i) => {
+    const b = { x: bx, y: (SR + 2) * T + 13 };
+    W.beds.push(b);
+    addObj({ img: CV.spr.bed[i % 3], x: bx - 10, y: b.y - 14, sy: b.y, kind: 'bed' });
+    solid(bx - 9, b.y - 7, 18, 7);
+  });
   W.labels.push({ text: 'Озеро', x: 74.5 * T, y: 8 * T, color: P.water });
   W.labels.push({ text: 'Лес', x: 60 * T, y: 36 * T, color: P.leafD });
   W.labels.push({ text: 'Луг', x: 18 * T, y: 49 * T, color: P.pink });
@@ -223,8 +257,15 @@
     const z = W.clearZone, px = tx * T + 8, py = ty * T + 12;
     if (px > z.x0 - 10 && px < z.x1 + 10 && py > z.y0 && py < z.y1 + 40) return true;     // шахта и обменник
     if (KEEP.some(([kx, ky]) => Math.abs(tx * T + 8 - kx) < 28 && Math.abs(ty * T + 8 - ky) < 28)) return true; // менторы
+    if (inHut(tx * T + 8, ty * T + 12)) return true;
+    if (ty >= SR - 8 && ty <= SR + 3 && tx >= 13 && tx < 69) return true;                // улица и клумбы
     return false;
   };
+  function inHut(px, py) {
+    for (const h of Object.values(W.huts)) if (px > h.x - 20 && px < h.x + 84 && py > h.y - 6 && py < h.y + 80) return true;
+    for (const b of Object.values(W.buildings)) if (px > b.x - 6 && px < b.x + 102 && py > b.y - 4 && py < b.y + 96) return true;
+    return false;
+  }
   const treeAt = (px, py, i) => {
     const img = CV.spr.trees[i % CV.spr.trees.length];
     addObj({ img, x: px - 17, y: py - 39, sy: py, kind: 'tree', shadow: 12 });
@@ -246,7 +287,7 @@
     const jx = Math.floor(r() * 3) - 1, jy = Math.floor(r() * 2);
     if (r() < 0.86 && !occupied(tx + jx, ty + jy, 1)) treeAt((tx + jx) * T + 8 + Math.floor(r() * 6 - 3), (ty + jy) * T + 12, ti++);
   }
-  const sparse = [[50, 2, 64, 31], [27, 28, 46, 43], [2, 31, 47, 55]];
+  const sparse = [[50, 2, 64, 31], [27, 28, 46, 43], [2, 31, 47, MH - 1], [82, 2, MW - 1, 31]];
   for (const [x0, y0, x1, y1] of sparse)
     for (let ty = y0; ty < y1; ty += 3) for (let tx = x0; tx < x1; tx += 3) {
       const jx = Math.floor(r() * 3) - 1, jy = Math.floor(r() * 3) - 1;
@@ -254,7 +295,8 @@
     }
   // кусты
   const bushes = [[13, 11], [34, 14], [22, 9], [28, 9], [17, 14], [3, 18], [34, 23], [22, 31], [46, 27], [29, 30], [5, 8], [44, 15],
-    [53, 12], [62, 11], [52, 22], [63, 27], [20, 40], [32, 47], [40, 38], [6, 41], [26, 52], [16, 47], [44, 52], [36, 33]];
+    [53, 12], [62, 11], [52, 22], [63, 27], [20, 40], [32, 47], [40, 38], [6, 41], [26, 52], [16, 47], [44, 52], [36, 33],
+    [84, 8], [89, 21], [83, 27], [10, 64], [31, 66], [41, 63], [6, 58], [90, 12]];
   bushes.forEach(([tx, ty], i) => {
     if (occupied(tx, ty, 0)) return;
     addObj({ img: CV.spr.bushes[i % 2], x: tx * T - 1, y: ty * T, sy: ty * T + 14, kind: 'bush', shadow: 8 });
@@ -262,9 +304,10 @@
   });
   // камни (можно разбить киркой)
   const rocks = [[12, 14], [33, 16], [42, 18], [19, 19], [29, 28], [45, 23], [17, 7], [27, 6], [6, 15], [35, 29],
-    [54, 19], [61, 24], [51, 9], [30, 39], [9, 38], [38, 48], [20, 53], [57, 41], [64, 49], [3, 30]];
+    [54, 19], [61, 24], [51, 9], [30, 39], [9, 38], [38, 48], [20, 53], [57, 41], [64, 49], [3, 30],
+    [88, 9], [83, 23], [20, 64], [36, 65], [12, 61], [90, 27]];
   rocks.forEach(([tx, ty], i) => {
-    if (get(tx, ty) !== GRASS) return;
+    if (get(tx, ty) !== GRASS || inHut(tx * T + 8, ty * T + 12)) return;
     const rk = { id: i, x: tx * T + 8, y: ty * T + 12 };
     rk.obj = addObj({ img: CV.spr.rocks[i % 2], x: rk.x - 7, y: rk.y - 10, sy: rk.y, kind: 'rock', shadow: 6 });
     rk.solid = { x: rk.x - 6, y: rk.y - 5, w: 12, h: 5 };

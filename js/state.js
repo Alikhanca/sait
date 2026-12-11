@@ -32,7 +32,24 @@
     silver: { name: 'Серебро', desc: 'Встречается со второго яруса. Обменник даёт 18 монет.' },
     gold: { name: 'Золото', desc: 'Блестит даже в темноте. Обменник даёт 30 монет. Нужно для алмазной кирки.' },
     diamond: { name: 'Алмаз', desc: 'Редкость с самого дна шахты. Обменник даёт 75 монет.' },
+    baursak: { name: 'Баурсак', desc: 'Горячий и пышный, из пекарни Жанар. Выбери и нажми E (или ещё раз на ячейку): +20 энергии.' },
+    nan: { name: 'Лепёшка', desc: 'Лепёшка из тандыра — сытно, удобно взять в шахту. Выбери и нажми E (или ещё раз на ячейку): +45 энергии.' },
   };
+  /* ---------- еда из пекарни ---------- */
+  CV.FOOD = { baursak: 20, nan: 45 };
+  CV.eat = function (id) {
+    const s = CV.state;
+    if (s.energy >= 100) { CV.ui.toast('Ты и так полон сил — оставь на потом', '#b5653a'); return false; }
+    if (!CV.takeItem(id)) return false;
+    s.energy = Math.min(100, s.energy + CV.FOOD[id]);
+    s.ate = (s.ate || 0) + 1;
+    CV.sfx('ok');
+    CV.ui.toast('Ням! ' + CV.ITEMS[id].name + ': +' + CV.FOOD[id] + ' энергии', '#b5653a');
+    CV.save(); CV.hud.update();
+    return true;
+  };
+  CV.NEIGHBORS = ['nurlan', 'zhanar', 'aidos', 'gulnara', 'bauyrzhan', 'serik'];
+  CV.metCount = () => CV.NEIGHBORS.filter(k => (CV.state.met || {})[k]).length;
   CV.itemIcon = id => (id === 'pickaxe' && CV.pickLevel() ? 'pickaxe' + CV.pickLevel() : (CV.ITEMS[id] && CV.ITEMS[id].icon) || id);
 
   /* ---------- шахта: руды, цены обменника, кирки ---------- */
@@ -86,6 +103,7 @@
       bonus: { qa: 0, sql: 0 }, secret: false,
       ach: {}, pet: false, petDay: 0, petCount: 0,
       mine: { pick: 0, day: 1, mined: {}, ores: 0, sold: 0, earned: 0, deep: 1 },
+      met: {}, mail: { day: 0, unread: 0, n: 0 }, ate: 0,
       player: { x: 25 * 16, y: 23 * 16, dir: 0 },
       played: 0,
     };
@@ -174,6 +192,8 @@
       { t: 'Найди тайник в лесу', d: !!s.secret, extra: true },
       { t: 'Добудь руду в шахте и продай в обменнике', d: !!(s.mine && s.mine.sold), extra: true },
       { t: 'Спустись на третий ярус шахты', d: !!(s.mine && s.mine.deep >= 3), extra: true },
+      { t: 'Познакомься с соседями на Жилой улице (' + CV.metCount() + '/6)', d: CV.metCount() >= 6, extra: true },
+      { t: 'Прочитай письмо в почтовом ящике у дома', d: !!(s.mail && s.mail.n), extra: true },
     ];
   };
 
@@ -194,6 +214,8 @@
     { id: 'digger', icon: 'iron', n: 'Горняк', d: 'Добудь 50 кусков руды в шахте', t: s => !!s.mine && s.mine.ores >= 50 },
     { id: 'trader', icon: 'gold', n: 'Торговец', d: 'Заработай 500 монет в обменнике', t: s => !!s.mine && s.mine.earned >= 500 },
     { id: 'diamond', icon: 'pickaxe3', n: 'Алмазная кирка', d: 'Купи лучшую кирку в обменнике', t: s => !!s.mine && s.mine.pick >= 3 },
+    { id: 'neighbors', icon: 'letter', n: 'Добрый сосед', d: 'Познакомься со всеми шестью жителями улицы', t: () => CV.metCount() >= 6 },
+    { id: 'gourmet', icon: 'baursak', n: 'Сладкоежка', d: 'Съешь 10 угощений из пекарни', t: s => (s.ate || 0) >= 10 },
     { id: 'demo', icon: 'rocket', n: 'Выпускник', d: 'Выступи на Demo Day', t: s => s.demoDone },
     { id: 'year', icon: 'gem', n: 'Круглый год', d: 'Доживи в долине до зимы', t: s => s.day >= 22 },
   ];

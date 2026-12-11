@@ -105,7 +105,11 @@
           <span class="key px">${i + 1}</span>${it ? icon(it.id) + (it.n > 1 || it.id === 'seed' ? `<span class="n px">${it.n}</span>` : '') : ''}</button>`;
       }
       hb.innerHTML = html;
-      hb.querySelectorAll('.slot').forEach(b => b.onclick = () => { s.sel = +b.dataset.i; CV.sfx('select'); this.update(); });
+      hb.querySelectorAll('.slot').forEach(b => b.onclick = () => {
+        const i = +b.dataset.i, it = s.inv[i];
+        if (i === s.sel && it && CV.FOOD[it.id]) { CV.eat(it.id); return; } // второе нажатие на еду — съесть
+        s.sel = i; CV.sfx('select'); this.update();
+      });
     },
   };
 

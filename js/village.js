@@ -1,0 +1,541 @@
+/* CapEdu Valley — жители долины: дома, работа, распорядок дня, разговоры, почта и твой дом */
+(function () {
+  const CV = window.CV, W = CV.world, T = CV.T, P = CV.P;
+  const MW = CV.MW, MH = CV.MH;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  /* ---------- кто живёт в долине ---------- */
+  // wake — во сколько выходит из дома, off — конец смены, bed — когда идёт спать (в минутах от полуночи)
+  const LIST = [
+    { id: 'nurlan', name: 'Нурлан', job: 'рыбак', work: 'fish', bg: '#cfe4f2', wake: 7 * 60 + 10, off: 15 * 60 + 30, bed: 21 * 60 },
+    { id: 'zhanar', name: 'Жанар', job: 'пекарь', work: 'bake', bg: '#fbe3c4', wake: 7 * 60 + 5, off: 17 * 60 + 30, bed: 21 * 60 + 10 },
+    { id: 'aidos', name: 'Айдос', job: 'почтальон', work: 'post', bg: '#cfdcf5', wake: 7 * 60 + 50, off: 15 * 60 + 40, bed: 21 * 60 },
+    { id: 'gulnara', name: 'Гульнара', job: 'садовница', work: 'garden', bg: '#d6efc0', wake: 7 * 60 + 40, off: 15 * 60, bed: 20 * 60 + 30 },
+    { id: 'bauyrzhan', name: 'Бауыржан', job: 'шахтёр', work: 'mine', bg: '#ddd8e2', wake: 7 * 60 + 20, off: 16 * 60 + 30, bed: 20 * 60 + 40 },
+    { id: 'serik', name: 'Серик', job: 'лесоруб', work: 'chop', bg: '#f5d0c6', wake: 7 * 60 + 30, off: 16 * 60, bed: 20 * 60 + 50 },
+  ];
+  const BY = {};
+  for (const d of LIST) BY[d.id] = d;
+
+  /* ---------- сетка проходимости и поиск пути ---------- */
+  let free = null, reach = null, ready = false;
+  const idx = (tx, ty) => ty * MW + tx;
+  const center = (tx, ty) => ({ x: tx * T + 8, y: ty * T + 11 });
+  const tileOf = (x, y) => [Math.floor(x / T), Math.floor((y - 3) / T)];
+  const boxFree = (x, y) => !W.blocked(x - 5, y - 4, x + 5, y + 1);
+  const ok = (tx, ty) => tx >= 0 && ty >= 0 && tx < MW && ty < MH && free[idx(tx, ty)] && reach[idx(tx, ty)];
+  function buildGrid() {
+    free = new Uint8Array(MW * MH); reach = new Uint8Array(MW * MH);
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) { const c = center(tx, ty); free[idx(tx, ty)] = boxFree(c.x, c.y) ? 1 : 0; }
+    const st = [[25, 23]]; reach[idx(25, 23)] = 1;
+    while (st.length) {
+      const [x, y] = st.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= MW || ny >= MH || reach[idx(nx, ny)] || !free[idx(nx, ny)]) continue;
+        reach[idx(nx, ny)] = 1; st.push([nx, ny]);
+      }
+    }
+  }
+  function nearestOk(tx, ty) {
+    if (ok(tx, ty)) return [tx, ty];
+    for (let r = 1; r < 5; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === r && ok(tx + dx, ty + dy)) return [tx + dx, ty + dy];
+    return null;
+  }
+  // A* по клеткам: по тропинкам идти дешевле, чем по траве
+  function findPath(sx, sy, gx, gy) {
+    const s = nearestOk(sx, sy), g = nearestOk(gx, gy);
+    if (!s || !g) return null;
+    const N = MW * MH, cost = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1);
+    const heap = [];
+    const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = k * 2 + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } }
+      return top;
+    };
+    const si = idx(s[0], s[1]), gi = idx(g[0], g[1]);
+    cost[si] = 0; push(si, 0);
+    while (heap.length) {
+      const [, i] = pop();
+      if (i === gi) break;
+      const x = i % MW, y = (i / MW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (!ok(nx, ny)) continue;
+        const t = W.tileAt(nx, ny), ni = idx(nx, ny);
+        const c = cost[i] + (t === 1 || t === 2 || t === 4 ? 1 : 2.4);
+        if (c < cost[ni]) { cost[ni] = c; from[ni] = i; push(ni, c + Math.abs(nx - g[0]) + Math.abs(ny - g[1])); }
+      }
+    }
+    if (from[gi] < 0 && gi !== si) return null;
+    const out = [];
+    for (let i = gi; i !== si; i = from[i]) out.push(center(i % MW, (i / MW) | 0));
+    return out.reverse();
+  }
+
+  /* ---------- рабочие места и места для прогулок ---------- */
+  const SPOT = {};
+  function buildSpots() {
+    const B = W.buildings, tileSpot = (x, y, dir) => { const t = nearestOk(...tileOf(x, y)); return t ? Object.assign(center(t[0], t[1]), { dir }) : null; };
+    SPOT.fish = Object.assign(center(72, 16), { dir: 2 });
+    SPOT.bake = Object.assign(center(30, 13), { dir: 0 });
+    SPOT.mine = Object.assign(center(38, 39), { dir: 3 });
+    SPOT.beds = W.beds.map(b => Object.assign(center(Math.floor(b.x / T), W.streetRow + 1), { dir: 0, bed: b }));
+    // лесоруб: деревья на опушке леса, к которым можно подойти сбоку
+    const trees = [];
+    for (const o of W.objects) {
+      if (o.kind !== 'tree') continue;
+      const px = o.x + 17, py = o.sy;
+      if (px < 48 * T || py < 31 * T) continue;
+      for (const [dx, dir] of [[-13, 2], [13, 1]]) {
+        const x = px + dx, y = py;
+        if (!boxFree(x, y)) continue;
+        // лесоруба должно быть видно: перед ним не стоит другое дерево
+        if (W.objects.some(o2 => o2 !== o && o2.kind === 'tree' && o2.sy > y + 1 && o2.sy < y + 42 && Math.abs(o2.x + 17 - x) < 26)) continue;
+        const t = tileOf(x, y);
+        if (!ok(t[0], t[1])) continue;
+        trees.push({ x, y, dir, tree: o, d: Math.hypot(px - 64 * T, py - W.streetRow * T) });
+        break;
+      }
+    }
+    trees.sort((a, b) => a.d - b.d);
+    SPOT.chop = trees.slice(0, 8);
+    // почтальон: доска объявлений → двери → твой почтовый ящик → обратно
+    const door = (b, dir) => tileSpot(b.door.x, b.door.y + 8, dir == null ? 3 : dir);
+    const H = W.huts;
+    SPOT.post = [
+      Object.assign(tileSpot(W.board.x, W.board.y + 14, 3), { say: 'Так, что у нас сегодня…' }),
+      door(B.bakery), door(B.mine), door(B.qalab), door(B.workshop),
+      door(H.serik), door(H.bauyrzhan), door(H.gulnara), door(H.aidos), door(H.zhanar), door(H.nurlan),
+      Object.assign(center(22, W.streetRow), { dir: 3, mailbox: true }),
+      door(B.office), door(B.library),
+    ].filter(Boolean);
+    // куда ходят вечером
+    SPOT.social = [
+      [360, 302], [440, 302], [400, 314], [344, 262], [456, 262],    // у фонтана
+      [1064, 267], [1040, 282],                                       // начало причала
+      [470, 224], [500, 224],                                         // у пекарни
+      [W.kiosk.x - 6, W.kiosk.y + 16], [W.board.x - 10, W.board.y + 16],
+      [232, 860], [420, 939], [600, 955], [740, 939], [880, 955], [1320, 270], [1385, 470], // луг, улица, восточный берег
+      [190, 280], [610, 300],
+    ].map(([x, y]) => tileSpot(x, y, 0)).filter(Boolean);
+  }
+
+  /* ---------- разговоры ---------- */
+  // строки: [кто говорит — 0 или 1, текст]; {a}/{b} — имена, {me} — имя игрока
+  const CHATS = [
+    [[0, 'Слышал, новенький учится программировать?'], [1, 'Ага! Вчера видел, как {me} чинил сервер.'], [0, 'Молодец. Долина растёт!']],
+    [[0, 'Как день прошёл, {b}?'], [1, 'Без багов! Ну, почти.'], [0, 'Почти — это уже успех.']],
+    [[0, 'Пойдём завтра на Demo Day смотреть?'], [1, 'Конечно! Там всегда весело.']],
+    [[0, 'Ты видел, как светится озеро вечером?'], [1, 'Видел. Красота!'], [0, 'Как монитор в тёмной теме.']],
+    [[0, 'Говорят, в шахте нашли алмаз.'], [1, 'Бауыржан опять хвастается?'], [0, 'Нет, это был {me}!']],
+    [[0, 'Чай с баурсаками — лучший ужин.'], [1, 'Согласен. Особенно у Жанар.']],
+    [[0, 'Я начал учить Python.'], [1, 'И как?'], [0, 'print("Привет") уже работает!'], [1, 'Отличное начало!']],
+    [[0, 'Котика Байта сегодня видел?'], [1, 'Он ходит за {me} хвостиком.']],
+    [[0, 'Что такое «рекурсия»?'], [1, 'Спроси меня ещё раз, что такое «рекурсия».'], [0, 'Ха-ха, понял!']],
+    [[0, 'Хороший вечер, {b}.'], [1, 'Тихий. Даже ветра нет.']],
+    [[0, 'Айдар говорит, главное — не бояться ошибок.'], [1, 'Ошибки — это подсказки.']],
+    [[0, 'Сколько у нас в долине жителей?'], [1, 'Шесть соседей, менторы и {me}.'], [0, 'И Байт!']],
+    [[0, 'Завтра снова на работу.'], [1, 'Зато любимую!']],
+    [[0, 'Мне приснилось, что я — переменная.'], [1, 'И какое у тебя было значение?'], [0, 'undefined…']],
+  ];
+  const PAIR = {
+    'serik|zhanar': [[0, 'Жанар, дрова для тандыра привёз!'], [1, 'Спасибо, Серик! Держи баурсак.']],
+    'nurlan|zhanar': [[0, 'Сегодня поймал трёх окуней!'], [1, 'Испечём пирог с рыбой?'], [0, 'Давай!']],
+    'aidos|zhanar': [[0, 'Тебе письмо из города!'], [1, 'Наверное, заказ на лепёшки.']],
+    'bauyrzhan|serik': [[0, 'В шахте нужны крепкие подпорки.'], [1, 'Будут! Сухой дуб — самое то.']],
+    'gulnara|serik': [[0, 'Серик, не руби живые деревья!'], [1, 'Только сухие ветки, честно!']],
+    'aidos|nurlan': [[0, 'Нурлан, тебе журнал «Рыбалка»!'], [1, 'О, свежий выпуск!']],
+    'bauyrzhan|gulnara': [[0, 'Нашёл в шахте красивый кристалл.'], [1, 'Положу в клумбу — будет блестеть!']],
+    'aidos|gulnara': [[0, 'Гульнара, тебе семена по почте.'], [1, 'Ура, весной посажу!']],
+    'bauyrzhan|nurlan': [[0, 'Под землёй тоже есть озеро.'], [1, 'А рыба там есть?'], [0, 'Только слепая!']],
+    'aidos|bauyrzhan': [[0, 'В шахту письма не ношу — там темно!'], [1, 'Оставляй у входа.']],
+  };
+  const SEASON_CHAT = {
+    winter: [[0, 'Ну и снег сегодня!'], [1, 'Зато в пекарне тепло.']],
+    spring: [[0, 'Деревья зацвели!'], [1, 'Весна — время новых проектов.']],
+    summer: [[0, 'Вечером опять светлячки.'], [1, 'Как пиксели на экране!']],
+    autumn: [[0, 'Листья летят прямо в лицо!'], [1, 'Осень — время учиться.']],
+  };
+  const HELLO = [['Привет, {b}!', 'Привет-привет!'], ['Доброе утро, {b}!', 'И тебе!'], ['Как дела, {b}?', 'Отлично!'], ['{b}, привет!', 'Хорошего дня!']];
+  const HELLO_ME = ['Привет, {me}!', 'О, {me}! Хорошего дня!', 'Здравствуй, {me}!', '{me}, как учёба?'];
+
+  const fill = (t, a, b) => t.replace(/\{a\}/g, a ? a.name : '').replace(/\{b\}/g, b ? b.name : '').replace(/\{me\}/g, (CV.state && CV.state.name) || 'новичок');
+  function say(v, text, t) { v.say = text; v.sayT = t || Math.min(4.5, 1.8 + text.length * 0.05); }
+
+  /* ---------- состояние жителей ---------- */
+  const vs = LIST.map(d => Object.assign({ x: 0, y: 0, dir: 0, moving: false, anim: 0, inside: 'home', path: [], task: null, mode: '', say: '', sayT: 0, chat: null, cool: 0, wait: 0, act: '', actT: 0, ci: 0 }, d));
+  const greetCool = {};
+  let chats = [];
+  const home = v => W.huts[v.id];
+  const doorStep = v => ({ x: home(v).door.x, y: home(v).door.y + 2 });
+
+  function mode(v, m) {
+    if (m < v.wake || m >= v.bed) return 'home';
+    if (m < v.off) return 'work';
+    return 'free';
+  }
+  function goTo(v, spot, then, tail) {
+    const [sx, sy] = tileOf(v.x, v.y), [gx, gy] = tileOf(spot.x, spot.y);
+    const p = findPath(sx, sy, gx, gy);
+    if (!p) { v.task = { t: 'stay', time: 3 }; return false; }
+    if (tail) p.push(...tail);
+    v.path = p; v.task = { t: 'go', then }; return true;
+  }
+  function stay(v, time, act, dir) { v.task = { t: 'stay', time }; v.act = act || ''; if (dir != null) v.dir = dir; }
+  function leave(v) { // выходит из дома или из шахты
+    const p = v.inside === 'mine' ? { x: W.cave.x, y: W.cave.y + 6 } : doorStep(v);
+    v.x = p.x; v.y = p.y; v.inside = null; v.dir = 0;
+  }
+  function endChat(c) {
+    chats = chats.filter(x => x !== c);
+    for (const v of [c.a, c.b]) { v.chat = null; v.task = null; v.cool = rnd(14, 30); v.act = ''; }
+  }
+
+  // выбрать следующее дело
+  function think(v) {
+    v.act = '';
+    if (v.mode === 'home') {
+      return goTo(v, center(Math.floor(home(v).door.x / T), W.streetRow), () => { v.inside = 'home'; v.task = null; }, [doorStep(v)]);
+    }
+    if (v.mode === 'work') {
+      const w = v.work;
+      if (w === 'fish') return goTo(v, SPOT.fish, () => stay(v, rnd(25, 50), 'fish', SPOT.fish.dir));
+      if (w === 'bake') return goTo(v, SPOT.bake, () => stay(v, rnd(20, 40), 'bake', SPOT.bake.dir));
+      if (w === 'mine') return goTo(v, SPOT.mine, () => { v.inside = 'mine'; v.task = null; }, [{ x: W.cave.x, y: W.cave.y + 4 }]);
+      if (w === 'chop' && SPOT.chop.length) {
+        const s = SPOT.chop[v.ci++ % SPOT.chop.length];
+        return goTo(v, s, () => stay(v, rnd(16, 26), 'chop', s.dir));
+      }
+      if (w === 'garden') {
+        const s = SPOT.beds[v.ci++ % SPOT.beds.length];
+        return goTo(v, s, () => stay(v, rnd(6, 9), 'water', s.dir));
+      }
+      if (w === 'post') {
+        const s = SPOT.post[v.ci++ % SPOT.post.length];
+        return goTo(v, s, () => {
+          stay(v, 2.6, 'post', s.dir);
+          if (s.mailbox) deliver(v); else if (s.say) say(v, s.say); else if (Math.random() < 0.35) say(v, pick(['Почта!', 'Вам письмо!', 'Распишитесь!', 'Свежая газета!']));
+        });
+      }
+    }
+    // свободное время: позвать кого-нибудь поболтать или погулять
+    const mates = vs.filter(o => o !== v && o.mode === 'free' && !o.inside && !o.chat && o.cool <= 0 && !(o.task && o.task.t === 'wait') && Math.hypot(o.x - v.x, o.y - v.y) < 900);
+    if (v.cool <= 0 && mates.length && Math.random() < 0.7) {
+      const o = pick(mates);
+      o.task = { t: 'wait', time: 30, who: v }; o.path = [];
+      v.task = null;
+      if (goTo(v, o, null)) { v.task.meet = o; return; }
+      o.task = null;
+    }
+    // чаще идут туда, где уже кто-то гуляет: так и встречаются
+    const near = vs.filter(o => o !== v && o.mode === 'free' && !o.inside);
+    const f = pick(near.length ? near : vs);
+    const s = near.length && Math.random() < 0.5 ? SPOT.social.slice().sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[Math.floor(Math.random() * 2)] : pick(SPOT.social);
+    return goTo(v, s, () => stay(v, rnd(4, 9), 'idle'));
+  }
+
+  function startChat(a, b, lines) {
+    if (a.chat || b.chat) return;
+    if (!lines) {
+      const k = [a.id, b.id].sort().join('|');
+      const se = CV.season().id;
+      lines = PAIR[k] && Math.random() < 0.6 ? PAIR[k] : Math.random() < 0.2 ? SEASON_CHAT[se] : pick(CHATS);
+      if (PAIR[k] && lines === PAIR[k] && k.split('|')[0] !== a.id) [a, b] = [b, a];
+    }
+    const c = { a, b, lines, i: -1, t: 0 };
+    a.chat = b.chat = c; a.path = []; b.path = [];
+    a.task = b.task = { t: 'chat' }; a.act = b.act = 'talk';
+    face(a, b); face(b, a);
+    chats.push(c);
+  }
+  function face(v, o) { v.dir = Math.abs(o.x - v.x) > Math.abs(o.y - v.y) ? (o.x < v.x ? 1 : 2) : (o.y < v.y ? 3 : 0); }
+
+  /* ---------- шаг симуляции ---------- */
+  function update(dt, m, pl) {
+    if (!ready || !CV.state) return;
+    for (const v of vs) {
+      v.sayT = Math.max(0, v.sayT - dt); v.cool = Math.max(0, v.cool - dt); v.actT += dt;
+      const want = mode(v, m);
+      if (want !== v.mode) {
+        const was = v.mode;
+        v.mode = want;
+        if (v.chat) endChat(v.chat);
+        v.task = null; v.path = [];
+        if (v.inside && !(want === 'home' && v.inside === 'home')) leave(v);
+        if (was === 'work' && want === 'free' && !v.inside) say(v, pick(['Смена окончена!', 'Ух, поработали!', 'Пора отдохнуть.']));
+        if (want === 'home' && !v.inside) say(v, pick(['Пора спать!', 'Доброй ночи!', 'Домой, домой…']));
+      }
+      if (v.inside) { v.moving = false; continue; }
+      const tk = v.task;
+      if (!tk) { think(v); continue; }
+      if (tk.t === 'go') {
+        if (tk.meet && (tk.meet.chat || tk.meet.inside || tk.meet.mode !== 'free')) { v.task = null; continue; }
+        if (tk.meet && Math.hypot(tk.meet.x - v.x, tk.meet.y - v.y) < 20) { startChat(v, tk.meet); continue; }
+        const n = v.path[0];
+        if (!n) { v.moving = false; const f = tk.then; v.task = null; if (f) f(); continue; }
+        const dx = n.x - v.x, dy = n.y - v.y, d = Math.hypot(dx, dy);
+        const sp = (v.work === 'post' && v.mode === 'work' ? 36 : 30) * dt;
+        // не проходит сквозь игрока: ждёт секунду, потом обходит «по-призрачному»
+        if (pl && v.wait < 1.2 && Math.abs(pl.x - (v.x + dx / (d || 1) * 6)) < 9 && Math.abs(pl.y - (v.y + dy / (d || 1) * 6)) < 6) { v.wait += dt; v.moving = false; continue; }
+        if (v.wait > 0) v.wait = Math.max(0, v.wait - dt * 0.5);
+        if (d <= sp) { v.x = n.x; v.y = n.y; v.path.shift(); } else { v.x += dx / d * sp; v.y += dy / d * sp; }
+        if (d > 0.01) v.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+        v.moving = true; v.anim += dt * 6;
+        continue;
+      }
+      v.moving = false;
+      if (tk.t === 'stay') { tk.time -= dt; if (tk.time <= 0) v.task = null; else workTick(v, dt); }
+      else if (tk.t === 'wait') { tk.time -= dt; if (tk.who) face(v, tk.who); if (tk.time <= 0 || !tk.who || tk.who.mode !== 'free') v.task = null; }
+    }
+    // разговоры по ролям
+    for (const c of chats.slice()) {
+      c.t -= dt;
+      if (c.t > 0) continue;
+      c.i++;
+      if (c.i >= c.lines.length) { endChat(c); continue; }
+      const [who, text] = c.lines[c.i], sp = who ? c.b : c.a, other = who ? c.a : c.b;
+      say(sp, fill(text, sp, other));
+      c.t = sp.sayT + 0.25;
+    }
+    // встретились на дороге — здороваются, не останавливаясь
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) {
+      const a = vs[i], b = vs[j];
+      if (a.inside || b.inside || a.chat || b.chat || a.sayT > 0 || b.sayT > 0) continue;
+      if (Math.hypot(a.x - b.x, a.y - b.y) > 24) continue;
+      // вечером, если оба свободны, — остановятся поболтать
+      if (a.mode === 'free' && b.mode === 'free' && a.cool <= 0 && b.cool <= 0) { startChat(a, b); continue; }
+      const k = a.id + b.id;
+      if ((greetCool[k] || 0) > performance.now()) continue;
+      greetCool[k] = performance.now() + 90000;
+      const [l1, l2] = pick(HELLO);
+      say(a, fill(l1, a, b), 1.8);
+      setTimeout(() => say(b, fill(l2, b, a), 1.8), 900);
+    }
+    // здороваются с тобой
+    if (pl) for (const v of vs) {
+      if (v.inside || v.chat || v.sayT > 0 || Math.hypot(pl.x - v.x, pl.y - v.y) > 44) continue;
+      if ((v.helloT || 0) > performance.now()) continue;
+      v.helloT = performance.now() + 120000;
+      say(v, fill(v.work === 'bake' && v.mode === 'work' ? 'Свежие баурсаки, {me}!' : pick(HELLO_ME), v));
+    }
+    // флажок почтового ящика
+    W.mailboxObj.img = CV.spr.mailbox[hasMail() ? 1 : 0];
+  }
+  // за работой: изредка что-то говорят и показывают результат
+  function workTick(v, dt) {
+    if (v.act === 'fish' && v.actT > 9 && Math.random() < dt * 0.08) { v.actT = 0; v.catch = 1.2; if (Math.random() < 0.5) say(v, pick(['Клюёт!', 'Есть!', 'Ого, какой окунь!', 'Эх, сорвалась…'])); }
+    if (v.catch) v.catch = Math.max(0, v.catch - dt);
+    if (v.act === 'chop' && v.actT > 14 && Math.random() < dt * 0.06) { v.actT = 0; say(v, pick(['Тук-тук!', 'Отличные дрова будут.', 'Сухая ветка — в поленницу.'])); }
+    if (v.act === 'water' && v.actT > 8 && Math.random() < dt * 0.05) { v.actT = 0; say(v, pick(['Пейте, цветочки!', 'Красота растёт!', 'Ещё немного воды…'])); }
+    if (v.act === 'bake' && v.actT > 16 && Math.random() < dt * 0.05) { v.actT = 0; say(v, pick(['Горячие баурсаки!', 'Лепёшки из тандыра!', 'Заходите в пекарню!'])); }
+  }
+
+  /* ---------- расстановка по распорядку (загрузка, утро) ---------- */
+  function reset() {
+    if (!W.huts) return;
+    if (!ready) { buildGrid(); buildSpots(); ready = true; }
+    const m = CV.state.minutes;
+    chats = [];
+    const used = new Set();
+    for (const v of vs) {
+      Object.assign(v, { mode: mode(v, m), task: null, path: [], chat: null, say: '', sayT: 0, act: '', cool: rnd(5, 20), wait: 0, moving: false, ci: Math.floor(Math.random() * 20) });
+      v.inside = null;
+      let s = null;
+      if (v.mode === 'home') { v.inside = 'home'; Object.assign(v, doorStep(v)); continue; }
+      if (v.mode === 'work') {
+        if (v.work === 'mine') { v.inside = 'mine'; Object.assign(v, doorStep(v)); continue; }
+        s = v.work === 'fish' ? SPOT.fish : v.work === 'bake' ? SPOT.bake
+          : v.work === 'chop' ? SPOT.chop[v.ci % SPOT.chop.length] : v.work === 'garden' ? SPOT.beds[v.ci % SPOT.beds.length] : SPOT.post[v.ci % SPOT.post.length];
+        v.x = s.x; v.y = s.y;
+        stay(v, rnd(3, 10), { fish: 'fish', bake: 'bake', chop: 'chop', garden: 'water', post: 'post' }[v.work], s.dir);
+        continue;
+      }
+      do { s = pick(SPOT.social); } while (used.has(s) && used.size < SPOT.social.length);
+      used.add(s); v.x = s.x; v.y = s.y; stay(v, rnd(2, 6), 'idle');
+    }
+  }
+
+  /* ---------- почта ---------- */
+  const LETTERS = [
+    { who: 'aidar', from: 'Ментор Айдар', text: 'Совет дня: прежде чем писать код, опиши решение словами. Это называется псевдокод. Держи пару семян на удачу!', gift: { item: 'seed', n: 2 } },
+    { who: 'zhanar', from: 'Жанар, пекарня', text: 'Сосед, заходи в пекарню у площади! Этот баурсак — за мой счёт. Выбери его в рюкзаке и нажми E.', gift: { item: 'baursak', n: 1 } },
+    { who: 'trader', from: 'Бахыт, обменник', text: () => 'В обменнике сегодня особый спрос на ' + ({ coal: 'уголь', copper: 'медь', iron: 'железо', silver: 'серебро', gold: 'золото' }[CV.hotOre()]) + '. Неси — заплачу в полтора раза больше!', gift: { coins: 5 } },
+    { who: 'madina', from: 'Ментор Мадина', text: 'CSS — это Cascading Style Sheets. Каскад значит, что правила наследуются и перекрывают друг друга. Держи семечко!', gift: { item: 'seed', n: 1 } },
+    { who: 'nurlan', from: 'Нурлан, рыбак', text: 'Продал вчерашний улов и делюсь с соседями. Рыбалка учит терпению, а терпение пригодится в отладке!', gift: { coins: 12 } },
+    { who: 'aigerim', from: 'Ментор Айгерим', text: 'SQL-лайфхак: ORDER BY score DESC LIMIT 3 — и вот тебе тройка лидеров. Попробуй в Офисе аналитики!', gift: { coins: 10 } },
+    { who: 'serik', from: 'Серик, лесоруб', text: 'Нашёл в лесу под корнями кристалл. Мне он ни к чему, а тебе пригодится!', gift: { item: 'gem', n: 1 } },
+    { who: 'erlan', from: 'Ментор Ерлан', text: 'Шпаргалка: 200 — всё хорошо, 404 — не найдено, 500 — ошибка на сервере. Запомни, пригодится в шахте-серверной.', gift: { coins: 10 } },
+    { who: 'gulnara', from: 'Гульнара, садовница', text: 'Цветы растут медленно, а навыки — с каждым днём. Вот тебе семена, посади в саду!', gift: { item: 'seed', n: 2 } },
+    { who: 'asel', from: 'Ментор Асель', text: 'В мобильных приложениях кнопки делают крупными — не меньше 44 точек, чтобы палец не промахнулся.', gift: { coins: 10 } },
+    { who: 'daniyar', from: 'Ментор Данияр', text: 'Тест, который никогда не падает, ничего не проверяет. Хороший тест обязательно может упасть!', gift: { coins: 10 } },
+    { who: 'bauyrzhan', from: 'Бауыржан, шахтёр', text: 'На нижних ярусах руда богаче, но без крепкой кирки туда не пробиться. Держи кусок меди — для начала.', gift: { item: 'copper', n: 2 } },
+  ];
+  function mail() { const s = CV.state; s.mail = s.mail || { day: 0, unread: 0, n: 0 }; return s.mail; }
+  function hasMail() { return !!(CV.state && CV.state.mail && CV.state.mail.unread); }
+  function deliver(v) {
+    const ml = mail(), s = CV.state;
+    if (ml.day === s.day) return;
+    ml.day = s.day; ml.unread = 1;
+    say(v, 'Тебе письмо, ' + s.name + '!', 3);
+  }
+  function readMail() {
+    const ml = mail(), s = CV.state;
+    if (!ml.unread) {
+      const ai = vs.find(v => v.id === 'aidos');
+      const when = s.minutes < ai.off && ml.day !== s.day ? 'Айдос ещё разносит почту — загляни попозже.' : 'Новые письма приходят каждый день. Айдос приносит их утром.';
+      return CV.ui.toast('Ящик пуст. ' + when, '#4a7fd0');
+    }
+    const L = LETTERS[ml.n % LETTERS.length];
+    ml.unread = 0; ml.n++;
+    const text = typeof L.text === 'function' ? L.text() : L.text;
+    let gift = '';
+    if (L.gift.coins) gift = CV.reward({ coins: L.gift.coins });
+    else { CV.addItem(L.gift.item, L.gift.n); gift = 'В конверте: ' + CV.ITEMS[L.gift.item].name.toLowerCase() + (L.gift.n > 1 ? ' ×' + L.gift.n : ''); }
+    CV.save();
+    CV.sfx('coin');
+    CV.ui.dialog({ who: L.who, name: 'Письмо · ' + L.from, bg: '#fbe7b5', text, options: [{ t: 'Спасибо!', fn: () => CV.ui.toast(gift, P.yellowD) }] });
+  }
+
+  /* ---------- разговор с жителем ---------- */
+  const INTRO = {
+    nurlan: 'Здравствуй! Я Нурлан, рыбачу на причале с рассвета. Рыбалка как отладка: сидишь тихо, ждёшь — и раз, поймал! Рыбу, конечно.',
+    zhanar: 'Я Жанар, пекарь! Утром горячие баурсаки, днём лепёшки из тандыра. Проголодаешься — приходи в пекарню у площади, еда быстро возвращает силы.',
+    aidos: 'Айдос, почтальон долины! Разношу письма от менторов и соседей. У твоего дома стоит синий почтовый ящик: когда флажок поднят, там письмо.',
+    gulnara: 'Привет! Я Гульнара, садовница. Клумбы у заборчика на нашей улице — мои. Твои грядки в саду — твои, я туда не лезу!',
+    bauyrzhan: 'Бауыржан, шахтёр. Двадцать лет под землёй! Если пойдёшь в шахту, следи за энергией и улучшай кирку у Бахыта.',
+    serik: 'О, новый сосед! Я Серик, лесоруб. Живые деревья не рублю — только сухие ветки собираю. Лес надо беречь, как продакшен-сервер.',
+  };
+  const WORK = {
+    fish: ['Тсс, клюёт…', 'Лучшая рыба — та, что ещё в озере.', 'Сегодня окунь капризничает. Как старый код без тестов.'],
+    chop: ['Дрова для пекарни Жанар — моя забота.', 'Тук-тук! Это не дятел, это я.', 'Смотри: сухую ветку — в поленницу, живое дерево не трогаю.'],
+    water: ['Слишком много воды — тоже плохо. Как и слишком много кода.', 'Эти фиалки я посадила ещё весной.', 'Поливаю клумбы по кругу, как цикл for.'],
+    post: ['Письма сами себя не доставят!', 'Сортирую письма по улицам — почти как сортировка массива.', 'Знаешь, что e-mail тоже ходит по маршруту? Только быстрее.'],
+  };
+  const FREE = ['Рабочий день позади. Хорошо!', 'Вечером в долине тихо и красиво.', 'Ты сегодня что-нибудь выучил? Расскажешь?', 'Пойду к фонтану, там все собираются.'];
+  function talk(v) {
+    const s = CV.state, pl = CV.game.player;
+    s.met = s.met || {};
+    const first = !s.met[v.id];
+    s.met[v.id] = true;
+    if (v.task && v.task.t === 'stay') v.task.time += 4; // постоит, пока говорите
+    face(v, pl);
+    const D = (text, options) => CV.ui.dialog({ who: v.id, name: v.name + ' · ' + v.job, bg: v.bg, text, options });
+    if (first) { CV.save(); CV.hud.update(); }
+    if (v.work === 'bake' && v.mode === 'work') return bakery(first ? INTRO.zhanar : null);
+    if (first) return D(INTRO[v.id], [{ t: 'Приятно познакомиться!' }]);
+    if (v.work === 'post' && hasMail()) return D('Тебе уже пришло письмо! Загляни в синий ящик у своего дома.', [{ t: 'Бегу!' }]);
+    if (v.mode === 'work') return D(pick(WORK[v.act] || FREE), [{ t: 'Удачи в работе!' }]);
+    if (v.mode === 'home') return D('Уже поздно, я иду спать. И тебе пора!', [{ t: 'Доброй ночи!' }]);
+    return D(pick(FREE), [{ t: 'Хорошего вечера!' }]);
+  }
+
+  /* ---------- пекарня ---------- */
+  function bakery(intro) {
+    const s = CV.state, z = vs.find(v => v.id === 'zhanar');
+    if (!(z.mode === 'work' && !z.inside)) {
+      return CV.ui.toast(s.minutes < z.wake ? 'Пекарня откроется утром, когда придёт Жанар' : 'Пекарня закрыта: Жанар уже ушла домой', '#b5653a');
+    }
+    const buy = (id, price) => () => {
+      if (s.coins < price) { CV.sfx('bad'); return CV.ui.toast('Не хватает монет: нужно ' + price, '#c24470'); }
+      s.coins -= price; CV.addItem(id); CV.sfx('coin');
+      CV.ui.toast(CV.ITEMS[id].name + ' в рюкзаке. Выбери и нажми E, чтобы съесть', '#b5653a');
+      CV.save(); CV.hud.update();
+    };
+    CV.ui.dialog({ who: 'zhanar', name: 'Жанар · пекарь', bg: '#fbe3c4',
+      text: intro || pick(['Баурсаки только из котла! Что возьмёшь?', 'Лепёшка из тандыра — то, что нужно перед шахтой. Что возьмёшь?', 'Проголодался? Еда возвращает энергию!']),
+      options: [
+        { t: 'Баурсак · 10 монет (+' + CV.FOOD.baursak + ' энергии)', fn: buy('baursak', 10) },
+        { t: 'Лепёшка · 20 монет (+' + CV.FOOD.nan + ' энергии)', fn: buy('nan', 20) },
+        { t: 'Пока ничего' },
+      ] });
+  }
+
+  /* ---------- постучать в дверь ---------- */
+  function knock(id) {
+    const v = vs.find(o => o.id === id);
+    CV.sfx('select');
+    if (v.inside === 'home') return CV.ui.toast(CV.state.minutes >= v.bed ? v.name + ' уже спит. Тсс!' : v.name + ' ещё собирается на работу', '#8a6436');
+    const where = v.mode === 'work' ? { fish: 'на причале', bake: 'в пекарне', post: 'разносит почту', garden: 'у клумб', mine: 'в шахте', chop: 'в лесу' }[v.work] : 'гуляет по долине';
+    CV.ui.toast('Дома никого: ' + v.name + ' ' + where, '#8a6436');
+  }
+
+  /* ---------- твой дом изнутри ---------- */
+  const HW = 176, HH = 128;
+  const room = (function () {
+    const { mk, R, outline } = CV.gfx;
+    const [c, x] = mk(HW, HH);
+    const r = (X, Y, w, h, col) => R(x, X, Y, w, h, col);
+    r(0, 0, HW, HH, '#2b1a10');
+    // задняя стена с обоями и панелями
+    r(6, 0, HW - 12, 44, '#e9c9a0');
+    for (let X = 8; X < HW - 6; X += 8) r(X, 0, 2, 32, '#dcb58a');
+    r(6, 32, HW - 12, 12, P.wood); r(6, 32, HW - 12, 1, P.woodL); r(6, 43, HW - 12, 1, P.woodDD);
+    for (let X = 10; X < HW - 6; X += 12) r(X, 34, 1, 9, P.woodD);
+    // пол
+    for (let Y = 44; Y < 120; Y += 6) {
+      r(6, Y, HW - 12, 6, (Y / 6) % 2 ? P.woodL : '#dda060');
+      r(6, Y + 5, HW - 12, 1, P.wood);
+      for (let X = 6 + ((Y / 6) % 3) * 13; X < HW - 6; X += 38) r(X, Y, 1, 5, P.wood);
+    }
+    // боковые стены и нижняя с дверным проёмом
+    r(0, 0, 6, HH, P.woodDD); r(HW - 6, 0, 6, HH, P.woodDD); r(5, 0, 1, HH, P.woodD); r(HW - 6, 0, 1, HH, P.woodD);
+    r(0, 120, HW, 8, P.woodDD); r(0, 120, HW, 1, P.woodD);
+    r(76, 118, 24, 10, '#d9483b'); r(78, 120, 20, 6, '#f08a5a'); r(80, 122, 16, 2, '#d9483b');
+    // кровать
+    r(9, 20, 34, 12, P.woodD); r(10, 21, 32, 2, P.wood);
+    r(10, 30, 32, 40, P.woodD); r(11, 31, 30, 36, P.white);
+    r(13, 32, 26, 8, '#fff4d6'); r(13, 39, 26, 1, '#e6dcc2');
+    r(11, 42, 30, 25, P.orange); r(11, 42, 30, 2, P.orangeL); for (let Y = 47; Y < 66; Y += 5) r(11, Y, 30, 1, P.orangeD);
+    r(10, 66, 32, 4, P.woodD);
+    // окно (стекло рисуется отдельно по времени суток)
+    r(50, 6, 30, 24, P.woodD); r(52, 8, 26, 20, '#9fd6f2'); r(64, 8, 2, 20, P.woodD); r(52, 17, 26, 2, P.woodD);
+    r(47, 4, 6, 28, P.red); r(77, 4, 6, 28, P.red); r(47, 4, 36, 2, P.redD);
+    // стол с ноутбуком
+    r(88, 30, 34, 6, P.wood); r(88, 30, 34, 1, P.woodL); r(88, 36, 34, 2, P.woodD);
+    r(90, 38, 3, 14, P.woodD); r(117, 38, 3, 14, P.woodD);
+    r(96, 18, 18, 12, '#3a3346'); r(97, 19, 16, 9, '#16241c');
+    r(98, 20, 6, 1, '#7dff9a'); r(99, 22, 9, 1, '#f7c93c'); r(98, 24, 5, 1, '#93d3f7'); r(104, 24, 6, 1, '#7dff9a');
+    r(94, 29, 22, 2, '#5a5468');
+    r(116, 25, 4, 5, P.white); r(117, 24, 2, 1, P.white); // кружка
+    // полка для значков
+    r(128, 4, 38, 46, P.woodD); r(130, 6, 34, 42, '#7a4a28');
+    for (const Y of [18, 32, 46]) { r(129, Y, 36, 2, P.wood); r(129, Y, 36, 1, P.woodL); }
+    const bc = [P.purple, P.teal, P.red, P.blue, P.yellow];
+    for (let i = 0; i < 5; i++) r(132 + i * 3, 37, 2, 9, bc[i]);
+    // коврик
+    for (let Y = 72; Y < 102; Y++) for (let X = 56; X < 120; X++) {
+      const d = ((X - 88) / 32) ** 2 + ((Y - 87) / 15) ** 2;
+      if (d <= 1) r(X, Y, 1, 1, d > 0.8 ? P.purpleD : d > 0.55 ? P.pinkL : d > 0.3 ? P.purpleL : P.pink);
+    }
+    // цветок в горшке и лежанка Байта
+    r(152, 100, 12, 10, P.brick); r(151, 99, 14, 2, P.redD);
+    r(157, 88, 2, 12, P.leafD); r(152, 90, 5, 4, P.leafL); r(159, 86, 5, 5, P.leaf); r(153, 84, 4, 4, P.leafL);
+    r(12, 100, 24, 12, P.woodD); r(14, 101, 20, 9, '#d9483b'); r(16, 103, 16, 5, '#f08a5a');
+    outline(c);
+    return c;
+  })();
+  const HSOLID = [
+    { x: 0, y: 0, w: HW, h: 46 }, { x: 0, y: 0, w: 10, h: HH }, { x: HW - 10, y: 0, w: 10, h: HH },
+    { x: 0, y: 120, w: 76, h: 8 }, { x: 100, y: 120, w: 76, h: 8 },
+    { x: 8, y: 20, w: 36, h: 52 }, { x: 86, y: 28, w: 38, h: 26 }, { x: 126, y: 0, w: 42, h: 52 }, { x: 148, y: 94, w: 20, h: 18 },
+  ];
+  CV.homeRoom = {
+    img: room, w: HW, h: HH,
+    door: { x: 88, y: 112 }, bed: { x: 26, y: 76 }, laptop: { x: 104, y: 58 }, shelf: { x: 146, y: 58 }, catBed: { x: 24, y: 108 },
+    blocked(x0, y0, x1, y1) {
+      if (y1 > HH - 2) return true;
+      for (const s of HSOLID) if (x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h) return true;
+      return false;
+    },
+  };
+
+  CV.village = {
+    list: vs, reset, update, talk, knock, bakery, readMail, hasMail, get spots() { return SPOT; },
+    get ready() { return ready; },
+    findPath: (a, b) => findPath(...tileOf(a.x, a.y), ...tileOf(b.x, b.y)),
+  };
+})();

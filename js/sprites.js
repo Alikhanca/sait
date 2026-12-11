@@ -120,6 +120,11 @@
     bug: ['...d...d...', '....d.d....', '...ddddd...', '.d.rrdrr.d.', '..rrrdrrr..', '.drrrdrrrd.', '..rdrdrdr..', '.drrrdrrrd.', '..rrrdrrr..', '...rrdrr...', '.....d.....'],
     chart: ['.........uu', '.........uu', '....tt...uu', '....tt.yyuu', '.rr.tt.yyuu', '.rr.tt.yyuu', '.rr.tt.yyuu', 'ddddddddddd'],
     gem: ['..ttttt..', '.tvvtttt.', 'tvttttttt', '.ttttttt.', '..ttttt..', '...ttt...', '....t....'],
+    fish: ['....uu.......', '..uuuuuu...u.', '.uvwuuuuu.uu.', 'uudvuuuuuuuu.', '.uuuuuuuu.uu.', '..UUUUUU...U.', '....UU.......'],
+    axe: ['.ssss.....', 'sSSSSnN...', 'sSSSSnN...', '.ssss.nN..', '......nN..', '.......nN.', '.......nN.', '........nN'],
+    baursak: ['....nnnn.....', '...nyLyyn....', '...nyyyyN....', '.nnnnNNNnnnn.', 'nyLyyNnyLyyN.', 'nyyyyNnyyyyN.', 'nyyyNNnyyyNN.', '.NNNN..NNNN..'],
+    nan: ['....nnnnn....', '..nnyyyyynn..', '.nyyLyyyLyyn.', 'nyyNyNyNyNyyn', 'nyLyyyyyyyLyn', 'nyyNyNyNyNyyn', '.nyyLyyyLyyn.', '..NNyyyyyNN..', '....NNNNN....'],
+    letter: ['wwwwwwwwwwww', 'wSwwwwwwwwSw', 'wwSwwwwwwSww', 'wwwSwwwwSwww', 'wwwwSrrSwwww', 'wwwwwrrwwwww', 'wwwwwwwwwwww', 'SSSSSSSSSSSS'],
   };
   /* руды: кусок породы с вкраплениями своего цвета */
   const ORE_ICON = ['....ssss....', '..sSccSSs...', '.sScCcSSSs..', 'sSSccSSccSs.', 'sSSSSScCcSs.', '.sScSSSccSs.', '..sSSSSSSs..', '...SSSSSS...'];
@@ -316,6 +321,84 @@
   CV.spr.office = makeHouse({ roof: P.blue, roofL: '#79a6e6', roofD: P.blueD, sign: CV.icons.chart, stone: true });
   CV.spr.cottage = makeHouse({ roof: '#e9733a', roofL: '#f6995d', roofD: '#c35824', sign: CV.icons.seed });
   CV.spr.menuLib = makeHouse({ roof: '#8a68d8', roofL: '#a98ae6', roofD: '#6a48b0', sign: CV.icons.book });
+  CV.spr.bakery = makeHouse({ roof: '#b5653a', roofL: '#d4875a', roofD: '#8a4622', sign: CV.icons.baursak });
+
+  /* ---------- жилая улица: домики жителей, почтовый ящик, клумбы ---------- */
+  // домик 64×64: двускатная крыша, окна по бокам двери, на фронтоне — табличка с профессией
+  function makeHut(o) {
+    const [c, x] = mk(64, 64);
+    R(x, 45, 2, 7, 14, P.brick); R(x, 44, 1, 9, 3, P.redD); R(x, 46, 4, 2, 9, '#cf6a52');
+    for (let y = 8; y < 35; y++) {
+      const t = (y - 8) / 26, l = Math.round(13 - t * 11), rr = 64 - l;
+      const band = Math.floor((y - 8) / 5), inb = (y - 8) % 5;
+      for (let X = l; X < rr; X++) {
+        let col = o.roof;
+        if (inb === 0) col = o.roofL;
+        if (inb === 4) col = o.roofD;
+        if (inb > 0 && (X + (band % 2) * 4) % 8 === 0) col = o.roofD;
+        R(x, X, y, 1, 1, col);
+      }
+    }
+    R(x, 2, 33, 60, 2, o.roofD);
+    if (o.logs) { // бревенчатый сруб
+      R(x, 6, 35, 52, 24, '#a8693a');
+      for (let y = 35; y < 59; y += 4) { R(x, 6, y + 3, 52, 1, '#7a4a28'); R(x, 6, y, 52, 1, '#c4844e'); R(x, 5, y + 1, 2, 2, '#c4844e'); R(x, 57, y + 1, 2, 2, '#c4844e'); }
+    } else {
+      R(x, 6, 35, 52, 24, o.wall || P.wall);
+      for (let y = 39; y < 59; y += 5) R(x, 6, y, 52, 1, o.wallD || P.wallD);
+      R(x, 6, 35, 52, 2, o.wallD || P.wallD);
+    }
+    R(x, 4, 58, 56, 3, P.stoneD); R(x, 4, 58, 56, 1, P.stone);
+    for (const wx of [10, 42]) {
+      R(x, wx - 1, 40, 14, 12, P.ol); R(x, wx, 41, 12, 10, P.white);
+      R(x, wx + 1, 42, 10, 8, P.glass); R(x, wx + 5, 42, 2, 8, P.white); R(x, wx + 1, 45, 10, 1, P.white);
+      R(x, wx + 2, 43, 2, 1, P.glassL);
+      R(x, wx - 1, 52, 14, 2, P.woodD);
+      R(x, wx, 50, 12, 2, o.flower || P.pink); R(x, wx + 2, 50, 2, 1, P.leafL); R(x, wx + 7, 50, 2, 1, P.leafL);
+    }
+    R(x, 25, 41, 14, 18, P.ol); R(x, 26, 42, 12, 17, o.door || P.woodD);
+    for (let X = 26; X < 38; X += 3) R(x, X, 42, 1, 17, P.woodDD);
+    R(x, 35, 50, 2, 2, P.yellow);
+    R(x, 23, 60, 18, 3, P.stoneL); R(x, 23, 62, 18, 1, P.stoneD);
+    // табличка на фронтоне
+    R(x, 24, 12, 16, 16, P.ol); R(x, 25, 13, 14, 14, P.paper); R(x, 26, 14, 12, 12, P.cream);
+    if (o.sign) x.drawImage(o.sign, 24, 12);
+    outline(c);
+    return c;
+  }
+  CV.HUTS = {
+    nurlan: { roof: '#3a8fd2', roofL: '#5aaee6', roofD: '#2a6fae', sign: CV.icons.fish, flower: P.yellow },
+    serik: { roof: '#6a8a3a', roofL: '#8aaa52', roofD: '#4c6a24', sign: CV.icons.axe, logs: true, door: '#6e3e18', flower: P.orange },
+    bauyrzhan: { roof: '#6a6470', roofL: '#8a8490', roofD: '#4a4450', sign: CV.icons.pickaxe, wall: P.stone, wallD: P.stoneD, flower: P.red },
+    gulnara: { roof: '#e8628f', roofL: '#f28fb0', roofD: '#c24470', sign: CV.icons.sunflower, flower: '#b9a6ff' },
+    aidos: { roof: '#4a7fd0', roofL: '#79a6e6', roofD: '#355fa8', sign: CV.icons.letter, wall: '#f6e6c4', flower: P.pink },
+    zhanar: { roof: '#d9a23a', roofL: '#efc060', roofD: '#b07a1f', sign: CV.icons.nan, wall: '#fbeccb', flower: P.red },
+  };
+  CV.spr.huts = {};
+  for (const k in CV.HUTS) CV.spr.huts[k] = makeHut(CV.HUTS[k]);
+
+  // почтовый ящик: флажок поднят, когда пришло письмо
+  CV.spr.mailbox = [false, true].map(up => {
+    const [c, x] = mk(14, 22);
+    R(x, 5, 10, 3, 11, P.woodD); R(x, 5, 10, 1, 11, P.wood);
+    R(x, 1, 2, 11, 9, P.blue); R(x, 2, 1, 9, 1, P.blue); R(x, 1, 2, 11, 2, '#79a6e6'); R(x, 1, 9, 11, 2, P.blueD);
+    R(x, 2, 5, 3, 3, P.blueD);
+    if (up) { R(x, 12, 0, 1, 7, P.stoneDD); R(x, 12, 0, 1, 1, P.stone); R(x, 10, 0, 2, 3, P.red); }
+    else { R(x, 12, 6, 1, 4, P.stoneDD); R(x, 10, 9, 3, 1, P.red); }
+    return outline(c);
+  });
+  // клумба: цветы, за которыми ухаживает садовница
+  CV.spr.bed = [0, 1, 2].map(v => {
+    const [c, x] = mk(20, 14);
+    R(x, 1, 6, 18, 7, P.woodD); R(x, 1, 6, 18, 1, P.wood); R(x, 2, 7, 16, 5, P.soil);
+    const fl = [[P.pink, P.pinkL], [P.yellow, P.yellowL], ['#b9a6ff', P.white]][v];
+    for (let i = 0; i < 5; i++) {
+      const fx = 3 + i * 3 + (i % 2), fy = 2 + (i % 2) * 2;
+      R(x, fx + 1, fy + 2, 1, 4, P.leafD); R(x, fx + 2, fy + 4, 1, 1, P.leafL);
+      R(x, fx, fy, 3, 1, fl[i % 2]); R(x, fx + 1, fy - 1, 1, 3, fl[i % 2]); R(x, fx + 1, fy, 1, 1, P.yellowD);
+    }
+    return outline(c);
+  });
 
   /* ---------- шахта: вход в холме и обменник ---------- */
   (function () {
@@ -585,6 +668,45 @@
       r(4, 8, 1, 2, P.ol); r(2, 9, 1, 1, P.skin); r(4, 11, 1, 1, '#f0a090');
       r(5, 12, 4, 1, P.skinD);
     }
+    if (p.beard) {
+      if (dir === 0) { r(3, 10, 10, 3, p.beard); r(6, 10, 4, 1, '#c47a5a'); }
+      else if (dir !== 3) { r(3, 9, 6, 4, p.beard); r(3, 10, 2, 1, '#c47a5a'); }
+    }
+    if (p.hat) hat(r, dir === 3 ? 3 : dir === 0 ? 0 : 1, p);
+  }
+  /* головные уборы жителей: по ним сразу видно профессию */
+  function hat(r, v, p) {
+    const side = v === 1;
+    const crown = (y0, h, c, cl) => { // купол: верхняя строка уже
+      if (side) { r(4, y0, 9, 1, cl || c); r(3, y0 + 1, 11, h - 1, c); }
+      else { r(3, y0, 10, 1, cl || c); r(2, y0 + 1, 12, h - 1, c); }
+    };
+    if (p.hat === 'cap') { // почтальон
+      crown(0, 4, p.hatC, p.hatL);
+      if (v === 0) { r(2, 4, 12, 1, p.hatD); r(7, 1, 2, 2, P.yellow); }
+      else if (side) { r(0, 4, 5, 1, p.hatD); r(5, 1, 2, 2, P.yellow); }
+    } else if (p.hat === 'helmet') { // шахтёр
+      crown(-1, 5, P.yellow, P.yellowL);
+      if (side) r(1, 4, 13, 1, P.yellowD); else r(1, 4, 14, 1, P.yellowD);
+      if (v === 0) { r(6, 0, 4, 3, P.white); r(7, 1, 2, 1, P.yellowL); }
+      else if (side) { r(2, 1, 2, 2, P.white); }
+    } else if (p.hat === 'straw') { // садовница
+      if (side) { r(4, -1, 8, 1, '#f2d27a'); r(3, 0, 10, 3, '#e8c25e'); r(3, 2, 10, 1, P.pink); r(-1, 3, 17, 2, '#d4a842'); }
+      else { r(4, -1, 8, 1, '#f2d27a'); r(3, 0, 10, 3, '#e8c25e'); r(3, 2, 10, 1, P.pink); r(0, 3, 16, 2, '#d4a842'); }
+      if (v === 0) r(11, 1, 2, 2, P.pinkL);
+    } else if (p.hat === 'chef') { // пекарь
+      const W = '#ffffff', G = '#e6e0d6';
+      if (side) { r(3, -1, 4, 1, W); r(8, -1, 4, 1, W); r(3, 0, 10, 3, W); r(4, 1, 1, 2, G); r(3, 3, 10, 2, G); }
+      else { r(3, -1, 4, 1, W); r(9, -1, 4, 1, W); r(2, 0, 12, 3, W); r(5, 1, 1, 2, G); r(10, 1, 1, 2, G); r(2, 3, 12, 2, G); }
+    } else if (p.hat === 'beanie') { // лесоруб
+      crown(0, 4, p.hatC, p.hatL);
+      r(side ? 6 : 7, -1, 2, 1, P.white);
+      if (side) r(3, 3, 11, 1, p.hatD); else r(2, 3, 12, 1, p.hatD);
+    } else if (p.hat === 'bucket') { // рыбак
+      r(4, -1, 8, 1, p.hatL); r(3, 0, 10, 3, p.hatC);
+      if (side) r(0, 3, 15, 2, p.hatD); else r(1, 3, 14, 2, p.hatD);
+      if (v === 0) r(10, 1, 2, 1, P.orangeL);
+    }
   }
   /* котик Байт: два кадра ходьбы, смотрит вправо и влево */
   CV.spr.cat = (function () {
@@ -623,6 +745,13 @@
     aigerim: { hair: '#1f1410', hairL: '#3a281c', hairD: '#0e0906', shirt: P.blue, shirtD: P.blueD, shirtL: '#79a6e6', pants: '#4a3a5a', boots: '#3d2414', long: true },
     trader: { hair: '#4a4a4a', hairL: '#6a6a6a', hairD: '#2e2e2e', shirt: '#b88a52', shirtD: '#8a6436', shirtL: '#d2a874', pants: '#3a3f4f', boots: '#2a1a10' },
     asel: { hair: '#8a4a26', hairL: '#a8643a', hairD: '#63331a', shirt: P.pink, shirtD: P.pinkD, shirtL: P.pinkL, pants: '#46508a', boots: '#4a2c16', long: true },
+    // жители долины
+    nurlan: { hair: '#3a2a1e', hairL: '#55402e', hairD: '#24180f', shirt: '#4f86a8', shirtD: '#3a6a88', shirtL: '#6fa2c2', pants: '#5a4a3a', boots: '#3a2416', hat: 'bucket', hatC: '#7a8a46', hatL: '#97a65e', hatD: '#5a6a2e' },
+    serik: { hair: '#5a3016', hairL: '#74401e', hairD: '#3e200e', shirt: '#c23b3b', shirtD: '#8f2a2a', shirtL: '#e05a5a', pants: '#3f4f6a', boots: '#3a2416', hat: 'beanie', hatC: '#e0b040', hatL: '#f2cc66', hatD: '#b08420', beard: '#5a3016' },
+    bauyrzhan: { hair: '#1f1712', hairL: '#3a2c22', hairD: '#0e0a07', shirt: '#5f6b7a', shirtD: '#46505c', shirtL: '#7a8696', pants: '#3a3f4f', boots: '#2a1a10', hat: 'helmet' },
+    gulnara: { hair: '#6a3a1e', hairL: '#84502c', hairD: '#4a2612', shirt: '#7cbf6a', shirtD: '#5a9a4a', shirtL: '#9ad688', pants: '#7a5a3a', boots: '#4a2c16', long: true, hat: 'straw' },
+    aidos: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#3f6fc0', shirtD: '#2e559a', shirtL: '#5f8ad6', pants: '#2e3a5a', boots: '#1e1410', hat: 'cap', hatC: '#2b4f99', hatL: '#4068b0', hatD: '#1c3670' },
+    zhanar: { hair: '#2e1a10', hairL: '#4a2c1a', hairD: '#1a0e07', shirt: '#f4efe6', shirtD: '#d9d2c4', shirtL: '#ffffff', pants: '#8a5a3a', boots: '#4a2c16', long: true, hat: 'chef' },
   };
   CV.chars = {};
   for (const k in CV.PALS) CV.chars[k] = CV.makeCharacter(CV.PALS[k]);
