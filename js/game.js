@@ -355,7 +355,7 @@
       CV.sfx('click');
       const s = CV.state; s.visited = s.visited || {};
       const first = !s.visited[id]; s.visited[id] = true;
-      setTimeout(() => ui.toast(id === 'city' ? (first ? 'Добро пожаловать в Город! Здесь ревью-офис, кафе, Docker-склад и ярмарка кристаллов' : 'Город') : (first ? 'Остров хакатона! Поговори с Камилой у сцены' : 'Остров хакатона'), id === 'city' ? '#9b5de5' : '#e0457b'), 350);
+      setTimeout(() => ui.toast(id === 'city' ? (first ? 'Добро пожаловать в Город! Загляни к акиму в ратушу, на рынок, в парк и на стадион' : 'Город') : (first ? 'Остров хакатона! Поговори с Камилой у сцены' : 'Остров хакатона'), id === 'city' ? '#9b5de5' : '#e0457b'), 350);
       CV.save();
     });
   }
@@ -513,13 +513,14 @@
   function showAreaMap() {
     const A = area, k = 6;
     const m = ui.open('worldmap', `<h3 class="px">${CV.esc(A.name)}</h3><canvas class="map-cv" width="${A.MW * k}" height="${A.MH * k}"></canvas>
-      <p class="hint">${A.id === 'city' ? 'Дорога в долину — на юге, по главной улице вниз.' : 'Лодка до Git-причала ждёт на южном мостике.'}</p><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
+      <p class="hint">${A.id === 'city' ? 'Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на северо-востоке.' : 'Лодка до Git-причала ждёт на южном мостике.'}</p><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
     const c = m.el.querySelector('canvas'), x = c.getContext('2d');
     x.imageSmoothingEnabled = true;
     x.drawImage(A.groundCanvas, 0, 0, c.width, c.height);
     for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
     const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
     for (const n of A.npcs) dot(n.x, n.y - 8, CV.PALS[n.id].shirt, 3);
+    if (A.walkers) for (const w of A.walkers) dot(w.x, w.y - 8, CV.PALS[w.id].shirt, 2);
     let blink = true;
     const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 4); blink = !blink; };
     drawMe(); const iv = setInterval(drawMe, 400);
@@ -680,6 +681,7 @@
       // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
       if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 24 * T && pl.x < 26 * T) enterArea('city');
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
+      if (area && area.walkers) cityTick(area, dt);
       if (area) for (const n of area.npcs) {
         const d = Math.hypot(pl.x - n.x, pl.y - n.y);
         if (d < 40) n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
@@ -944,6 +946,83 @@
       lx.globalAlpha = 1;
     }
   }
+  /* ---------- город: прохожие, футбол, утки ---------- */
+  function cityTick(A, dt) {
+    const b = A.ball, f = A.field;
+    for (const w of A.walkers) {
+      const near = Math.hypot(pl.x - w.x, pl.y - w.y) < 22;
+      w.moving = false;
+      if (w.side !== undefined) { // футболисты бегут за мячом и бьют по чужим воротам
+        const gxp = w.side === 0 ? f.x + f.w + 4 : f.x - 4, gy = f.y + f.h / 2;
+        const ax = gxp - b.x, ay = gy - b.y, al = Math.hypot(ax, ay) || 1;
+        let tx = b.x - ax / al * 7, ty = b.y - ay / al * 7 + 2;
+        tx = Math.max(f.x + 4, Math.min(f.x + f.w - 4, tx)); ty = Math.max(f.y + 6, Math.min(f.y + f.h + 2, ty));
+        w.cool = Math.max(0, (w.cool || 0) - dt);
+        if (near || A.goalT > 0) { if (near) faceTo(w); continue; }
+        const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+        if (d > 2) {
+          const sp = Math.min(d, w.speed * dt);
+          w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * 8;
+          w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+        }
+        if (Math.hypot(b.x - w.x, b.y - w.y) < 12 && !w.cool && b.h < 3) {
+          const sp = 80 + Math.random() * 60, tyg = gy + (Math.random() - 0.5) * 50;
+          const kx = gxp - b.x, ky = tyg - b.y, kl = Math.hypot(kx, ky) || 1;
+          b.vx = kx / kl * sp; b.vy = ky / kl * sp; b.vh = 30 + Math.random() * 50; w.cool = 0.7;
+          if (Math.hypot(pl.x - b.x, pl.y - b.y) < 140) CV.sfx('click');
+        }
+        continue;
+      }
+      if (near) { faceTo(w); continue; }
+      if (w.wait > 0) { w.wait -= dt; continue; }
+      const p = w.pts[w.i], dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy);
+      if (d < 1.5) {
+        if (w.loop) w.i = (w.i + 1) % w.pts.length;
+        else { if (w.i + w.k < 0 || w.i + w.k >= w.pts.length) { w.k = -w.k; w.wait = 1 + Math.random() * 3; } w.i += w.k; }
+        if (!w.loop && Math.random() < 0.25) w.wait = 0.5 + Math.random() * 2;
+        continue;
+      }
+      const sp = Math.min(d, w.speed * dt);
+      w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * w.speed / 6;
+      w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+    }
+    // мяч: катится, подпрыгивает, отскакивает от бровки; гол — в центр
+    if (A.goalT > 0) { A.goalT -= dt; if (A.goalT <= 0) { b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = 0; } return; }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.roll = (b.roll || 0) + Math.hypot(b.vx, b.vy) * dt / 4;
+    const fr = Math.max(0, 1 - 1.3 * dt); b.vx *= fr; b.vy *= fr;
+    b.vh -= 200 * dt; b.h += b.vh * dt; if (b.h < 0) { b.h = 0; b.vh = Math.abs(b.vh) > 25 ? -b.vh * 0.45 : 0; }
+    const gy = f.y + f.h / 2;
+    if (b.y < f.y + 3) { b.y = f.y + 3; b.vy = Math.abs(b.vy); }
+    if (b.y > f.y + f.h - 1) { b.y = f.y + f.h - 1; b.vy = -Math.abs(b.vy); }
+    for (const side of [0, 1]) {
+      const out = side === 0 ? b.x > f.x + f.w : b.x < f.x;
+      if (!out) continue;
+      if (Math.abs(b.y - gy) < 9 && b.h < 8) {
+        A.score[side]++; A.goalT = 1.6;
+        if (A.score[0] >= 10 || A.score[1] >= 10) A.score = [0, 0];
+        A.scoreLabel.text = 'Стадион · ' + A.score[0] + ':' + A.score[1];
+        sparkle(side === 0 ? f.x + f.w + 2 : f.x - 2, gy - 4, [side === 0 ? '#f06060' : '#5ab4f5', '#ffffff', P.yellowL], 14);
+        if (Math.hypot(pl.x - b.x, pl.y - b.y) < 160) CV.sfx('coin');
+        b.vx = b.vy = 0;
+      } else { b.x = side === 0 ? f.x + f.w : f.x; b.vx = -b.vx * 0.6; }
+    }
+  }
+  function faceTo(w) { w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); }
+  function drawDucks(pd) {
+    for (let k = 0; k < 3; k++) {
+      const t = time * (0.07 + k * 0.02) * (k === 1 ? -1 : 1) + k * 2.1, rr = 0.35 + k * 0.17;
+      const x = Math.round(pd.x + Math.cos(t) * pd.rx * rr - cam.x), y = Math.round(pd.y + Math.sin(t) * pd.ry * rr - cam.y);
+      if (x < -10 || x > VW + 10 || y < -10 || y > VH + 10) continue;
+      const left = Math.sin(t) * (k === 1 ? -1 : 1) > 0, bob = Math.round(Math.sin(time * 3 + k) * 0.5);
+      lx.fillStyle = 'rgba(255,255,255,.35)'; lx.fillRect(x - 4, y + 2, 9, 1);
+      const sx = left ? -1 : 1, Y = y + bob;
+      lx.fillStyle = P.ol; lx.fillRect(x - 4, Y - 2, 8, 4); lx.fillRect(x + sx * 2 - (sx < 0 ? 1 : 0), Y - 5, 3, 4);
+      lx.fillStyle = k === 0 ? '#7a5a3a' : '#f4efe6'; lx.fillRect(x - 3, Y - 1, 6, 2);
+      lx.fillStyle = k === 0 ? '#2e7d4f' : '#f4efe6'; lx.fillRect(x + sx * 2, Y - 4, 2, 3);
+      lx.fillStyle = P.orange; lx.fillRect(sx > 0 ? x + 4 : x - 5 + 1, Y - 3, 1, 1);
+      lx.fillStyle = '#1e1410'; lx.fillRect(x + sx * 2 + (sx > 0 ? 1 : 0), Y - 4, 1, 1);
+    }
+  }
   /* ---------- город и остров ---------- */
   function renderArea() {
     const A = area, s = CV.state, m = s.minutes / 60;
@@ -961,6 +1040,7 @@
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
     }
+    if (A.pond) drawDucks(A.pond);
     const list = [];
     for (const o of A.objects) {
       if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue;
@@ -968,6 +1048,8 @@
     }
     for (const st of A.stalls) list.push({ sy: st.sy, stall: st });
     for (const n of A.npcs) list.push({ sy: n.y, anpc: n });
+    if (A.walkers) for (const w of A.walkers) list.push({ sy: w.y, walker: w });
+    if (A.ball) list.push({ sy: A.ball.y, ball: A.ball });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
@@ -975,6 +1057,15 @@
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
       else if (o.anpc) drawChar(CV.chars[o.anpc.id], o.anpc.x, o.anpc.y, o.anpc.dir, false, 0);
+      else if (o.walker) drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim);
+      else if (o.ball) { // мяч: тень на земле, сам мяч подпрыгивает
+        const b = o.ball, X = Math.round(b.x - cam.x), Y = Math.round(b.y - cam.y);
+        shadowAt(X, Y, 3);
+        const H = Math.round(b.h), r = Math.floor(b.roll || 0) % 2;
+        lx.fillStyle = P.ol; lx.fillRect(X - 2, Y - 5 - H, 5, 5); lx.fillRect(X - 3, Y - 4 - H, 7, 3);
+        lx.fillStyle = '#ffffff'; lx.fillRect(X - 2, Y - 4 - H, 5, 3); lx.fillRect(X - 1, Y - 5 - H + 1, 3, 5 - 2);
+        lx.fillStyle = '#3a3346'; lx.fillRect(X - 1 + r, Y - 3 - H, 1, 1); lx.fillRect(X + 1 - r, Y - 4 - H + r, 1, 1);
+      }
       else if (o.stall) { // прилавок: задняя стенка, продавец, передняя часть
         const st = o.stall;
         lx.drawImage(st.back, Math.round(st.x - cam.x), Math.round(st.y - cam.y));

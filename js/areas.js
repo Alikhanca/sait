@@ -26,6 +26,7 @@
     layout({ A, get, set, add, solid, building, npc, tree });
     const [gc] = CV.paintGround(get, MW, MH);
     A.groundCanvas = gc;
+    if (A.paint) A.paint(gc.getContext('2d'));
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) A.waterTiles.push([tx, ty]);
     A.blocked = function (x0, y0, x1, y1) {
       if (x0 < 2 || y0 < 2 || x1 > A.w - 2 || y1 > A.h - 2) return !(A.openEdge && A.openEdge(x0, y0, x1, y1));
@@ -47,54 +48,178 @@
      Город: ревью-офис, кафе «console.log», Docker-склад, ярмарка кристаллов
      ===================================================================== */
   function buildCity() {
-    return makeArea('city', 'Город', 44, 32, ({ A, set, add, solid, building, npc, tree }) => {
-      for (let x = 1; x < 43; x++) { set(x, 15, COBBLE); set(x, 16, COBBLE); }                      // главная улица
-      for (let y = 17; y < 32; y++) { set(21, y, PATH); set(22, y, PATH); }                         // дорога в долину
-      for (let y = 11; y < 21; y++) for (let x = 17; x < 27; x++) set(x, y, COBBLE);               // площадь
-      for (const tx of [5, 13, 29]) { set(tx, 14, COBBLE); set(tx + 1, 14, COBBLE); }              // к дверям
-      for (let y = 17; y < 20; y++) { set(33, y, COBBLE); set(34, y, COBBLE); }                    // к ярмарке
+    return makeArea('city', 'Город', 72, 50, ({ A, get, set, add, solid, building, npc, tree }) => {
+      const fill = (x0, y0, x1, y1, v) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, v); };
+      fill(1, 21, 70, 22, COBBLE);                                   // главная улица
+      fill(35, 9, 36, 20, COBBLE); fill(32, 9, 39, 10, COBBLE);        // проспект к ратуше
+      fill(29, 17, 42, 28, COBBLE);                                  // площадь с фонтаном
+      fill(35, 29, 36, 49, PATH);                                    // дорога в долину
+      fill(3, 33, 34, 34, COBBLE);                                   // Жилая улица
+      fill(5, 35, 19, 43, COBBLE);                                   // рынок
+      fill(42, 27, 49, 32, COBBLE);                                  // к ярмарке
+      for (const tx of [6, 14, 49]) fill(tx, 20, tx + 1, 20, COBBLE); // к дверям
+      for (const hx of [19, 24, 62, 66]) fill(hx + 1, 20, hx + 2, 20, COBBLE);
+      // парк: пруд и дорожка вокруг
+      const PX = 55.5, PY = 39.5;
+      fill(47, 33, 63, 34, PATH); fill(47, 44, 63, 45, PATH); fill(47, 33, 48, 45, PATH); fill(62, 33, 63, 45, PATH);
+      fill(50, 36, 60, 42, WATER);
+      for (const [x, y] of [[50, 36], [60, 36], [50, 42], [60, 42]]) set(x, y, GRASS);
+      fill(54, 23, 55, 32, PATH);
+      A.pond = { x: PX * T, y: PY * T, rx: 5.5 * T, ry: 3.5 * T };
       A.edge = PATH;
       // дорога на юг открыта: туда можно уйти в долину
-      A.openEdge = (x0, y0, x1, y1) => y1 > A.h - 2 && x0 > 21 * T && x1 < 23 * T;
-      building('review', 3, 8, CV.spr.reviewHouse, 'Ревью-офис', '#9b5de5');
-      building('cafe', 11, 8, CV.spr.cafe, 'Кафе «console.log»', '#8a5634');
-      building('docker', 27, 8, CV.spr.dockerHouse, 'Docker-склад', '#2496ed');
-      add({ img: CV.spr.containers, x: 34 * T + 4, y: 10 * T + 12, sy: 12 * T + 14, kind: 'deco' }); solid(34 * T + 6, 11 * T + 14, 48, 16);
-      add({ img: CV.spr.containers, x: 38 * T, y: 11 * T + 6, sy: 13 * T + 8, kind: 'deco' }); solid(38 * T + 2, 12 * T + 8, 48, 16);
+      A.openEdge = (x0, y0, x1, y1) => y1 > A.h - 2 && x0 > 35 * T && x1 < 37 * T;
+
+      // здания у главной улицы
+      building('review', 3, 14, CV.spr.reviewHouse, 'Ревью-офис', '#9b5de5');
+      building('cafe', 11, 14, CV.spr.cafe, 'Кафе «console.log»', '#8a5634');
+      building('docker', 46, 14, CV.spr.dockerHouse, 'Docker-склад', '#2496ed');
+      building('townhall', 33, 3, CV.spr.townhall, 'Ратуша', '#c0392b');
+      add({ img: CV.spr.containers, x: 53 * T + 4, y: 16 * T + 12, sy: 18 * T + 14, kind: 'deco' }); solid(53 * T + 6, 17 * T + 14, 48, 16);
+      add({ img: CV.spr.containers, x: 57 * T, y: 17 * T + 6, sy: 19 * T + 8, kind: 'deco' }); solid(57 * T + 2, 18 * T + 8, 48, 16);
+      // жилые дома горожан
+      const hut = (hx, hy, i) => {
+        const x = hx * T, y = hy * T;
+        add({ img: CV.spr.cityHuts[i % CV.spr.cityHuts.length], x, y, sy: y + 60, kind: 'bld', hut: true });
+        solid(x + 4, y + 34, 56, 25);
+      };
+      [[19, 16], [24, 16], [62, 16], [66, 16]].forEach(([x, y], i) => hut(x, y, i));
+      [[4, 29], [10, 29], [16, 29], [22, 29]].forEach(([x, y], i) => hut(x, y, i + 2));
+      A.labels.push({ text: 'Жилая улица', x: 28 * T, y: 32 * T + 4, color: '#5f8ad6' });
+
       // ярмарка кристаллов: прилавок, за ним торговка
-      A.fair = { x: 34 * T, y: 23 * T };
-      A.stalls.push({ x: A.fair.x - 28, y: A.fair.y - 46, sy: A.fair.y, back: CV.spr.fairBack, front: CV.spr.fairFront, seller: 'saule' });
-      solid(A.fair.x - 26, A.fair.y - 18, 52, 18);
-      A.labels.push({ text: 'Ярмарка кристаллов', x: A.fair.x, y: A.fair.y - 50, color: P.purple });
-      A.labels.push({ text: 'Дорога в долину', x: 22 * T, y: 30 * T, color: P.leafD, below: true });
+      A.fair = { x: 46 * T, y: 30 * T };
+      const stall = (x, y, back, front, seller, label, color) => {
+        A.stalls.push({ x: x - 28, y: y - 46, sy: y, back, front, seller });
+        solid(x - 26, y - 18, 52, 18);
+        A.labels.push({ text: label, x, y: y - 50, color });
+      };
+      stall(A.fair.x, A.fair.y, CV.spr.fairBack, CV.spr.fairFront, 'saule', 'Ярмарка кристаллов', P.purple);
+      // рынок: фрукты и самса
+      A.market = { fruit: { x: 9 * T, y: 40 * T }, samsa: { x: 16 * T, y: 40 * T } };
+      stall(A.market.fruit.x, A.market.fruit.y, CV.spr.fruitBack, CV.spr.fruitFront, 'fruitSeller', 'Фрукты', '#4caf50');
+      stall(A.market.samsa.x, A.market.samsa.y, CV.spr.samsaBack, CV.spr.samsaFront, 'samsaSeller', 'Самса', '#e07a2a');
+      A.labels.push({ text: 'Городской парк', x: PX * T, y: 30 * T + 4, color: P.leafD });
+      A.labels.push({ text: 'Дорога в долину', x: 36 * T, y: 48 * T, color: P.leafD, below: true });
+
       // фонари, скамейки и зелень
-      for (const [tx, ty] of [[2, 17], [10, 17], [17, 10], [27, 10], [17, 21], [27, 21], [36, 17], [42, 17], [20, 28], [24, 28]]) {
+      for (const [tx, ty] of [[2, 19], [10, 19], [18, 19], [44, 19], [6, 23], [14, 23], [22, 23], [46, 23], [58, 23], [66, 23],
+        [30, 16], [41, 16], [31, 10], [40, 10], [33, 31], [38, 31], [33, 39], [38, 39], [33, 46], [38, 46], [4, 36], [20, 36]]) {
         const x = tx * T + 3, y = ty * T + 2;
         add({ img: CV.spr.lamp, x, y: y - 24, sy: y + 8, kind: 'lamp', shadow: 4 }); solid(x + 2, y + 4, 6, 4);
       }
-      for (const [tx, ty] of [[19, 19], [23, 19]]) { add({ img: CV.spr.bench, x: tx * T, y: ty * T, sy: ty * T + 14, kind: 'deco' }); solid(tx * T + 1, ty * T + 4, 28, 8); }
-      add({ img: CV.spr.fountain, x: 22 * T - 29, y: 15 * T - 32, sy: 15 * T + 14, kind: 'fountain' }); solid(22 * T - 24, 15 * T - 2, 48, 18);
+      const bench = (px, py) => { add({ img: CV.spr.bench, x: px, y: py, sy: py + 14, kind: 'deco' }); solid(px + 1, py + 4, 28, 8); };
+      for (const [tx, ty] of [[31, 25], [39, 25], [50, 31], [58, 31], [49, 12], [55, 12], [61, 12]]) bench(tx * T, ty * T);
+      add({ img: CV.spr.fountain, x: 36 * T - 29, y: 22 * T - 32, sy: 22 * T + 14, kind: 'fountain' }); solid(36 * T - 24, 22 * T - 2, 48, 18);
+      // стадион: разметка поля и ворота рисуются прямо на земле
+      A.field = { x: 48 * T, y: 4 * T, w: 18 * T, h: 7 * T };
+      A.paint = gx => {
+        const f = A.field;
+        for (let i = 0; i < 9; i++) { gx.fillStyle = i % 2 ? '#5aa84a' : '#4f9b40'; gx.fillRect(f.x + i * f.w / 9, f.y, f.w / 9, f.h); }
+        gx.fillStyle = '#f4f4f4';
+        gx.fillRect(f.x, f.y, f.w, 1); gx.fillRect(f.x, f.y + f.h - 1, f.w, 1); gx.fillRect(f.x, f.y, 1, f.h); gx.fillRect(f.x + f.w - 1, f.y, 1, f.h);
+        gx.fillRect(f.x + f.w / 2, f.y, 1, f.h);
+        for (let a = 0; a < 40; a++) gx.fillRect(Math.round(f.x + f.w / 2 + Math.cos(a / 40 * 6.283) * 14), Math.round(f.y + f.h / 2 + Math.sin(a / 40 * 6.283) * 14), 1, 1);
+        for (const gxp of [f.x, f.x + f.w - 18]) { gx.fillRect(gxp, f.y + f.h / 2 - 20, 18, 1); gx.fillRect(gxp, f.y + f.h / 2 + 20, 18, 1); gx.fillRect(gxp === f.x ? gxp + 18 : gxp, f.y + f.h / 2 - 20, 1, 41); }
+        gx.fillStyle = '#ffffff'; // ворота с сеткой
+        for (const gxp of [f.x - 3, f.x + f.w]) {
+          gx.fillRect(gxp, f.y + f.h / 2 - 9, 4, 1); gx.fillRect(gxp, f.y + f.h / 2 + 9, 4, 1); gx.fillRect(gxp === f.x - 3 ? gxp : gxp + 3, f.y + f.h / 2 - 9, 1, 19);
+          gx.fillStyle = 'rgba(255,255,255,.45)'; for (let k = -8; k < 9; k += 2) gx.fillRect(gxp, f.y + f.h / 2 + k, 4, 1); gx.fillStyle = '#ffffff';
+        }
+      };
+      A.ball = { x: A.field.x + A.field.w / 2, y: A.field.y + A.field.h / 2, vx: 0, vy: 0, h: 0, vh: 0 };
+      A.score = [0, 0];
+      A.scoreLabel = { text: 'Стадион · 0:0', x: 57 * T, y: 3 * T, color: '#3a8fd2' };
+      A.labels.push(A.scoreLabel);
+
       let i = 0;
-      for (let x = 1; x < 44; x += 2) if (x < 19 || x > 24) tree(x * T + 8, 1 * T + 12, i++);
-      for (let y = 3; y < 30; y += 2) { if (y < 14 || y > 17) { tree(8, y * T + 12, i++); tree(43 * T + 8, y * T + 12, i++); } }
-      for (const [tx, ty] of [[4, 20], [8, 24], [13, 21], [5, 27], [14, 28], [17, 25], [27, 26], [30, 29], [40, 21], [41, 27], [37, 27], [26, 30], [10, 30], [3, 23]]) tree(tx * T + 8, ty * T + 12, i++);
-      for (const [tx, ty] of [[20, 3], [24, 4], [26, 6]]) tree(tx * T + 8, ty * T + 12, i++);
+      for (let x = 1; x < 72; x += 2) tree(x * T + 8, 1 * T + 12, i++);
+      for (let y = 3; y < 48; y += 2) if (y < 18 || y > 25) { tree(8, y * T + 12, i++); tree(71 * T + 8, y * T + 12, i++); }
+      for (let x = 1; x < 72; x += 2) if (x < 33 || x > 38) tree(x * T + 8, 48 * T + 12, i++);
+      for (const [tx, ty] of [
+        [4, 4], [8, 7], [12, 4], [16, 8], [20, 5], [24, 9], [28, 5], [6, 11], [14, 11], [22, 12], [27, 11], [42, 4], [44, 8], [68, 4], [69, 9],
+        [4, 25], [9, 26], [14, 25], [19, 26], [24, 25], [27, 28], [60, 26], [64, 28], [68, 25], [51, 27], [66, 31],
+        [24, 38], [28, 37], [31, 41], [23, 44], [27, 45], [31, 46], [4, 45], [9, 46], [15, 46],
+        [44, 37], [43, 42], [45, 46], [67, 36], [68, 42], [64, 46], [52, 47], [58, 47],
+      ]) tree(tx * T + 8, ty * T + 12, i++);
+
       // жители города
-      npc({ id: 'aliya', name: 'Тимлид Алия', tag: 'review', bg: '#e6d6fb', x: 3 * T + 80, y: 14 * T + 8, talk: n => say(n,
+      npc({ id: 'aliya', name: 'Тимлид Алия', tag: 'review', bg: '#e6d6fb', x: 3 * T + 80, y: 20 * T + 8, talk: n => say(n,
         CV.prog().review ? 'Пулреквесты сами себя не проверят. Возьмёшь ещё три?' : 'Я тимлид. Перед тем как код попадёт в main, его читает коллега. Это и есть ревью: найти проблему и вежливо объяснить, как исправить. Попробуешь?', [
         { t: 'Ревьюить!', fn: () => CV.mini.review() }, { t: 'Позже' }]) });
-      npc({ id: 'dana', name: 'Бариста Дана', tag: null, bg: '#ead2bd', x: 11 * T + 80, y: 14 * T + 8, talk: n => say(n,
+      npc({ id: 'dana', name: 'Бариста Дана', tag: null, bg: '#ead2bd', x: 11 * T + 80, y: 20 * T + 8, talk: n => say(n,
         'Добро пожаловать в «console.log»! У нас игра: показываю кусочек кода, а ты угадываешь, что он выведет. Угадаешь 4 из 5 — кофе за счёт заведения. Кофе даёт +30 энергии.', [
         { t: 'Играю!', fn: () => CV.mini.guess() }, { t: 'Просто зашёл' }]) });
-      npc({ id: 'ruslan', name: 'DevOps Руслан', tag: 'docker', bg: '#cfe8fa', x: 27 * T + 16, y: 14 * T + 8, talk: n => say(n,
+      npc({ id: 'ruslan', name: 'DevOps Руслан', tag: 'docker', bg: '#cfe8fa', x: 46 * T + 16, y: 20 * T + 8, talk: n => say(n,
         CV.prog().docker ? 'Новые заказы на отгрузку. Соберёшь ещё пару образов?' : 'На складе мы упаковываем приложения в контейнеры. Dockerfile — это рецепт: базовый образ, зависимости, код и команда запуска. Ошибёшься в порядке — сборка упадёт.', [
         { t: 'Собираю!', fn: () => CV.mini.docker() }, { t: 'Позже' }]) });
+      npc({ id: 'akim', name: 'Аким Бекзат', tag: null, bg: '#f3d0cb', x: 39 * T + 8, y: 10 * T + 6, talk: akim });
       // гость недели у фонтана: каждую неделю новый
       const gst = CV.life.guest();
-      npc(Object.assign(gst, { x: 25 * T + 10, y: 17 * T + 4 }));
-      A.labels.push({ text: 'Гость недели', x: 25 * T + 10, y: 17 * T - 26, color: '#4caf50' });
-      A.spawn = { x: 22 * T, y: 30 * T, dir: 3 };
+      npc(Object.assign(gst, { x: 40 * T + 8, y: 19 * T + 8 }));
+      A.labels.push({ text: 'Гость недели', x: 40 * T + 8, y: 19 * T - 22, color: '#4caf50' });
+
+      // прохожие: гуляют по своим маршрутам, с ними можно поболтать
+      const W = (id, name, bg, pts, speed, lines, loop) => ({ id, name, bg, pts: pts.map(([x, y]) => ({ x: x * T, y: y * T })), speed, lines, loop, i: 0, k: 1, x: pts[0][0] * T, y: pts[0][1] * T, dir: 0, anim: 0, wait: Math.random() * 2 });
+      const ring = [[48, 34], [63, 34], [63, 45], [48, 45]];
+      A.walkers = [
+        W('cit1', 'Студентка Айжан', '#fbe7b0', [[4, 22], [29.5, 22], [29.5, 27.5], [42.5, 27.5], [42.5, 22], [69, 22]], 30, [
+          'Бегу на пары! Сегодня в CapEdu разбираем async/await.', 'Я перешла на третий курс. Главное — каждый день писать хоть немного кода.',
+          'В кафе «console.log» лучший капучино. И головоломки!', 'Ты тоже из долины? Говорят, там растут подсолнухи-компоненты!']),
+        W('cit2', 'Курьер Даурен', '#dde3ea', [[36, 11], [36, 16], [30.5, 17.5], [30.5, 28.5], [36, 29], [36, 46]], 42, [
+          'Доставляю посылки по всему городу. Маршрут как алгоритм: короче путь — быстрее доставка!', 'Некогда болтать, у меня заказ на Docker-склад!',
+          'Знаешь, какой самый короткий путь из долины? По главной дороге на север!']),
+        W('cit3', 'Соседка Мадина', '#fbd3e2', [[4, 34], [34, 34], [35.5, 34], [35.5, 30]], 26, [
+          'Я живу на Жилой улице. Тут тихо, и до рынка два шага.', 'Самса на рынке горячая с утра до вечера. Очень советую!',
+          'Мой сын учится в CapEdu на мобильной разработке. Уже сделал своё первое приложение!']),
+        W('cit4', 'Дедушка Ахмет', '#e2ecd0', ring, 16, [
+          'Каждое утро гуляю вокруг пруда. Утки тут меня уже знают!', 'В моё время программы писали на перфокартах. А теперь — смотри, какая молодёжь умная!',
+          'Не спеши, внучок. Хороший код, как и хорошая прогулка, любит спокойствие.'], true),
+        Object.assign(W('cit5', 'Футболист Санжар', '#fbd0d0', [[52, 7.5]], 44, [
+          'Мы играем до десяти голов! Красные пока ведут… или нет?', 'После тренировки пойду решать задачки на CapEdu. Футбол и код — оба про командную игру!']), { side: 0 }),
+        Object.assign(W('cit6', 'Футболист Ерасыл', '#d0e4fb', [[62, 7.5]], 44, [
+          'Синие всегда отыгрываются!', 'Я вратарь и нападающий одновременно. Как фулстек-разработчик!']), { side: 1 }),
+      ];
+      A.spawn = { x: 36 * T, y: 47 * T, dir: 3 };
     });
+  }
+
+  // аким: в первый раз дарит подарок от города, потом рассказывает новости
+  function akim(n) {
+    const s = CV.state;
+    if (!s.cityGift) {
+      return say(n, 'Добро пожаловать в наш город! Я аким, слежу, чтобы всем тут было хорошо. Город растёт: у нас есть рынок, парк с прудом, стадион, кафе и даже Docker-склад. Держи подарок от города новым жителям!', [
+        { t: 'Спасибо! (+50 монет)', fn: () => { s.cityGift = 1; CV.reward({ coins: 50, stars: 10 }); CV.sfx('coin'); CV.save(); } }]);
+    }
+    const g = CV.life.guest();
+    const news = [
+      'На этой неделе к нам приехал ' + g.name.replace(/^Гост(ь|ья) /, '') + '. Найдёшь гостя у фонтана — он задаст вопрос.',
+      'На рынке Жилой улицы продают яблоки и самсу. Еда возвращает энергию!',
+      'Торговка Сауле на ярмарке меняет кристаллы на редкие семена. Кристаллы ищи в шахте.',
+      'Вечером в городе зажигаются фонари. Очень красиво, приходи посмотреть!',
+      'Дедушка Ахмет каждый день кормит уток в парке. Говорит, что они понимают по-казахски.',
+      'Мы мечтаем построить в городе свою IT-школу. А пока лучшие учатся в CapEdu Valley!',
+    ];
+    say(n, news[(s.day + Math.floor(s.minutes / 120)) % news.length], [{ t: 'Буду знать!' }]);
+  }
+
+  // рынок: фрукты и самса за монеты
+  function market(kind) {
+    const s = CV.state;
+    const info = kind === 'fruit'
+      ? { who: 'fruitSeller', name: 'Продавщица Гаухар', bg: '#d6efc0', id: 'apple', price: 8, text: 'Яблоки из садов у гор! Сладкие, хрустящие. Одно яблоко — +' + CV.FOOD.apple + ' энергии.' }
+      : { who: 'samsaSeller', name: 'Повар Тимур-ага', bg: '#fbe3c4', id: 'samsa', price: 22, text: 'Самса прямо из тандыра, с мясом и луком! Одна самса — +' + CV.FOOD.samsa + ' энергии.' };
+    const buy = n => () => {
+      const cost = info.price * n;
+      if (s.coins < cost) { CV.sfx('bad'); return CV.ui.toast('Не хватает монет: нужно ' + cost, '#c24470'); }
+      s.coins -= cost; CV.addItem(info.id, n); CV.sfx('coin'); CV.game.float(CV.itemIcon(info.id), '+' + n);
+      CV.ui.toast(CV.ITEMS[info.id].name + ' в рюкзаке. Выбери и нажми E, чтобы съесть', '#b5653a');
+      CV.save(); CV.hud.update();
+    };
+    ui.dialog({ who: info.who, name: info.name, bg: info.bg, text: info.text, options: [
+      { t: CV.ITEMS[info.id].name + ' · ' + info.price + ' монет', fn: buy(1) },
+      { t: '3 шт. · ' + info.price * 3 + ' монет', fn: buy(3) },
+      { t: 'Пока ничего' }] });
   }
 
   // ярмарка: кристаллы → редкие семена, кристальные цветы → монеты
@@ -155,7 +280,14 @@
         L.push({ x: B.review.door.x, y: B.review.door.y, r: 18, label: 'Ревью-офис: читать PR', act: () => CV.mini.review() });
         L.push({ x: B.cafe.door.x, y: B.cafe.door.y, r: 18, label: 'Кафе: угадай вывод', act: () => CV.mini.guess() });
         L.push({ x: B.docker.door.x, y: B.docker.door.y, r: 18, label: 'Склад: собрать Dockerfile', act: () => CV.mini.docker() });
+        L.push({ x: B.townhall.door.x, y: B.townhall.door.y, r: 18, label: 'Ратуша: к акиму', act: () => akim(A.npcs.find(n => n.id === 'akim')) });
         L.push({ x: A.fair.x, y: A.fair.y + 2, r: 18, label: 'Ярмарка кристаллов', act: fair });
+        L.push({ x: A.market.fruit.x, y: A.market.fruit.y + 2, r: 18, label: 'Рынок: фрукты', act: () => market('fruit') });
+        L.push({ x: A.market.samsa.x, y: A.market.samsa.y + 2, r: 18, label: 'Рынок: самса', act: () => market('samsa') });
+        for (const w of A.walkers) L.push({ x: w.x, y: w.y - 4, r: 16, label: 'Говорить: ' + w.name.split(' ').pop(), act: () => {
+          w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); w.wait = Math.max(w.wait, 3);
+          ui.dialog({ who: w.id, name: w.name, bg: w.bg, text: w.lines[Math.floor(Math.random() * w.lines.length)], options: [{ t: 'Хорошего дня!' }] });
+        } });
       } else {
         L.push({ x: A.board.x, y: A.board.y, r: 16, label: 'Табло хакатона', act: () => CV.hack.board() });
         L.push({ x: A.boat.x, y: A.boat.y - 12, r: 18, label: 'Плыть обратно на причал', act: () => CV.game.leaveArea() });

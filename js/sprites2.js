@@ -12,6 +12,8 @@
     rareseed: ['....t....', '...tvt...', '..tvvtt..', '.tvttttt.', '.ttttttt.', '..ttttt..', '...ttt...', '....t....'],
     crystal: ['....kkk....', '..kkKkKkk..', '.kkKttKkk..', '.kKtvvtKk..', '.kkKttKkk..', '..kkKkKkk..', '....kkk....', '.....g.....', '...lggg....', '..lgGg..ll.', '.....gGgg..', '.....g.....', '...bbbbbb..'],
     trophy: ['yyyyyyyyy', 'yLLyyyyyY', '.yLyyyyY.', '.yyyyyyY.', '..yyyyY..', '...yyY...', '....y....', '...YYY...', '..YYYYY..'],
+    apple: ['.....N....', '....Ng.ll.', '...rrNrlg.', '..rrrrrrr.', '.rwrrrrrrr', '.rwrrrrrrR', '.rrrrrrrrR', '.rrrrrrrRR', '..rrrrrRR.', '...RRRRR..'],
+    samsa: ['.....oo.....', '....oLLo....', '...oLoLLo...', '..oLLLLoLo..', '.oLoLLLLLLo.', 'oLLLLLoLLLLo', 'oYYYYYYYYYYo', '.oooooooooo.'],
     boat: ['......w.....', '......ww....', '......www...', '......wwww..', '......n.....', 'nnnnnnnnnnnn', '.NnnnnnnnnN.', '..NNNNNNNN..'],
   };
   for (const k in ICONS) { CV.icons[k] = art(ICONS[k], M); CV.iconURL[k] = CV.icons[k].toDataURL(); }
@@ -24,6 +26,16 @@
     dana: { hair: '#8a4a26', hairL: '#a8643a', hairD: '#63331a', shirt: '#6b3f22', shirtD: '#4e2c16', shirtL: '#8a5634', pants: '#2e2e3a', boots: '#2a1a10', long: true },
     saule: { hair: '#4a2c16', hairL: '#64401f', hairD: '#30190a', shirt: '#2fa89a', shirtD: '#1f7f74', shirtL: '#5ac8ba', pants: '#5a3a6a', boots: '#3d2414', long: true, hat: 'straw' },
     kamila: { hair: '#1f1410', hairL: '#3a281c', hairD: '#0e0906', shirt: '#e0457b', shirtD: '#b52e5e', shirtL: '#f07aa0', pants: '#26324f', boots: '#1e1410', long: true, hat: 'cap', hatC: '#26324f', hatL: '#3a4a70', hatD: '#141c30' },
+    // горожане
+    akim: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#33334f', shirtD: '#22223a', shirtL: '#4a4a6a', pants: '#26324f', boots: '#1e1410', beard: '#2a1d14' },
+    cit1: { hair: '#5a3a22', hairL: '#74502e', hairD: '#3e2614', shirt: '#f2b632', shirtD: '#d99a1a', shirtL: '#f8cd62', pants: '#3a4a6a', boots: '#2a1a10', long: true },
+    cit2: { hair: '#1a1a1a', hairL: '#333333', hairD: '#0a0a0a', shirt: '#7a8a9a', shirtD: '#5a6a7a', shirtL: '#9aaaba', pants: '#2e2e3a', boots: '#1e1410', hat: 'cap', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020' },
+    cit3: { hair: '#c9a06a', hairL: '#e0bc88', hairD: '#a07a48', shirt: '#e8628f', shirtD: '#c94473', shirtL: '#f28fb0', pants: '#4a3a5a', boots: '#2a1a10', long: true },
+    cit4: { hair: '#8a8a8a', hairL: '#b0b0b0', hairD: '#5a5a5a', shirt: '#6a8a3a', shirtD: '#4c6a24', shirtL: '#8aaa52', pants: '#4a3a2a', boots: '#2a1a10', beard: '#9a9a9a', hat: 'straw' },
+    cit5: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#e04040', shirtD: '#a02020', shirtL: '#f06060', pants: '#f4efe6', boots: '#1e1410' },
+    cit6: { hair: '#6a3a1e', hairL: '#84502c', hairD: '#4a2612', shirt: '#2496ed', shirtD: '#1b72b8', shirtL: '#5ab4f5', pants: '#f4efe6', boots: '#1e1410' },
+    fruitSeller: { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: '#4caf50', shirtD: '#357a38', shirtL: '#7bc67e', pants: '#3a3f4f', boots: '#2a1a10', long: true },
+    samsaSeller: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#ffffff', shirtD: '#d8d0c4', shirtL: '#ffffff', pants: '#33334f', boots: '#1e1410', hat: 'cap', hatC: '#ffffff', hatL: '#ffffff', hatD: '#c9c2b4' },
     // гости долины
     guest1: { hair: '#c9a06a', hairL: '#e0bc88', hairD: '#a07a48', shirt: '#4caf50', shirtD: '#357a38', shirtL: '#7bc67e', pants: '#3a3f4f', boots: '#2a1a10' },
     guest2: { hair: '#1a1a1a', hairL: '#333333', hairD: '#0a0a0a', shirt: '#ff7043', shirtD: '#d84f2a', shirtL: '#ff9a76', pants: '#4a3a2a', boots: '#2a1a10', long: true },
@@ -65,6 +77,31 @@
     return outline(c);
   })();
 
+  // рынок: прилавки с фруктами и самсой
+  function stall(col, colD, colL, icon, goods) {
+    const f = recolor(CV.spr.kioskFront, { [P.teal]: col, [P.tealD]: colD, [P.tealL]: colL });
+    const fx = f.getContext('2d');
+    R(fx, 21, 34, 14, 10, P.cream); fx.drawImage(icon, 23, 34, Math.min(10, icon.width), Math.min(10, icon.height));
+    const [c, x] = mk(56, 48);
+    R(x, 7, 14, 42, 22, '#6e3e18');
+    for (let X = 7; X < 49; X += 5) R(x, X, 14, 1, 22, '#55300f');
+    R(x, 7, 22, 42, 2, P.wood);
+    goods.forEach((g, i) => { const X = 10 + i * 8; R(x, X + 1, 16, 3, 1, g); R(x, X, 17, 5, 3, g); R(x, X + 1, 20, 3, 1, g); R(x, X + 1, 17, 1, 1, '#ffffff99'); });
+    return { front: f, back: outline(c) };
+  }
+  const fruit = stall('#4caf50', '#357a38', '#7bc67e', CV.icons.apple, [P.red, P.yellow, P.orange, P.leafL, P.red]);
+  CV.spr.fruitFront = fruit.front; CV.spr.fruitBack = fruit.back;
+  const samsa = stall('#e07a2a', '#b85a14', '#f29a52', CV.icons.samsa, [P.yellowD, P.orange, P.yellowD, P.orange, P.yellowD]);
+  CV.spr.samsaFront = samsa.front; CV.spr.samsaBack = samsa.back;
+  // жилые дома горожан
+  CV.spr.cityHuts = [
+    CV.gfx.makeHut({ roof: '#c0392b', roofL: '#e05a4a', roofD: '#8f2a20', sign: CV.icons.book, flower: P.yellow }),
+    CV.gfx.makeHut({ roof: '#2fa89a', roofL: '#5ac8ba', roofD: '#1f7f74', sign: CV.icons.phone, wall: '#f6e6c4', flower: P.pink }),
+    CV.gfx.makeHut({ roof: '#9b5de5', roofL: '#b98af0', roofD: '#7a3fc4', sign: CV.icons.chart, flower: P.red }),
+    CV.gfx.makeHut({ roof: '#d9a23a', roofL: '#efc060', roofD: '#b07a1f', sign: CV.icons.letter, wall: P.stone, wallD: P.stoneD, flower: '#b9a6ff' }),
+    CV.gfx.makeHut({ roof: '#4a7fd0', roofL: '#79a6e6', roofD: '#355fa8', sign: CV.icons.coin, flower: P.orange }),
+    CV.gfx.makeHut({ roof: '#6a8a3a', roofL: '#8aaa52', roofD: '#4c6a24', sign: CV.icons.bug, logs: true, door: '#6e3e18', flower: P.yellow }),
+  ];
   // контейнеры у Docker-склада
   CV.spr.containers = (function () {
     const [c, x] = mk(52, 34);

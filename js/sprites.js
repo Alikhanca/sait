@@ -282,7 +282,7 @@
       for (let j = 0; j < 7; j++) {
         const y = 47 + j * 5;
         R(x, 10, y + 4, 76, 1, P.stoneD);
-        for (let X = 10 + (j % 2) * 6; X < 86; X += 12) { R(x, X, y, 1, 4, P.stoneD); R(x, X + 1, y, 10, 1, P.stoneL); }
+        for (let X = 10 + (j % 2) * 6; X < 86; X += 12) { R(x, X, y, 1, 4, P.stoneD); R(x, X + 1, y, Math.min(10, 85 - X), 1, P.stoneL); }
       }
     } else {
       R(x, 10, 47, 76, 35, P.wall);
@@ -368,6 +368,7 @@
     outline(c);
     return c;
   }
+  CV.gfx.makeHut = makeHut;
   CV.HUTS = {
     nurlan: { roof: '#3a8fd2', roofL: '#5aaee6', roofD: '#2a6fae', sign: CV.icons.fish, flower: P.yellow },
     serik: { roof: '#6a8a3a', roofL: '#8aaa52', roofD: '#4c6a24', sign: CV.icons.axe, logs: true, door: '#6e3e18', flower: P.orange },
