@@ -1531,18 +1531,50 @@
       for (let i = 0; i < 11; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -20 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 2 : 1, i > 7 ? P.yellowD : '#b07a4a');
       if (Math.floor(time * 0.5 + k) % 3 === 0) { px(sgn * 18 - (sgn > 0 ? 0 : 1), -23 + up, 1, 1, P.white); }
     } else if (n.act === 'paint') {
-      // мольберт сбоку: на холсте по кусочку собирается макет страницы, потом начинается новый
-      const sgn = n.dir === 1 ? -1 : 1, ex = sgn > 0 ? 9 : -23;
-      px(ex + 2, -6, 1, 7, P.woodD); px(ex + 11, -6, 1, 7, P.woodD); px(ex + 6, -4, 2, 5, P.woodD);
-      px(ex, -26, 14, 20, P.ol); px(ex + 1, -25, 12, 18, P.white);
-      const steps = Math.floor(((time * 0.5 + k) % 6)); // 0..5
-      if (steps >= 1) px(ex + 1, -25, 12, 3, P.orange);                              // шапка
-      if (steps >= 2) { px(ex + 2, -21, 5, 5, '#7ad7ff'); }                          // картинка
-      if (steps >= 3) { px(ex + 8, -21, 4, 1, '#888'); px(ex + 8, -19, 3, 1, '#888'); px(ex + 8, -17, 4, 1, '#888'); } // текст
-      if (steps >= 4) px(ex + 3, -14, 8, 3, '#3d8a2a');                              // кнопка
-      if (steps >= 5) px(ex + 1, -9, 12, 2, P.purple);                               // подвал
-      const ph = (time * 3) % 1, bx = sgn > 0 ? 7 : -8;
-      px(bx, -16 - Math.round(Math.sin(ph * Math.PI) * 3), 1, 5, P.woodD); px(bx, -17 - Math.round(Math.sin(ph * Math.PI) * 3), 1, 1, P.pink);
+      // мольберт перед ней: рука с кистью водит по холсту, и под кистью проявляется макет страницы
+      const sgn = n.dir === 1 ? -1 : 1, ex = sgn > 0 ? 5 : -15, cx = ex + 1, cy = -20; // холст 8×12
+      px(ex + 1, -8, 1, 9, P.woodD); px(ex + 8, -8, 1, 9, P.woodD); px(ex + 4, -7, 2, 7, P.wood);
+      px(ex, -21, 10, 14, P.ol); px(cx, cy, 8, 12, P.white);
+      const EL = [ // [цвет, ...прямоугольники x,y,w,h на холсте]
+        [P.orange, [0, 0, 8, 2]],                   // шапка
+        ['#7ad7ff', [1, 3, 3, 3]],                  // картинка
+        ['#8a8a8a', [5, 3, 2, 1], [5, 5, 2, 1]],    // текст
+        ['#3d8a2a', [2, 8, 4, 2]],                  // кнопка
+        [P.purple, [0, 11, 8, 1]],                  // подвал
+      ];
+      const T6 = (time * 0.45 + k) % 6, st = Math.floor(T6), pr = T6 - st;
+      let tip = null;
+      EL.forEach(([c, ...rs], i) => {
+        if (i > st) return;
+        let x0 = 9, x1 = 0, y0 = 99, y1 = 0;
+        for (const [x, y, w, h] of rs) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + w); y0 = Math.min(y0, y); y1 = Math.max(y1, y + h); }
+        const edge = i < st ? 99 : x0 + (x1 - x0) * pr; // докрашено до этой колонки
+        for (const [x, y, w, h] of rs) { const ww = Math.min(w, Math.ceil(edge - x)); if (ww > 0) px(cx + x, cy + y, ww, h, c); }
+        if (i === st) tip = { x: cx + Math.min(x1 - 1, Math.floor(edge)), y: cy + y0 + Math.round((y1 - y0 - 1) * (0.5 + 0.5 * Math.sin(time * 16))), c };
+      });
+      if (tip) {
+        // своя рука опущена — закрываем её рукавом (цвета кофты Мадины) и рисуем поднятую
+        px(-1, -8, 2, 1, '#f2b632'); px(-1, -7, 2, 1, '#d08f1a');
+        // всё считаем «вперёд» (u) и переводим в экранный x с учётом стороны
+        const U = (u, w) => sgn > 0 ? u : -u - w;
+        const tu = sgn > 0 ? tip.x : -tip.x - 1;
+        const S = { u: 0.5, v: -9.5 }, L1 = 6, L2 = 6;
+        let hx = tu - 2, hy = tip.y + 2, dx = hx - S.u, dy = hy - S.v, d = Math.hypot(dx, dy);
+        if (d > L1 + L2 - 0.5) { const f = (L1 + L2 - 0.5) / d; hx = S.u + dx * f; hy = S.v + dy * f; dx *= f; dy *= f; d = L1 + L2 - 0.5; }
+        const a = (d * d + L1 * L1 - L2 * L2) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+        let qx = -dy / d, qy = dx / d; if (qy < 0) { qx = -qx; qy = -qy; }     // локоть — вперёд и вниз, мимо лица
+        const E = { u: S.u + dx / d * a + qx * hh, v: S.v + dy / d * a + qy * hh };
+        const seg = (A, B, c) => { const n = Math.max(1, Math.ceil(Math.hypot(B.u - A.u, B.v - A.v))); for (let i = 0; i <= n; i++) { const t = i / n; px(U(Math.round(A.u + (B.u - A.u) * t - 1), 2), Math.round(A.v + (B.v - A.v) * t - 1), 2, 2, c); } };
+        // кисть: от кулака к кончику на холсте
+        { const n = Math.max(1, Math.ceil(Math.hypot(tu - hx, tip.y - hy))); for (let i = 0; i < n; i++) { const t = i / n; px(U(Math.round(hx + (tu - hx) * t), 1), Math.round(hy + (tip.y - hy) * t), 1, 1, P.woodD); } }
+        px(tip.x, tip.y, 1, 1, tip.c);
+        seg(S, E, '#d08f1a'); seg(E, { u: hx, v: hy }, '#f2b632');
+        px(U(Math.round(hx - 1), 2), Math.round(hy - 1), 2, 2, P.skin);
+      } else {
+        // готово: отошла полюбоваться — над холстом звёздочка
+        const sy = cy - 5 - Math.round(pr * 5);
+        lx.globalAlpha = 1 - pr; px(cx + 3, sy, 2, 4, P.yellow); px(cx + 2, sy + 1, 4, 2, P.yellow); lx.globalAlpha = 1;
+      }
     }
   }
 

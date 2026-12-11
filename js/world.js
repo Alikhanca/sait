@@ -200,7 +200,7 @@
   W.labels.push({ text: 'Море', x: 80 * T, y: 9 * T, color: P.water });
   W.labels.push({ text: 'Лес', x: 60 * T, y: 36 * T, color: P.leafD });
   W.labels.push({ text: 'Луг', x: 18 * T, y: 49 * T, color: P.pink });
-  W.labels.push({ text: 'Сад · Frontend', x: 10.9 * T, y: 18.6 * T - 4, color: P.orange });
+  W.labels.push({ text: 'Сад · Frontend', x: 10.9 * T, y: 20.4 * T, color: P.orange }); // за калиткой, чтобы не закрывать Мадину
   W.labels.push({ text: 'Площадь · Fullstack', x: 25 * T, y: 22.3 * T, color: P.yellowD, below: true });
 
   // рудная шахта: вход в холме и обменник рядом
