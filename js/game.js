@@ -998,7 +998,6 @@
     for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
     if (seNow === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); }
     if (A.id === 'city') { if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(seNow); }
-    if (CV.life.rainbow()) CV.life.drawRainbow(lx, VW, VH, cam);
     let a = 0;
     if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
     if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);

@@ -55,9 +55,11 @@
   }
   function drawRainbow(lx, VW, VH, cam) {
     const cols = ['#ff5a5a', '#ff9a3a', '#ffd84a', '#6ad06a', '#5ac8ff', '#8b66d4'];
-    const cx = VW * 0.72 - cam.x * 0.05, cy = VH * 0.55, R = Math.min(VW, VH) * 0.62;
-    lx.save(); lx.globalAlpha = 0.22; lx.lineWidth = 3;
-    cols.forEach((c, i) => { lx.strokeStyle = c; lx.beginPath(); lx.arc(cx, cy, R - i * 3, Math.PI * 1.08, Math.PI * 1.92); lx.stroke(); });
+    // радуга стоит на месте — аркой над прудом у площади (центр пруда — тайл 20; 27.5)
+    const T = CV.T, cx = Math.round(20 * T - cam.x), cy = Math.round(28.6 * T - cam.y), R = 4.6 * T;
+    if (cx + R < -10 || cx - R > VW + 10 || cy - R > VH + 10 || cy < -10) return;
+    lx.save(); lx.globalAlpha = 0.4; lx.lineWidth = 3;
+    cols.forEach((c, i) => { lx.strokeStyle = c; lx.beginPath(); lx.arc(cx, cy, R - i * 3, Math.PI * 1.04, Math.PI * 1.96); lx.stroke(); });
     lx.restore();
   }
 
