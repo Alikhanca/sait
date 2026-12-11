@@ -21,10 +21,10 @@
   W.tileAt = get;
 
   /* ---------- раскладка ---------- */
-  for (let y = 1; y < MH - 1; y++) { set(24, y, PATH); set(25, y, PATH); }          // главная вертикальная тропа
-  for (let x = 2; x < 67; x++) { set(x, 16, PATH); set(x, 17, PATH); }             // главная горизонтальная, до причала
+  for (let y = 1; y < MH - 1; y++) for (let x = 23; x <= 26; x++) set(x, y, PATH);  // главная вертикальная дорога: 4 клетки
+  for (let x = 2; x < 67; x++) { if (x < 64) set(x, 15, PATH); set(x, 16, PATH); set(x, 17, PATH); } // главная горизонтальная, до причала: 3 клетки
   for (let y = 13; y < 16; y++) { set(9, y, PATH); set(10, y, PATH); set(38, y, PATH); set(39, y, PATH); } // к библиотеке и шахте
-  for (let x = 26; x < 46; x++) { set(x, 25, PATH); set(x, 26, PATH); }            // нижняя тропа к мастерской
+  for (let x = 26; x < 49; x++) { set(x, 25, PATH); set(x, 26, PATH); set(x, 27, PATH); } // нижняя тропа к мастерской: 3 клетки
   for (let y = 18; y < 28; y++) { set(10, y, PATH); set(11, y, PATH); }            // тропа в сад
   // площадь рисуется отдельно — ровным пиксельным кругом поверх тайлов
   const PLAZA = { x: 25 * T, y: 17 * T, r: 76 };
@@ -33,10 +33,9 @@
     if (((x + 0.5 - 20) / 2.9) ** 2 + ((y + 0.5 - 27.5) / 2.0) ** 2 <= 1) set(x, y, WATER);
   // --- новые земли: восток и юг ---
   for (let y = 13; y < 16; y++) { set(58, y, PATH); set(59, y, PATH); }            // к лаборатории тестов
-  for (let x = 4; x < 68; x++) { set(x, 44, PATH); set(x, 45, PATH); }             // южная тропа, уходит в лес
+  for (let x = 4; x < 68; x++) { set(x, 44, PATH); set(x, 45, PATH); set(x, 46, PATH); } // южная тропа, уходит в лес: 3 клетки
   for (let y = 42; y < 44; y++) { set(14, y, PATH); set(15, y, PATH); }            // к офису аналитики
-  for (let y = 27; y < 44; y++) { set(46, y, PATH); set(47, y, PATH); }            // от мастерской на юг
-  for (let x = 44; x < 48; x++) { set(x, 25, PATH); set(x, 26, PATH); }
+  for (let y = 27; y < 44; y++) { set(46, y, PATH); set(47, y, PATH); set(48, y, PATH); } // от мастерской на юг: 3 клетки
   // большое озеро на востоке
   for (let y = 2; y < 31; y++) for (let x = 64; x < MW; x++)
     if (((x + 0.5 - 74.5) / 6.4) ** 2 + ((y + 0.5 - 16) / 11.5) ** 2 <= 1) set(x, y, WATER);
@@ -53,12 +52,12 @@
 
   // жилая улица на юге: дома жителей, твой дом и пекарня у площади
   const SR = (W.streetRow = 58);
-  for (let x = 14; x < 88; x++) { set(x, SR, PATH); set(x, SR + 1, PATH); }
-  for (let y = 46; y < SR; y++) { set(46, y, PATH); set(47, y, PATH); }            // от южной тропы к улице
+  for (let x = 14; x < 88; x++) { set(x, SR, PATH); set(x, SR + 1, PATH); set(x, SR + 2, PATH); } // улица: 3 клетки
+  for (let y = 46; y < SR; y++) { set(46, y, PATH); set(47, y, PATH); set(48, y, PATH); } // от южной тропы к улице
   set(18, SR - 1, PATH); set(19, SR - 1, PATH);                                      // к твоему дому
   // лесная тропа на восточный берег озера
-  for (let y = 16; y < SR; y++) { set(86, y, PATH); set(87, y, PATH); }
-  for (let x = 81; x < 86; x++) { set(x, 16, PATH); set(x, 17, PATH); }
+  for (let y = 15; y < SR + 3; y++) { set(85, y, PATH); set(86, y, PATH); set(87, y, PATH); }
+  for (let x = 81; x < 86; x++) { set(x, 15, PATH); set(x, 16, PATH); set(x, 17, PATH); }
   for (let y = 13; y < 16; y++) { set(29, y, PATH); set(30, y, PATH); }            // к пекарне
 
   // причал заходит в озеро
@@ -186,7 +185,7 @@
   // клумбы перед заборчиком: за ними ухаживает садовница
   W.beds = [];
   [272, 336].concat(Object.values(W.huts).map(h => h.x + 32)).forEach((bx, i) => {
-    const b = { x: bx, y: (SR + 2) * T + 13, v: i % 3 };
+    const b = { x: bx, y: (SR + 3) * T + 13, v: i % 3 };
     W.beds.push(b);
     addObj({ img: CV.spr.bed[i % 3], x: bx - 10, y: b.y - 14, sy: b.y, kind: 'bed', bed: b });
     solid(bx - 9, b.y - 7, 18, 7);
@@ -274,7 +273,7 @@
     if (px > z.x0 - 10 && px < z.x1 + 10 && py > z.y0 && py < z.y1 + 40) return true;     // шахта и обменник
     if (KEEP.some(([kx, ky]) => Math.abs(tx * T + 8 - kx) < 28 && Math.abs(ty * T + 8 - ky) < 28)) return true; // менторы
     if (inHut(tx * T + 8, ty * T + 12)) return true;
-    if (ty >= SR - 8 && ty <= SR + 3 && tx >= 13 && tx < 69) return true;                // улица и клумбы
+    if (ty >= SR - 8 && ty <= SR + 4 && tx >= 13 && tx < 69) return true;                // улица и клумбы
     return false;
   };
   function inHut(px, py) {
@@ -292,8 +291,8 @@
   for (let x = 0; x < MW; x += 2) { border.push([x, 1]); border.push([x + 1, MH - 1]); }
   for (let y = 3; y < MH - 1; y += 2) { border.push([0, y]); border.push([MW - 1, y + 1]); }
   for (const [tx, ty] of border) {
-    if (get(tx, ty) !== GRASS && !(tx === 24 || tx === 25)) continue;
-    if (tx === 24 || tx === 25) continue; // проход на тропу
+    if (tx >= 23 && tx <= 26) continue; // проход на дорогу
+    if (get(tx, ty) !== GRASS) continue;
     treeAt(tx * T + 8 + Math.floor(r() * 6 - 3), ty * T + 12, ti++);
   }
   const inner = [[4, 5], [15, 5], [19, 8], [30, 8], [33, 12], [4, 12], [16, 12], [46, 12], [20, 21], [30, 21], [33, 29], [44, 30], [3, 24], [27, 31], [20, 3], [31, 3], [46, 20], [14, 31], [8, 31], [40, 29], [47, 9]];

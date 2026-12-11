@@ -91,7 +91,7 @@
     if (SPOT.pile) { SPOT.pile.dir = SPOT.pile.x < W.orePile.x ? 2 : 1; }
     SPOT.pick = [tileSpot(cv.x + 52, cv.y - 8, 1)].filter(s => s && Math.abs(s.y - (cv.y - 8)) < 12 && Math.abs(Math.abs(s.x - cv.x) - 52) < 10);
     for (const s of SPOT.pick) { s.dir = s.x < cv.x ? 2 : 1; s.hx = s.dir === 1 ? cv.x + 47 : cv.x - 47; if (!boxFree(s.hx, s.y)) s.hx = s.x; } // вплотную к скале
-    SPOT.beds = W.beds.map(b => Object.assign(center(Math.floor(b.x / T), W.streetRow + 1), { dir: 0, bed: b }));
+    SPOT.beds = W.beds.map(b => Object.assign(center(Math.floor(b.x / T), W.streetRow + 2), { dir: 0, bed: b }));
     // лесоруб: деревья на опушке леса, к которым можно подойти сбоку
     const trees = [];
     for (const o of W.objects) {

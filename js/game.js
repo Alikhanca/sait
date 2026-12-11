@@ -682,7 +682,7 @@
         if (Math.floor(pl.anim) % 2 !== step && step === 0) dust();
       } else pl.anim = 0;
       // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
-      if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 24 * T && pl.x < 26 * T) enterArea('city');
+      if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 23 * T && pl.x < 27 * T) enterArea('city');
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
       if (area && area.walkers) cityTick(area, dt);
       if (area) for (const n of area.npcs) {

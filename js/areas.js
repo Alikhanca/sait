@@ -246,8 +246,8 @@
         set(x, y, d <= 1 ? (d > 0.72 ? PATH : GRASS) : WATER);
       }
       for (let y = 16; y < 21; y++) { set(14, y, DOCK); set(15, y, DOCK); }                       // причал
-      for (let y = 11; y < 16; y++) { set(14, y, PATH); set(15, y, PATH); }
-      for (let x = 9; x < 21; x++) { set(x, 10, PATH); set(x, 11, PATH); }
+      for (let y = 11; y < 16; y++) for (let x = 13; x <= 16; x++) set(x, y, PATH);           // дорожка от причала: 4 клетки
+      for (let x = 8; x < 22; x++) for (let y = 10; y <= 12; y++) set(x, y, PATH);           // к сцене и табло: 3 клетки
       void get;
       // сцена с экраном и табло рекордов
       const sx = 10 * T, sy = 2 * T + 4;
