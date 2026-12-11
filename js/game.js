@@ -861,9 +861,19 @@
     const seNow = CV.season().id;
     lx.drawImage(seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
     // блики на воде
+    const vx0 = cam.x / T - 1, vx1 = (cam.x + VW) / T + 1, vy0 = cam.y / T - 1, vy1 = (cam.y + VH) / T + 1;
     for (const [tx, ty] of W.waterTiles) {
+      if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue;
       const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
       if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
+    }
+    // прибой: пена набегает на пляж и откатывается
+    for (const [tx, ty, side] of W.surf) {
+      if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue;
+      const w = Math.sin(time * 1.3 + (side ? tx : ty) * 0.5), off = Math.round((w + 1) * 2.5);
+      lx.fillStyle = `rgba(255,255,255,${0.35 + w * 0.25})`;
+      if (side === 0) { lx.fillRect(tx * T + 3 + off - cam.x, ty * T - cam.y, 1, T); if (w > 0.3) lx.fillRect(tx * T + 5 + off - cam.x, ty * T + 4 - cam.y, 1, 8); }
+      else { lx.fillRect(tx * T - cam.x, ty * T + 12 - off - cam.y, T, 1); if (w > 0.3) lx.fillRect(tx * T + 4 - cam.x, ty * T + 10 - off - cam.y, 8, 1); }
     }
     // грядки
     W.plots.forEach((p, i) => lx.drawImage(s.plots[i].wet ? CV.spr.plotWet : CV.spr.plotDry, p.tx * T - cam.x, p.ty * T - cam.y));

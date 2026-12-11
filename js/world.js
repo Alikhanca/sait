@@ -36,9 +36,6 @@
   for (let x = 4; x < 68; x++) { set(x, 44, PATH); set(x, 45, PATH); set(x, 46, PATH); } // южная тропа, уходит в лес: 3 клетки
   for (let y = 42; y < 44; y++) { set(14, y, PATH); set(15, y, PATH); }            // к офису аналитики
   for (let y = 27; y < 44; y++) { set(46, y, PATH); set(47, y, PATH); set(48, y, PATH); } // от мастерской на юг: 3 клетки
-  // большое озеро на востоке
-  for (let y = 2; y < 31; y++) for (let x = 64; x < MW; x++)
-    if (((x + 0.5 - 74.5) / 6.4) ** 2 + ((y + 0.5 - 16) / 11.5) ** 2 <= 1) set(x, y, WATER);
   // пруд на лугу
   for (let y = 46; y < 55; y++) for (let x = 4; x < 15; x++)
     if (((x + 0.5 - 9) / 3.2) ** 2 + ((y + 0.5 - 50.5) / 2.1) ** 2 <= 1) set(x, y, WATER);
@@ -55,12 +52,22 @@
   for (let x = 14; x < 88; x++) { set(x, SR, PATH); set(x, SR + 1, PATH); set(x, SR + 2, PATH); } // улица: 3 клетки
   for (let y = 46; y < SR; y++) { set(46, y, PATH); set(47, y, PATH); set(48, y, PATH); } // от южной тропы к улице
   set(18, SR - 1, PATH); set(19, SR - 1, PATH);                                      // к твоему дому
-  // лесная тропа на восточный берег озера
+  // лесная тропа к пляжу на берегу моря
   for (let y = 15; y < SR + 3; y++) { set(85, y, PATH); set(86, y, PATH); set(87, y, PATH); }
   for (let x = 81; x < 86; x++) { set(x, 15, PATH); set(x, 16, PATH); set(x, 17, PATH); }
   for (let y = 13; y < 16; y++) { set(29, y, PATH); set(30, y, PATH); }            // к пекарне
 
-  // причал заходит в озеро
+  // море на востоке: берег петляет, на юге уходит за край карты; вдоль берега песчаный пляж
+  const coast = y => y < 34 ? 67 + Math.round(Math.sin(y * 0.45) * 1.2 + (y < 12 ? (12 - y) * 0.2 : 0)) : 67 + 0.55 * (y - 34) ** 2;
+  const SEA = (W.sea = new Uint8Array(MW * MH));
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (x >= coast(y)) { set(x, y, WATER); SEA[y * MW + x] = 1; }
+  for (let y = 0; y < MH; y++) for (let x = 56; x < MW; x++) {
+    if (get(x, y) !== GRASS) continue;
+    let near = false;
+    for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) if (SEA[(y + dy) * MW + x + dx] && y + dy >= 0 && y + dy < MH && x + dx < MW) { near = true; break; }
+    if (near) set(x, y, PATH);
+  }
+  // причал заходит в море
   for (let x = 67; x < 73; x++) { set(x, 16, DOCK); set(x, 17, DOCK); }
   const CLEARING = { tx: 70, ty: 45 };       // тайная поляна в лесу
   const MEADOW = { x0: 2, y0: 46, x1: 23, y1: 54 };
@@ -181,7 +188,7 @@
     solid(x + 5, y + 38, 54, 22);
   });
   W.labels.push({ text: 'Жилая улица', x: 25 * T, y: (SR - 3) * T, color: P.orange });
-  W.labels.push({ text: 'Восточный берег', x: 85 * T, y: 13 * T, color: P.water });
+  W.labels.push({ text: 'Пляж', x: 86 * T, y: 40 * T, color: '#d9a23a' });
   // клумбы перед заборчиком: за ними ухаживает садовница
   W.beds = [];
   [272, 336].concat(Object.values(W.huts).map(h => h.x + 32)).forEach((bx, i) => {
@@ -190,7 +197,7 @@
     addObj({ img: CV.spr.bed[i % 3], x: bx - 10, y: b.y - 14, sy: b.y, kind: 'bed', bed: b });
     solid(bx - 9, b.y - 7, 18, 7);
   });
-  W.labels.push({ text: 'Озеро', x: 74.5 * T, y: 8 * T, color: P.water });
+  W.labels.push({ text: 'Море', x: 80 * T, y: 9 * T, color: P.water });
   W.labels.push({ text: 'Лес', x: 60 * T, y: 36 * T, color: P.leafD });
   W.labels.push({ text: 'Луг', x: 18 * T, y: 49 * T, color: P.pink });
   W.labels.push({ text: 'Сад · Frontend', x: 10.9 * T, y: 18.6 * T - 4, color: P.orange });
@@ -350,4 +357,10 @@
   W.isWater = (tx, ty) => get(tx, ty) === WATER;
   W.waterTiles = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) W.waterTiles.push([tx, ty]);
+  // полоса прибоя: клетки моря, у которых слева или снизу суша
+  W.surf = [];
+  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (SEA[ty * MW + tx]) {
+    if (get(tx - 1, ty) !== WATER && get(tx - 1, ty) !== DOCK) W.surf.push([tx, ty, 0]);
+    if (ty + 1 < MH && get(tx, ty + 1) !== WATER && get(tx, ty + 1) !== DOCK) W.surf.push([tx, ty, 1]);
+  }
 })();
