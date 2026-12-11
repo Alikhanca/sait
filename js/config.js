@@ -5,6 +5,6 @@
    Пока поля пустые, таблица хранится только на устройстве игрока. */
 window.CV = window.CV || {};
 window.CV.SUPABASE = {
-  url: '',   // например: 'https://abcdefgh.supabase.co'
+  url: 'https://izdmmndwotglikgsnsrs.supabase.co',
   key: '',   // anon public key
 };
