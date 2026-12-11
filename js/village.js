@@ -45,7 +45,7 @@
     return null;
   }
   // A* по клеткам: по тропинкам идти дешевле, чем по траве
-  function findPath(sx, sy, gx, gy) {
+  function findPath(sx, sy, gx, gy, av) {
     const s = nearestOk(sx, sy), g = nearestOk(gx, gy);
     if (!s || !g) return null;
     const N = MW * MH, cost = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1);
@@ -66,6 +66,7 @@
         const nx = x + dx, ny = y + dy;
         if (!ok(nx, ny)) continue;
         const t = W.tileAt(nx, ny), ni = idx(nx, ny);
+        if (av && av.has(ni)) continue;
         const c = cost[i] + (t === 1 || t === 2 || t === 4 ? 1 : 2.4);
         if (c < cost[ni]) { cost[ni] = c; from[ni] = i; push(ni, c + Math.abs(nx - g[0]) + Math.abs(ny - g[1])); }
       }
@@ -191,6 +192,31 @@
     if (!p) { v.task = { t: 'stay', time: 3 }; return false; }
     if (tail) p.push(...tail);
     v.path = p; v.task = { t: 'go', then }; return true;
+  }
+  // кто стоит на пути: игрок или другой житель (если уже касаемся и отходим — не мешает)
+  function blocker(v, ax, ay, pl) {
+    for (const o of pl ? [pl, ...vs] : vs) {
+      if (o === v || o.inside || (o !== pl && v.ghostT > 0)) continue;
+      if (CV.bodyBlocks(v.x, v.y, ax, ay, o)) return o;
+    }
+    return null;
+  }
+  // обход: новый путь до той же цели, клетки под препятствием считаются занятыми
+  function detour(v, blk) {
+    const dest = v.path[v.path.length - 1];
+    if (!dest) return;
+    const av = new Set();
+    for (const [ox, oy] of [[-6, 0], [6, 0], [0, -4], [0, 2]]) { const [tx, ty] = tileOf(blk.x + ox, blk.y + oy); av.add(idx(tx, ty)); }
+    const [sx, sy] = tileOf(v.x, v.y);
+    av.delete(idx(sx, sy));
+    const [gx, gy] = tileOf(dest.x, dest.y);
+    if (av.has(idx(gx, gy))) return; // цель занята — просто подождём
+    const p = findPath(sx, sy, gx, gy, av);
+    if (!p) return;
+    while (p.length && CV.bodyHit(p[0].x, p[0].y, blk.x, blk.y)) p.shift();
+    const c = p[p.length - 1];
+    if (!c || c.x !== dest.x || c.y !== dest.y) p.push(dest);
+    v.path = p;
   }
   function stay(v, time, act, dir, done) { v.task = { t: 'stay', time, done }; v.act = act || ''; if (dir != null) v.dir = dir; }
 
@@ -356,9 +382,18 @@
         if (!n) { v.moving = false; const f = tk.then; v.task = null; if (f) f(); continue; }
         const dx = n.x - v.x, dy = n.y - v.y, d = Math.hypot(dx, dy);
         const sp = (v.work === 'post' && v.mode === 'work' ? 36 : 30) * dt;
-        // не проходит сквозь игрока: ждёт секунду, потом обходит «по-призрачному»
-        if (pl && v.wait < 1.2 && Math.abs(pl.x - (v.x + dx / (d || 1) * 6)) < 9 && Math.abs(pl.y - (v.y + dy / (d || 1) * 6)) < 6) { v.wait += dt; v.moving = false; continue; }
-        if (v.wait > 0) v.wait = Math.max(0, v.wait - dt * 0.5);
+        // хитбоксы: не проходит сквозь игрока и других жителей — останавливается, потом обходит
+        v.detT = Math.max(0, (v.detT || 0) - dt); v.ghostT = Math.max(0, (v.ghostT || 0) - dt);
+        const la = Math.min(d, 4) / (d || 1), blk = blocker(v, v.x + dx * la, v.y + dy * la, pl);
+        if (blk) {
+          v.wait += dt; v.moving = false;
+          if (Math.hypot(blk.x - v.x, blk.y - v.y) < 30) face(v, blk);
+          if (blk === pl && v.wait > 0.8 && v.wait - (v.askW == null ? -99 : v.askW) > 8 && v.sayT <= 0) { v.askW = v.wait; say(v, pick(['Можно пройти?', 'Ой, извини!', 'Посторонись, пожалуйста!', 'Пропустишь?']), 1.8); }
+          if (v.wait > 0.9 && !v.detT) { v.detT = 2; detour(v, blk); }
+          if (blk !== pl && v.wait > 6) { v.ghostT = 1.5; v.wait = 0; } // крайний случай: два жителя застряли лоб в лоб
+          continue;
+        }
+        v.wait = 0; v.askW = null;
         if (d <= sp) { v.x = n.x; v.y = n.y; v.path.shift(); } else { v.x += dx / d * sp; v.y += dy / d * sp; }
         if (d > 0.01) v.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
         v.moving = true; v.anim += dt * 6;

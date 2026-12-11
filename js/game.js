@@ -671,8 +671,11 @@
         const sp = 74 * Math.min(1, L) / L;
         const mx = dx * sp * dt, my = dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
-        if (!box(pl.x + mx, pl.y)) pl.x += mx;
-        if (!box(pl.x, pl.y + my)) pl.y += my;
+        // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
+        const bl = cave || home ? [] : area ? area.walkers || [] : CV.village.list.filter(v => !v.inside);
+        const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
+        if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
+        if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
         pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
         const step = Math.floor(pl.anim) % 2;
         pl.anim += dt * 7;
@@ -949,6 +952,12 @@
   /* ---------- город: прохожие, футбол, утки ---------- */
   function cityTick(A, dt) {
     const b = A.ball, f = A.field;
+    // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
+    const blockW = (w, nx, ny) => {
+      for (const o of [pl, ...A.walkers]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
+      return null;
+    };
+    const freeAt = (w, nx, ny) => !A.blocked(nx - 5, ny - 4, nx + 5, ny + 1) && !blockW(w, nx, ny);
     for (const w of A.walkers) {
       const near = Math.hypot(pl.x - w.x, pl.y - w.y) < 22;
       w.moving = false;
@@ -958,10 +967,11 @@
         let tx = b.x - ax / al * 7, ty = b.y - ay / al * 7 + 2;
         tx = Math.max(f.x + 4, Math.min(f.x + f.w - 4, tx)); ty = Math.max(f.y + 6, Math.min(f.y + f.h + 2, ty));
         w.cool = Math.max(0, (w.cool || 0) - dt);
-        if (near || A.goalT > 0) { if (near) faceTo(w); continue; }
+        if (A.goalT > 0) continue;
         const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
         if (d > 2) {
-          const sp = Math.min(d, w.speed * dt);
+          const sp = Math.min(d, w.speed * dt), la = Math.max(sp, 3) / d;
+          if (blockW(w, w.x + dx * la, w.y + dy * la)) { if (near) faceTo(w); continue; }
           w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * 8;
           w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
         }
@@ -973,8 +983,7 @@
         }
         continue;
       }
-      if (near) { faceTo(w); continue; }
-      if (w.wait > 0) { w.wait -= dt; continue; }
+      if (w.wait > 0) { w.wait -= dt; if (near) faceTo(w); continue; }
       const p = w.pts[w.i], dx = p.x - w.x, dy = p.y - w.y, d = Math.hypot(dx, dy);
       if (d < 1.5) {
         if (w.loop) w.i = (w.i + 1) % w.pts.length;
@@ -982,12 +991,31 @@
         if (!w.loop && Math.random() < 0.25) w.wait = 0.5 + Math.random() * 2;
         continue;
       }
-      const sp = Math.min(d, w.speed * dt);
+      const sp = Math.min(d, w.speed * dt), la = Math.max(sp, 3) / d;
+      const blk = blockW(w, w.x + dx * la, w.y + dy * la);
+      if (blk) { // упёрся: постоит, потом обойдёт сбоку
+        w.bw = (w.bw || 0) + dt;
+        if (w.bw < 0.7) { if (blk === pl) faceTo(w); continue; }
+        const px = -dy / d, py = dx / d, sg = (blk.x - w.x) * px + (blk.y - w.y) * py > 0 ? -1 : 1, ss = w.speed * dt;
+        for (const k of [sg, -sg]) if (freeAt(w, w.x + px * k * ss, w.y + py * k * ss)) {
+          w.x += px * k * ss; w.y += py * k * ss; w.moving = true; w.anim += dt * w.speed / 6;
+          w.dir = Math.abs(px) > Math.abs(py) ? (px * k < 0 ? 1 : 2) : (py * k < 0 ? 3 : 0);
+          break;
+        }
+        continue;
+      }
+      w.bw = 0;
       w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * w.speed / 6;
       w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
     }
     // мяч: катится, подпрыгивает, отскакивает от бровки; гол — в центр
     if (A.goalT > 0) { A.goalT -= dt; if (A.goalT <= 0) { b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = 0; } return; }
+    // мяч можно пнуть самому
+    if (b.h < 6 && Math.hypot(b.x - pl.x, b.y - pl.y) < 8) {
+      const kx = b.x - pl.x, ky = b.y - pl.y, kl = Math.hypot(kx, ky) || 1, sp = pl.moving ? 110 : 40;
+      b.vx = kx / kl * sp; b.vy = ky / kl * sp; if (pl.moving) b.vh = 35;
+      b.x = pl.x + kx / kl * 8; b.y = pl.y + ky / kl * 8;
+    }
     b.x += b.vx * dt; b.y += b.vy * dt; b.roll = (b.roll || 0) + Math.hypot(b.vx, b.vy) * dt / 4;
     const fr = Math.max(0, 1 - 1.3 * dt); b.vx *= fr; b.vy *= fr;
     b.vh -= 200 * dt; b.h += b.vh * dt; if (b.h < 0) { b.h = 0; b.vh = Math.abs(b.vh) > 25 ? -b.vh * 0.45 : 0; }

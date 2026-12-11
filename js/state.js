@@ -46,6 +46,11 @@
     nan: { name: 'Лепёшка', desc: 'Лепёшка из тандыра — сытно, удобно взять в шахту. Выбери и нажми E (или ещё раз на ячейку): +45 энергии.' },
   };
   /* ---------- еда из пекарни ---------- */
+  // хитбокс персонажа у ног: два персонажа не могут стоять ближе
+  CV.bodyHit = (ax, ay, bx, by) => Math.abs(ax - bx) < 12 && Math.abs(ay - by) < 8;
+  // шаг из (x,y) в (nx,ny) упирается в персонажа o? Если уже касаемся — можно только отходить
+  CV.bodyBlocks = (x, y, nx, ny, o) => CV.bodyHit(nx, ny, o.x, o.y) &&
+    (!CV.bodyHit(x, y, o.x, o.y) || Math.hypot(nx - o.x, ny - o.y) < Math.hypot(x - o.x, y - o.y));
   CV.FOOD = { baursak: 20, nan: 45, coffee: 30, apple: 15, samsa: 35 };
   CV.eat = function (id) {
     const s = CV.state;
