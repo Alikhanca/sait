@@ -47,6 +47,10 @@
   for (let y = 3; y < 8; y++) for (let x = 42; x < 48; x++)
     if (((x + 0.5 - 45) / 2.3) ** 2 + ((y + 0.5 - 5) / 1.6) ** 2 <= 1) set(x, y, WATER);
 
+  // рудная шахта на юге: тропа от южной дороги к входу и к обменнику
+  for (let y = 39; y < 44; y++) { set(37, y, PATH); set(38, y, PATH); }
+  for (let x = 39; x < 45; x++) { set(x, 42, PATH); set(x, 43, PATH); }
+
   // причал заходит в озеро
   for (let x = 67; x < 73; x++) { set(x, 16, DOCK); set(x, 17, DOCK); }
   const CLEARING = { tx: 70, ty: 45 };       // тайная поляна в лесу
@@ -153,6 +157,23 @@
   W.labels.push({ text: 'Сад · Frontend', x: 10.9 * T, y: 18.6 * T - 4, color: P.orange });
   W.labels.push({ text: 'Площадь · Fullstack', x: 25 * T, y: 22.3 * T, color: P.yellowD, below: true });
 
+  // рудная шахта: вход в холме и обменник рядом
+  W.cave = { x: 38 * T, y: 39 * T };
+  {
+    const c = W.cave;
+    addObj({ img: CV.spr.caveEntrance, x: c.x - 42, y: c.y - 54, sy: c.y + 2, kind: 'cave' });
+    solid(c.x - 40, c.y - 22, 28, 24); solid(c.x + 11, c.y - 22, 29, 24); solid(c.x - 12, c.y - 22, 23, 14);
+    W.labels.push({ text: 'Шахта · руда', x: c.x, y: c.y - 54, color: '#b07a4a' });
+  }
+  W.kiosk = { x: 43 * T, y: 42 * T };
+  {
+    const k = W.kiosk;
+    addObj({ img: CV.spr.kioskFront, x: k.x - 28, y: k.y - 46, sy: k.y, kind: 'kiosk' });
+    solid(k.x - 26, k.y - 18, 52, 18);
+    W.labels.push({ text: 'Обменник', x: k.x, y: k.y - 50, color: P.yellowD });
+  }
+  W.clearZone = { x0: W.cave.x - 60, y0: W.cave.y - 72, x1: W.kiosk.x + 40, y1: W.kiosk.y + 8 };
+
   // фонтан
   W.fountain = { x: 25 * T, y: 17 * T + 10 };
   addObj({ img: CV.spr.fountain, x: 25 * T - 29, y: 17 * T - 32, sy: 17 * T + 14, kind: 'fountain' });
@@ -199,6 +220,8 @@
     if (Math.abs(tx - 21) < 3 && Math.abs(ty - 13) < 2) return true;
     if (Math.abs(tx - 7) < 2 && Math.abs(ty - 18) < 2) return true;                       // пульт Код-сада
     if (Math.hypot(tx - CLEARING.tx, ty - CLEARING.ty) < 4.5) return true;                // поляна
+    const z = W.clearZone, px = tx * T + 8, py = ty * T + 12;
+    if (px > z.x0 - 10 && px < z.x1 + 10 && py > z.y0 && py < z.y1 + 40) return true;     // шахта и обменник
     if (KEEP.some(([kx, ky]) => Math.abs(tx * T + 8 - kx) < 28 && Math.abs(ty * T + 8 - ky) < 28)) return true; // менторы
     return false;
   };

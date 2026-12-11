@@ -9,6 +9,7 @@
   const cam = { x: 0, y: 0 };
   const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false };
   let particles = [], target = null, fade = 0;
+  let cave = null, tr = null; // cave — текущий ярус шахты (null — мы в долине); tr — затемнение при переходе
   const pet = { x: 0, y: 0, face: 1, moving: false, anim: 0, heart: 0 };
   // ночной свет в окнах рисуется в отдельный слой; всё, что стоит перед домом, вырезает из него свой силуэт
   const [glowC, gx] = CV.gfx.mk(1, 1);
@@ -100,6 +101,16 @@
 
   function targets() {
     const s = CV.state, L = [];
+    if (cave) {
+      const C = cave;
+      L.push({ x: C.up.x, y: C.up.y - 4, r: 16, label: C.floor === 1 ? 'Выйти наружу' : 'Подняться на ярус ' + (C.floor - 1), act: goUp });
+      if (C.down) L.push({ x: C.down.x, y: C.down.y, r: 16, label: 'Спуститься на ярус ' + (C.floor + 1), act: goDown });
+      if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+      for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: 'Добыть: ' + CV.ITEMS[o.k].name.toLowerCase(), act: () => mineOre(o) });
+      return L;
+    }
+    L.push({ x: W.cave.x, y: W.cave.y - 10, r: 16, label: 'Войти в шахту', act: enterCave });
+    L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
     for (const n of NPCS) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
     const B = W.buildings;
     L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: 'Библиотека: задача', act: () => CV.mini.sort() });
@@ -131,7 +142,7 @@
     return best;
   }
   function act() {
-    if (CV.paused) return;
+    if (CV.paused || tr) return;
     const t = findTarget();
     if (t) t.act();
   }
@@ -179,6 +190,73 @@
     else ui.toast('+' + coins + ' монет');
     CV.reward({ coins });
   }
+
+  /* ---------- шахта ---------- */
+  function fadeTo(fn) { if (!tr) tr = { t: 0, fn, done: false }; }
+  function setFloor(f, at) {
+    cave = CV.cave.level(f);
+    const ms = CV.mineState();
+    ms.deep = Math.max(ms.deep || 1, f);
+    pl.x = at.x; pl.y = at.y; pl.dir = 0; pl.moving = false; pet.x = pl.x + 14; pet.y = pl.y - 2;
+    CV.hud.update();
+  }
+  function enterCave() {
+    fadeTo(() => {
+      setFloor(1, CV.cave.level(1).spawn);
+      CV.sfx('click');
+      const s = CV.state;
+      if (!s.caveHint) { s.caveHint = true; setTimeout(() => ui.toast('Подойди к руде и нажми E. Продать добычу можно в обменнике у входа', '#b07a4a'), 400); }
+      else ui.toast(CV.FLOORS[1].n, '#b07a4a');
+      CV.save();
+    });
+  }
+  function leaveCave() {
+    cave = null;
+    pl.x = W.cave.x; pl.y = W.cave.y + 12; pl.dir = 0; pl.moving = false;
+    placePet();
+  }
+  function goUp() {
+    const f = cave.floor;
+    fadeTo(() => {
+      if (f === 1) { leaveCave(); CV.save(); return; }
+      const L = CV.cave.level(f - 1);
+      setFloor(f - 1, L.downSpawn);
+      ui.toast(CV.FLOORS[f - 1].n, '#b07a4a');
+    });
+  }
+  function goDown() {
+    const f = cave.floor + 1, need = CV.FLOORS[f].need;
+    if (CV.pickLevel() < need) {
+      CV.sfx('bad');
+      ui.toast('Здесь порода твёрже. Нужна ' + CV.PICKS[need].n.toLowerCase() + ': купи её в обменнике', '#c24470');
+      return;
+    }
+    fadeTo(() => { const L = CV.cave.level(f); setFloor(f, L.spawn); ui.toast(CV.FLOORS[f].n, '#b07a4a'); CV.save(); });
+  }
+  const ORE_COL = { coal: '#3a3640', copper: '#d9733a', iron: '#d8c8b4', silver: '#e8f0f8', gold: P.yellow, gem: P.tealL, diamond: '#8fe0ff' };
+  function mineOre(o) {
+    if (!CV.useEnergy(CV.cave.energyFor())) return;
+    selectItem('pickaxe');
+    o.hit++; o.shake = 0.18;
+    pl.swing = 0.22;
+    CV.sfx('rock');
+    const col = ORE_COL[o.k];
+    for (let i = 0; i < 6; i++) particles.push({ x: o.x, y: o.y - 5, vx: (Math.random() - 0.5) * 50, vy: -Math.random() * 40, l: 0.4, c: i % 2 ? '#837769' : col });
+    if (o.hit < CV.cave.hitsFor(o.k)) return;
+    o.gone = true;
+    const ms = CV.mineState(), f = cave.floor;
+    (ms.mined[f] = ms.mined[f] || []).push(o.id);
+    const lucky = CV.pickLevel() >= 2 && Math.random() < 0.15;
+    const n = lucky ? 2 : 1;
+    ms.ores += n;
+    CV.addItem(o.k, n);
+    for (let i = 0; i < 16; i++) particles.push({ x: o.x, y: o.y - 5, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 50, l: 0.7, c: i % 3 ? col : '#fff' });
+    CV.sfx(o.k === 'diamond' || o.k === 'gem' || o.k === 'gold' ? 'win' : 'coin');
+    ui.toast((lucky ? 'Удача! ' : '') + '+' + n + ' · ' + CV.ITEMS[o.k].name, col === '#3a3640' ? '#8a8378' : col);
+    CV.reward({ xp: { backend: o.k === 'diamond' ? 10 : 2 } });
+    if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast('На этом ярусе руда кончилась. Завтра нарастёт новая', '#b07a4a'), 900);
+  }
+  function savePos() { return cave ? { x: W.cave.x, y: W.cave.y + 12, dir: 0 } : { x: pl.x, y: pl.y, dir: pl.dir }; }
 
   function shop() {
     const s = CV.state;
@@ -317,12 +395,14 @@
     const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
     if (!s.secret && CV.bonus().qa + CV.bonus().sql > 0) dot(W.secret.x, W.secret.y, '#ffffff', 2);
     for (const n of NPCS) if (!s.talked[n.id]) dot(n.x, n.y - 8, P.yellow, 2);
+    dot(W.cave.x, W.cave.y - 16, '#b07a4a', 4); dot(W.kiosk.x, W.kiosk.y - 10, P.yellowD, 3);
     let blink = true;
-    const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 3); blink = !blink; };
+    const me = savePos();
+    const drawMe = () => { if (!m.wrap.isConnected) return; dot(me.x, me.y - 6, blink ? '#ff3b3b' : '#ffffff', 3); blink = !blink; };
     drawMe(); const iv = setInterval(drawMe, 400);
     m.cleanup = () => clearInterval(iv);
     m.el.querySelector('.map-legend').innerHTML = zones.map(([key, n, col]) => `<span><i style="background:${col}"></i>${CV.esc(W.buildings[key].label)}</span>`).join('')
-      + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
+      + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:#b07a4a"></i>Шахта · руда</span><span><i style="background:${P.yellowD}"></i>Обменник</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
       + (!s.secret && CV.bonus().qa + CV.bonus().sql > 0 ? `<span><i style="background:#fff"></i>Что-то спрятано в лесу…</span>` : '');
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
@@ -350,6 +430,7 @@
     ui.closeAll();
     CV.paused = true;
     fade = 0.001;
+    if (cave) leaveCave(); // спать идём домой — просыпаемся у входа в шахту
     CV.sfx('sleep');
     const scr = $('#sleep');
     scr.querySelector('b').textContent = forced ? 'Уже поздно — пора спать…' : 'Спокойной ночи…';
@@ -384,6 +465,8 @@
   /* ---------- режимы ---------- */
   function startGame(state) {
     CV.state = state;
+    cave = null; tr = null;
+    CV.mineState();
     W.rocks.forEach(rk => { rk.broken = state.rocks.includes(rk.id); rk.solid.off = rk.broken; });
     Object.assign(pl, state.player);
     if (!state.pet && CV.totalProjects() > 0) state.pet = true;
@@ -397,7 +480,8 @@
     if (!state.talked.aidar) setTimeout(() => ui.toast('Найди ментора Айдара у библиотеки с фиолетовой крышей', P.purple), 600);
   }
   function toMenu() {
-    if (CV.state && CV.hasSave()) { CV.state.player = { x: pl.x, y: pl.y, dir: pl.dir }; CV.save(); }
+    if (CV.state && CV.hasSave()) { CV.state.player = savePos(); CV.save(); }
+    cave = null;
     mode = 'menu';
     $('#menu').classList.remove('hidden');
     $('#hud').classList.add('hidden');
@@ -405,12 +489,19 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, enterCave, goDown, goUp };
 
   /* ---------- обновление ---------- */
   function update(dt) {
     time += dt;
     shakeT = Math.max(0, shakeT - dt); shakeCool = Math.max(0, shakeCool - dt);
+    if (tr) {
+      tr.t += dt;
+      if (!tr.done && tr.t >= 0.28) { tr.done = true; tr.fn(); }
+      if (tr.t >= 0.56) tr = null;
+    }
+    if (cave) for (const o of cave.ores) if (o.shake > 0) o.shake -= dt;
+    pl.swing = Math.max(0, (pl.swing || 0) - dt);
     if (mode === 'game' && !CV.paused) {
       const s = CV.state;
       let dx = 0, dy = 0;
@@ -420,12 +511,13 @@
       if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
       if (!dx && !dy) { dx = joy.x; dy = joy.y; }
       if (pl.dizzy > 0) { pl.dizzy = Math.max(0, pl.dizzy - dt); dx = 0; dy = 0; }
+      if (tr) { dx = 0; dy = 0; }
       const L = Math.hypot(dx, dy);
       pl.moving = L > 0.05;
       if (pl.moving) {
         const sp = 74 * Math.min(1, L) / L;
         const mx = dx * sp * dt, my = dy * sp * dt;
-        const box = (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+        const box = cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         if (!box(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my)) pl.y += my;
         pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
@@ -435,7 +527,7 @@
       if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
-      if (saveT > 8) { saveT = 0; s.player = { x: pl.x, y: pl.y, dir: pl.dir }; CV.save(); }
+      if (saveT > 8) { saveT = 0; s.player = savePos(); CV.save(); }
       if (s.pet) {
         const ddx = pl.x - pet.x, ddy = pl.y - pet.y, dd = Math.hypot(ddx, ddy);
         if (dd > 220) placePet();
@@ -500,6 +592,7 @@
   }
 
   function renderWorld() {
+    if (cave) return renderCave();
     const s = CV.state;
     const mw = CV.MW * T, mh = CV.MH * T;
     cam.x = VW >= mw ? (mw - VW) / 2 : Math.max(0, Math.min(mw - VW, pl.x - VW / 2));
@@ -550,13 +643,21 @@
         }
       } else {
         if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
-        const oimg = o.kind === 'tree' || o.kind === 'bush' ? seasonal(o.img, seNow) : o.img;
+        if (o.kind === 'kiosk') { // за прилавком стоит торговец Бахыт
+          lx.drawImage(CV.spr.kioskBack, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+          occlude(CV.spr.kioskBack, o.x - cam.x, o.y - cam.y);
+          const near = Math.hypot(pl.x - W.kiosk.x, pl.y - W.kiosk.y) < 50;
+          const fr = near && Math.floor(time * 3) % 6 < 3 ? CV.chars.trader.wave[Math.floor(time * 6) % 2] : CV.chars.trader[0][0];
+          lx.drawImage(fr, Math.round(o.x + 19 - cam.x), Math.round(o.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
+        }
+        const oimg = o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
         const bld = W.buildings[o.kind];
         if (glowOn && bld && bld.x === o.x && bld.y === o.y) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
         } else occlude(oimg, o.x - cam.x, o.y - cam.y);
+        if (glowOn && o.kind === 'cave') { gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e'; gx.fillRect(Math.round(o.x + 56 - cam.x), Math.round(o.y + 33 - cam.y), 7, 8); }
         if (o.kind === 'mine') drawMineLights(o);
         if (o.kind === 'fountain') drawSpray(o);
         if (o.kind === 'terminal') drawTerminal(o, s);
@@ -578,6 +679,80 @@
       lx.drawImage(glowC, 0, 0);
       lx.globalAlpha = 1;
     }
+  }
+  /* ---------- шахта изнутри ---------- */
+  const GLINT = { gold: 1, gem: 1, diamond: 1, silver: 1 };
+  function renderCave() {
+    const C = cave, s = CV.state;
+    cam.x = Math.round(VW >= C.w ? (C.w - VW) / 2 : Math.max(0, Math.min(C.w - VW, pl.x - VW / 2)));
+    cam.y = Math.round(VH >= C.h ? (C.h - VH) / 2 : Math.max(0, Math.min(C.h - VH, pl.y - 10 - VH / 2)));
+    glowOn = false;
+    lx.fillStyle = C.pal.top; lx.fillRect(0, 0, VW, VH);
+    lx.drawImage(C.canvas, -cam.x, -cam.y);
+    if (C.down) lx.drawImage(CV.spr.hole, C.down.x - 15 - cam.x, C.down.y - 12 - cam.y);
+    const list = [];
+    for (const t of C.torches) list.push({ sy: t.y - 8, torch: t });
+    for (const d of C.deco) list.push({ sy: d.sy, img: d.img, x: d.x, y: d.y });
+    list.push({ sy: C.up.y, img: CV.spr.ladderUp, x: C.up.x - 10, y: C.up.y - 31 });
+    for (const o of C.ores) if (!o.gone) list.push({ sy: o.y, ore: o });
+    list.push({ sy: pl.y, player: true });
+    if (s.pet) list.push({ sy: pet.y, pet: true });
+    list.sort((a, b) => a.sy - b.sy);
+    for (const o of list) {
+      if (o.player) {
+        const dz = pl.dizzy > 0;
+        drawChar(CV.chars.player, pl.x, pl.y, dz && pl.dizzy > 0.7 ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : pl.dir, pl.moving, pl.anim);
+        if (pl.swing > 0) drawSwing();
+        if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
+      } else if (o.pet) drawPet();
+      else if (o.torch) lx.drawImage(CV.spr.torch, o.torch.x - 4 - cam.x, o.torch.y - 4 - cam.y);
+      else if (o.ore) {
+        const r = o.ore, ox = r.shake > 0 ? Math.round(Math.sin(time * 70)) : 0;
+        shadow(r.x - cam.x, r.y - 1 - cam.y, 7);
+        lx.drawImage(CV.spr.ore[r.k], Math.round(r.x - 9 + ox - cam.x), Math.round(r.y - 14 - cam.y));
+        const max = CV.cave.hitsFor(r.k);
+        if (r.hit > 0 && max > 1) lx.drawImage(CV.spr.crack[Math.min(1, Math.floor(r.hit / max * 2) - (max > 2 ? 0 : 1))], Math.round(r.x - 9 + ox - cam.x), Math.round(r.y - 14 - cam.y));
+      } else lx.drawImage(o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+    }
+    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    // темнота: свет от фонаря героя, факелов и лаза наверх
+    const lights = [{ x: pl.x - cam.x, y: pl.y - 10 - cam.y, r: 66 + CV.pickLevel() * 6 + Math.sin(time * 9) * 0.8 }];
+    for (const t of C.torches) lights.push({ x: t.x - cam.x, y: t.y + 4 - cam.y, r: 50 + Math.sin(time * 7 + t.ph) * 1.5 + Math.sin(time * 13 + t.ph) });
+    lights.push({ x: C.up.x - cam.x, y: C.up.y - 14 - cam.y, r: C.floor === 1 ? 46 : 30 });
+    for (const o of C.ores) if (!o.gone && GLINT[o.k]) lights.push({ x: o.x - cam.x, y: o.y - 6 - cam.y, r: o.k === 'silver' ? 10 : 14 });
+    CV.cave.darkness(lx, VW, VH, lights, 0.7 + C.floor * 0.05);
+    // тёплый отсвет и пламя поверх темноты
+    lx.globalCompositeOperation = 'lighter';
+    for (const t of C.torches) {
+      const fx = t.x - cam.x, fy = t.y - 6 - cam.y;
+      if (fx < -50 || fy < -50 || fx > VW + 50 || fy > VH + 50) continue;
+      lx.fillStyle = 'rgba(255,140,40,.10)'; lx.beginPath(); lx.arc(fx, fy + 10, 22, 0, 7); lx.fill();
+    }
+    lx.globalCompositeOperation = 'source-over';
+    for (const t of C.torches) {
+      const fx = Math.round(t.x - cam.x), fy = Math.round(t.y - 6 - cam.y), f = Math.floor(time * 10 + t.ph) % 3;
+      lx.fillStyle = '#e9533a'; lx.fillRect(fx - 2, fy - 1, 4, 3);
+      lx.fillStyle = P.orange; lx.fillRect(fx - 1 - (f === 1 ? 1 : 0), fy - 3, 3, 3);
+      lx.fillStyle = P.yellowL; lx.fillRect(fx - (f === 2 ? 1 : 0), fy - 4 + (f === 0 ? 1 : 0), 1 + (f === 1 ? 1 : 0), 3);
+    }
+    // искры редкой руды заметны даже в темноте
+    for (const o of C.ores) {
+      if (o.gone || !GLINT[o.k]) continue;
+      const ph = (time * 1.3 + o.id * 0.37) % 2.2;
+      if (ph > 0.35) continue;
+      const sx = Math.round(o.x - 4 + (o.id * 5) % 8 - cam.x), sy = Math.round(o.y - 10 + (o.id * 3) % 5 - cam.y), k = ph < 0.12 || ph > 0.24 ? 1 : 2;
+      lx.fillStyle = '#ffffff'; lx.fillRect(sx - k, sy, k * 2 + 1, 1); lx.fillRect(sx, sy - k, 1, k * 2 + 1);
+    }
+  }
+  function drawSwing() { // взмах киркой в сторону взгляда
+    const d = DIRV[pl.dir], k = pl.swing / 0.22;
+    const ic = CV.icons[CV.itemIcon('pickaxe')];
+    const px = Math.round(pl.x + d[0] * 9 - 8 - cam.x), py = Math.round(pl.y - 16 + d[1] * 6 - (1 - k) * -4 - cam.y);
+    lx.save();
+    lx.translate(px + 8, py + 8);
+    lx.rotate((pl.dir === 1 ? -1 : 1) * (k - 0.5) * 1.6);
+    lx.drawImage(ic, -8, -8);
+    lx.restore();
   }
   function drawPet() {
     shadow(pet.x - cam.x, pet.y - cam.y, 5);
@@ -668,7 +843,14 @@
 
   function renderLabels() {
     const fs = Math.max(8, Math.round(2.6 * S * (CV.dpr > 1 ? 1 : 1)));
-    for (const l of W.labels) {
+    if (cave) {
+      const left = cave.ores.filter(o => !o.gone).length;
+      const fb = Math.round(Math.max(12 * CV.dpr, 3.2 * S)), touch = document.body.classList.contains('touch');
+      // на телефоне снизу кнопки, поэтому подпись яруса — под верхними панелями
+      const ref = document.querySelector(touch ? '.hud-time' : '#hotbar'), rr = ref ? ref.getBoundingClientRect() : null;
+      const y = touch ? (rr ? rr.bottom * CV.dpr : 0) + fb * 2 + 10 * CV.dpr : (rr ? rr.top * CV.dpr : cv.height) - fb * 0.8 - 8 * CV.dpr;
+      labelPill(CV.FLOORS[cave.floor].n + ' · руды: ' + left, cv.width / 2, y, '#b07a4a', fb, true);
+    }    for (const l of cave ? [] : W.labels) {
       const x = (l.x - cam.x) * S, y = (l.y - cam.y) * S;
       if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
       labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);
@@ -1018,6 +1200,10 @@
     const sh = shakeT > 0 ? S * 2 : 0;
     ctx.drawImage(low, sh ? Math.round((Math.random() - 0.5) * 2 * sh) : 0, sh ? Math.round((Math.random() - 0.5) * 2 * sh) : 0, VW * S, VH * S);
     if (mode === 'game') renderLabels();
+    if (tr) {
+      const a = tr.t < 0.28 ? tr.t / 0.28 : Math.max(0, 1 - (tr.t - 0.28) / 0.28);
+      ctx.fillStyle = `rgba(10,6,16,${a})`; ctx.fillRect(0, 0, cv.width, cv.height);
+    }
     else if ((mp.wave > 0 || mp.dizzy > 0) && mp.st !== 'inside') {
       const fs = Math.max(11, Math.round(3.4 * S));
       labelPill(mp.dizzy > 0 ? 'Ой-ой-ой!' : sk.night || sk.u > 0.9 ? 'Спокойной ночи!' : 'Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);

@@ -121,8 +121,20 @@
     chart: ['.........uu', '.........uu', '....tt...uu', '....tt.yyuu', '.rr.tt.yyuu', '.rr.tt.yyuu', '.rr.tt.yyuu', 'ddddddddddd'],
     gem: ['..ttttt..', '.tvvtttt.', 'tvttttttt', '.ttttttt.', '..ttttt..', '...ttt...', '....t....'],
   };
+  /* руды: кусок породы с вкраплениями своего цвета */
+  const ORE_ICON = ['....ssss....', '..sSccSSs...', '.sScCcSSSs..', 'sSSccSSccSs.', 'sSSSSScCcSs.', '.sScSSSccSs.', '..sSSSSSSs..', '...SSSSSS...'];
+  const ORE_COL = {
+    coal: ['#8a8378', '#5f5850', '#1c1a1e', '#3a3640'], copper: [P.stone, P.stoneD, '#d9733a', '#f2a066'],
+    iron: [P.stone, P.stoneD, '#b8a08a', '#e8dccd'], silver: [P.stone, P.stoneD, '#c9d6e3', '#ffffff'],
+    gold: [P.stone, P.stoneD, P.yellow, P.yellowL],
+  };
+  for (const k in ORE_COL) { const [s, S, c, C] = ORE_COL[k]; ICONS[k] = ORE_ICON; M['_' + k] = { s, S, c, C }; }
+  ICONS.diamond = ['...wwwww...', '..wvvwvvw..', '.wvvwwwvvw.', 'wwwwwwwwwww', '.wvvvvvvvw.', '..wvvvvvw..', '...wvvvw...', '....wvw....', '.....w.....'];
+  // кирки разных уровней: меняется цвет наконечника
+  const PICK_COL = { pickaxe1: ['#e8dccd', '#9a8a7a'], pickaxe2: [P.yellowL, P.yellowD], pickaxe3: ['#d6f6ff', '#5ac8ff'] };
+  for (const k in PICK_COL) { ICONS[k] = ICONS.pickaxe; M['_' + k] = { s: PICK_COL[k][0], S: PICK_COL[k][1] }; }
   CV.icons = {};
-  for (const k in ICONS) CV.icons[k] = art(ICONS[k].map(r => r.replace(/ /g, '.')), M);
+  for (const k in ICONS) CV.icons[k] = art(ICONS[k].map(r => r.replace(/ /g, '.')), M['_' + k] ? Object.assign({}, M, M['_' + k]) : M);
   CV.iconURL = {};
   for (const k in CV.icons) CV.iconURL[k] = CV.icons[k].toDataURL();
 
@@ -305,6 +317,143 @@
   CV.spr.cottage = makeHouse({ roof: '#e9733a', roofL: '#f6995d', roofD: '#c35824', sign: CV.icons.seed });
   CV.spr.menuLib = makeHouse({ roof: '#8a68d8', roofL: '#a98ae6', roofD: '#6a48b0', sign: CV.icons.book });
 
+  /* ---------- шахта: вход в холме и обменник ---------- */
+  (function () {
+    const inE = (X, Y, cx, cy, rx, ry) => ((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 <= 1;
+    // вход: каменный холм, деревянная рама, рельсы
+    let [c, x] = mk(84, 62);
+    const r = rng(77);
+    const RK = ['#c4b8a6', '#a89a88', '#8a7d6d', '#6c6055'];
+    for (let Y = 2; Y < 58; Y++) for (let X = 1; X < 83; X++) {
+      if (!(inE(X, Y, 42, 44, 40, 30) || inE(X, Y, 24, 38, 19, 18) || inE(X, Y, 60, 36, 20, 20) || inE(X, Y, 42, 22, 22, 16))) continue;
+      let t = ((X - 42) * 0.35 + (Y - 24) * 0.9) / 34 + (r() - 0.5) * 0.35;
+      const k = t < -0.35 ? 0 : t < 0.15 ? 1 : t < 0.55 ? 2 : 3;
+      R(x, X, Y, 1, 1, RK[k]);
+    }
+    // трещины между валунами
+    for (let i = 0; i < 16; i++) {
+      let X = 6 + Math.floor(r() * 72), Y = 10 + Math.floor(r() * 44);
+      for (let j = 0; j < 5; j++) { if (x.getImageData(X, Y, 1, 1).data[3]) R(x, X, Y, 1, 1, RK[3]); X += r() < 0.5 ? 1 : -1; Y += 1; }
+    }
+    // травка на макушке
+    for (let i = 0; i < 12; i++) {
+      const X = 18 + Math.floor(r() * 48), Y = 7 + Math.floor(r() * 6) + Math.abs(X - 42) / 3;
+      R(x, X, Y, 1, 2, P.leafL); R(x, X + 1, Y - 1, 1, 2, P.leaf); R(x, X + 2, Y + 1, 1, 1, P.leafD);
+    }
+    // проём
+    for (let Y = 26; Y < 60; Y++) for (let X = 31; X < 53; X++) {
+      if (Y < 37 && !inE(X, Y, 41.5, 37, 10.5, 11)) continue;
+      R(x, X, Y, 1, 1, Y < 34 ? '#0c0910' : Y < 46 ? '#151019' : '#1e1722');
+    }
+    R(x, 34, 50, 16, 1, '#2a2230');
+    // рельсы уходят в темноту
+    for (let Y = 44; Y < 62; Y++) {
+      const sp = Math.round(3 + (Y - 44) * 0.35);
+      R(x, 42 - sp - 1, Y, 1, 1, '#9aa0a8'); R(x, 42 + sp, Y, 1, 1, '#9aa0a8');
+      if (Y % 3 === 0) R(x, 42 - sp - 2, Y, sp * 2 + 4, 1, Y < 50 ? '#3a2a1c' : P.woodD);
+    }
+    // деревянная рама
+    R(x, 27, 30, 4, 32, P.wood); R(x, 27, 30, 1, 32, P.woodL); R(x, 30, 30, 1, 32, P.woodD);
+    R(x, 53, 30, 4, 32, P.wood); R(x, 53, 30, 1, 32, P.woodL); R(x, 56, 30, 1, 32, P.woodD);
+    R(x, 24, 26, 36, 5, P.wood); R(x, 24, 26, 36, 1, P.woodL); R(x, 24, 30, 36, 1, P.woodDD);
+    R(x, 29, 27, 2, 2, P.woodDD); R(x, 53, 27, 2, 2, P.woodDD);
+    // фонарь
+    R(x, 59, 31, 1, 3, P.ol); R(x, 57, 34, 5, 6, P.ol); R(x, 58, 35, 3, 4, P.yellowL); R(x, 58, 35, 1, 1, P.white);
+    // табличка
+    R(x, 8, 40, 2, 14, P.woodD); R(x, 3, 33, 14, 9, P.wood); R(x, 3, 33, 14, 1, P.woodL); R(x, 3, 41, 14, 1, P.woodDD);
+    R(x, 6, 36, 2, 2, '#d9733a'); R(x, 9, 37, 2, 2, P.yellow); R(x, 12, 36, 2, 2, '#c9d6e3');
+    CV.spr.caveEntrance = outline(c);
+
+    // обменник: задняя стенка (за продавцом) и прилавок с навесом
+    [c, x] = mk(56, 48);
+    R(x, 7, 14, 42, 22, P.woodD);
+    for (let X = 7; X < 49; X += 5) R(x, X, 14, 1, 22, P.woodDD);
+    R(x, 7, 22, 42, 2, P.wood);
+    const jars = ['#d9733a', '#b8a08a', '#c9d6e3', P.yellow, P.teal];
+    jars.forEach((col, i) => { const X = 10 + i * 8; R(x, X, 17, 5, 5, P.ol); R(x, X + 1, 18, 3, 4, col); R(x, X + 1, 18, 1, 1, P.white); });
+    CV.spr.kioskBack = outline(c);
+    [c, x] = mk(56, 48);
+    R(x, 4, 8, 3, 32, P.wood); R(x, 4, 8, 1, 32, P.woodL); R(x, 49, 8, 3, 32, P.wood); R(x, 51, 8, 1, 32, P.woodD);
+    for (let X = 1; X < 55; X++) {
+      const band = Math.floor((X - 1) / 6) % 2, col = band ? P.cream : P.teal, colD = band ? P.wallD : P.tealD;
+      R(x, X, 1, 1, 9, col); R(x, X, 1, 1, 1, band ? P.white : P.tealL); R(x, X, 9, 1, 1, colD);
+      const sc = (X - 1) % 6; if (sc > 0 && sc < 5) R(x, X, 10, 1, sc === 1 || sc === 4 ? 1 : 2, col);
+    }
+    // прилавок
+    R(x, 2, 30, 52, 16, P.wood);
+    for (let X = 2; X < 54; X += 6) R(x, X, 33, 1, 13, P.woodD);
+    R(x, 1, 28, 54, 3, P.woodL); R(x, 1, 30, 54, 1, P.woodD); R(x, 2, 45, 52, 1, P.woodDD);
+    // весы
+    R(x, 11, 19, 1, 9, '#6c6055'); R(x, 6, 19, 11, 1, '#6c6055'); R(x, 9, 27, 5, 1, '#6c6055');
+    R(x, 4, 21, 5, 2, P.yellowD); R(x, 4, 20, 5, 1, '#d9733a'); R(x, 14, 21, 5, 2, P.yellowD); R(x, 15, 20, 3, 1, P.yellow);
+    // монета на вывеске
+    R(x, 21, 34, 14, 10, P.cream); R(x, 21, 34, 14, 1, P.white);
+    x.drawImage(CV.icons.coin, 20, 32);
+    // мешочек с монетами
+    R(x, 40, 22, 7, 6, '#b88a52'); R(x, 41, 21, 5, 1, '#8a6436'); R(x, 42, 20, 3, 1, P.yellow);
+    CV.spr.kioskFront = outline(c);
+  })();
+
+  /* ---------- шахта изнутри: руда, лестницы, вагонетка ---------- */
+  (function () {
+    const ORE = {
+      coal: ['#1c1a1e', '#4a4650'], copper: ['#d9733a', '#f2a066'], iron: ['#b8a08a', '#efe3d2'],
+      silver: ['#c9d6e3', '#ffffff'], gold: [P.yellow, P.yellowL], gem: [P.teal, P.tealL], diamond: ['#8fe0ff', '#ffffff'],
+    };
+    CV.spr.ore = {};
+    let seed = 3;
+    for (const k in ORE) {
+      const [c, x] = mk(18, 16);
+      const r = rng(seed += 7);
+      const [oc, oh] = ORE[k];
+      for (let Y = 2; Y < 15; Y++) for (let X = 1; X < 17; X++) {
+        const d = ((X - 8.5) / 7.6) ** 2 + ((Y - 9) / 6) ** 2;
+        if (d > 1) continue;
+        const t = ((X - 8.5) * 0.5 + (Y - 7) * 0.9) / 6 + (r() - 0.5) * 0.35;
+        R(x, X, Y, 1, 1, t < -0.45 ? '#a2968a' : t < 0.3 ? '#837769' : '#625850');
+      }
+      const spots = k === 'diamond' || k === 'gem' ? [[5, 6], [10, 5], [8, 10], [12, 9]] : [[4, 7], [9, 5], [12, 8], [7, 10], [11, 12], [4, 11]];
+      for (const [a, b] of spots) {
+        if (k === 'diamond' || k === 'gem') { R(x, a, b - 1, 2, 4, oc); R(x, a - 1, b, 4, 2, oc); R(x, a, b - 1, 1, 1, oh); }
+        else { R(x, a, b, 2, 2, oc); R(x, a, b, 1, 1, oh); }
+      }
+      CV.spr.ore[k] = outline(c);
+    }
+    // трещины (стадии добычи)
+    CV.spr.crack = [1, 2].map(n => {
+      const [c, x] = mk(18, 16);
+      const C = '#2a2230';
+      R(x, 8, 4, 1, 3, C); R(x, 9, 7, 1, 2, C); R(x, 7, 9, 1, 2, C); R(x, 10, 6, 2, 1, C);
+      if (n > 1) { R(x, 4, 8, 3, 1, C); R(x, 3, 9, 1, 2, C); R(x, 12, 10, 1, 3, C); R(x, 13, 9, 1, 1, C); R(x, 6, 11, 1, 2, C); }
+      return c;
+    });
+    // лестница наверх
+    let [c, x] = mk(20, 34);
+    R(x, 3, 0, 3, 34, P.wood); R(x, 3, 0, 1, 34, P.woodL); R(x, 14, 0, 3, 34, P.wood); R(x, 16, 0, 1, 34, P.woodD);
+    for (let Y = 3; Y < 34; Y += 5) { R(x, 6, Y, 8, 2, P.woodL); R(x, 6, Y + 1, 8, 1, P.woodD); }
+    CV.spr.ladderUp = outline(c);
+    // спуск вниз: тёмная дыра, торчит лестница
+    [c, x] = mk(30, 22);
+    for (let Y = 4; Y < 22; Y++) for (let X = 1; X < 29; X++) {
+      const d = ((X - 14.5) / 13.5) ** 2 + ((Y - 13) / 8.5) ** 2;
+      if (d <= 1) R(x, X, Y, 1, 1, d > 0.72 ? (Y < 12 ? '#5e554d' : '#837769') : d > 0.5 ? '#120d16' : '#060409');
+    }
+    R(x, 9, 0, 2, 16, P.wood); R(x, 18, 0, 2, 16, P.wood); R(x, 9, 0, 1, 16, P.woodL);
+    for (let Y = 2; Y < 16; Y += 4) R(x, 11, Y, 7, 1, P.woodL);
+    CV.spr.hole = outline(c);
+    // вагонетка
+    [c, x] = mk(26, 20);
+    R(x, 2, 5, 22, 10, '#6e7480'); R(x, 2, 5, 22, 2, '#9aa0a8'); R(x, 3, 14, 20, 1, '#4a4f58');
+    for (let X = 6; X < 22; X += 6) R(x, X, 7, 1, 7, '#4a4f58');
+    R(x, 4, 2, 6, 4, '#d9733a'); R(x, 9, 1, 6, 5, '#1c1a1e'); R(x, 15, 2, 6, 4, '#b8a08a'); R(x, 10, 2, 2, 1, '#4a4650');
+    R(x, 5, 15, 4, 4, '#2a2a30'); R(x, 17, 15, 4, 4, '#2a2a30'); R(x, 6, 16, 1, 1, '#9aa0a8'); R(x, 18, 16, 1, 1, '#9aa0a8');
+    CV.spr.cart = outline(c);
+    // настенный факел (пламя рисуется отдельно)
+    [c, x] = mk(8, 14);
+    R(x, 3, 5, 2, 8, P.woodD); R(x, 2, 4, 4, 2, '#4a4f58');
+    CV.spr.torch = outline(c);
+  })();
+
   /* ---------- фонтан с ракетой ---------- */
   (function () {
     const [c, x] = mk(58, 52);
@@ -472,6 +621,7 @@
     erlan: { hair: '#1f1712', hairL: '#3a2c22', hairD: '#0e0a07', shirt: P.teal, shirtD: P.tealD, shirtL: P.tealL, pants: '#3a3f4f', boots: '#2a1a10' },
     daniyar: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#7cb342', shirtD: '#5a8f2a', shirtL: '#9ccf62', pants: '#3a3f4f', boots: '#2a1a10' },
     aigerim: { hair: '#1f1410', hairL: '#3a281c', hairD: '#0e0906', shirt: P.blue, shirtD: P.blueD, shirtL: '#79a6e6', pants: '#4a3a5a', boots: '#3d2414', long: true },
+    trader: { hair: '#4a4a4a', hairL: '#6a6a6a', hairD: '#2e2e2e', shirt: '#b88a52', shirtD: '#8a6436', shirtL: '#d2a874', pants: '#3a3f4f', boots: '#2a1a10' },
     asel: { hair: '#8a4a26', hairL: '#a8643a', hairD: '#63331a', shirt: P.pink, shirtD: P.pinkD, shirtL: P.pinkL, pants: '#46508a', boots: '#4a2c16', long: true },
   };
   CV.chars = {};

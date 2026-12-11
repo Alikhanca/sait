@@ -17,14 +17,53 @@
   CV.ITEMS = {
     seed: { name: 'Семя идеи', desc: 'Посади на грядку в саду и полей, решив задачу. Вырастет компонент.' },
     can: { name: 'Лейка', desc: 'Полей посаженную идею. Чтобы она выросла, ответь на вопрос по фронтенду.', icon: 'drop' },
-    pickaxe: { name: 'Кирка', desc: 'Разбивает камни на тропинках. Иногда внутри монеты, а иногда кристалл.' },
+    pickaxe: {
+      get name() { return CV.PICKS[CV.pickLevel()].n; },
+      get desc() { const p = CV.PICKS[CV.pickLevel()]; return 'Разбивает камни на тропинках и добывает руду в шахте. ' + p.d; },
+    },
     book: { name: 'Конспект CS50', desc: 'Пузырьковая сортировка: сравнивай соседей и меняй местами, если левый больше. Повторяй, пока есть обмены.' },
     sunflower: { name: 'Компонент', desc: 'Выросший подсолнух-компонент. Три таких — готовый фронтенд-проект.' },
     phone: { name: 'Прототип', desc: 'Собранное в мастерской мобильное приложение. Покажи его на Demo Day!' },
     chest: { name: 'Сервер', desc: 'Починенный сервер из шахты. Отвечает 200 OK.' },
-    gem: { name: 'Кристалл', desc: 'Редкая находка из камня. Продаётся за 25 монет у сундука в саду.' },
+    gem: { name: 'Кристалл', desc: 'Редкая находка из камня и из шахты. В обменнике у шахты дают 30 монет, в сундуке сада — 25.' },
+    coal: { name: 'Уголь', desc: 'Самая частая находка на первом ярусе шахты. Обменник даёт 3 монеты.' },
+    copper: { name: 'Медная руда', desc: 'Рыжие прожилки в камне. Обменник даёт 6 монет. Нужна для железной кирки.' },
+    iron: { name: 'Железная руда', desc: 'Крепкая руда. Обменник даёт 10 монет. Нужна для золотой кирки.' },
+    silver: { name: 'Серебро', desc: 'Встречается со второго яруса. Обменник даёт 18 монет.' },
+    gold: { name: 'Золото', desc: 'Блестит даже в темноте. Обменник даёт 30 монет. Нужно для алмазной кирки.' },
+    diamond: { name: 'Алмаз', desc: 'Редкость с самого дна шахты. Обменник даёт 75 монет.' },
   };
-  CV.itemIcon = id => (CV.ITEMS[id] && CV.ITEMS[id].icon) || id;
+  CV.itemIcon = id => (id === 'pickaxe' && CV.pickLevel() ? 'pickaxe' + CV.pickLevel() : (CV.ITEMS[id] && CV.ITEMS[id].icon) || id);
+
+  /* ---------- шахта: руды, цены обменника, кирки ---------- */
+  // h — сколько ударов простой киркой, p — цена в обменнике
+  CV.ORES = {
+    coal: { h: 1, p: 3 }, copper: { h: 2, p: 6 }, iron: { h: 2, p: 10 }, silver: { h: 3, p: 18 },
+    gem: { h: 3, p: 30 }, gold: { h: 3, p: 30 }, diamond: { h: 4, p: 75 },
+  };
+  // шансы руды на каждом ярусе (в процентах)
+  CV.FLOORS = [
+    null,
+    { n: 'Ярус 1 · Угольный', need: 0, mix: { coal: 46, copper: 34, iron: 15, gem: 5 } },
+    { n: 'Ярус 2 · Серебряный', need: 1, mix: { copper: 22, iron: 33, silver: 27, gold: 12, gem: 6 } },
+    { n: 'Ярус 3 · Алмазный', need: 2, mix: { iron: 18, silver: 28, gold: 30, gem: 14, diamond: 10 } },
+  ];
+  CV.PICKS = [
+    { n: 'Кирка', d: 'Простая: открывает первый ярус шахты.' },
+    { n: 'Железная кирка', d: 'Бьёт сильнее и открывает второй ярус шахты.', cost: { coins: 100, copper: 5 } },
+    { n: 'Золотая кирка', d: 'Ещё сильнее и открывает третий ярус шахты.', cost: { coins: 250, iron: 6, silver: 3 } },
+    { n: 'Алмазная кирка', d: 'Раскалывает любую руду с одного-двух ударов и тратит меньше энергии.', cost: { coins: 500, gold: 5, diamond: 1 } },
+  ];
+  CV.mineState = function () {
+    const s = CV.state;
+    s.mine = s.mine || { pick: 0, day: 0, mined: {}, ores: 0, sold: 0, earned: 0, deep: 1 };
+    if (s.mine.day !== s.day) { s.mine.day = s.day; s.mine.mined = {}; } // за ночь руда нарастает заново
+    return s.mine;
+  };
+  CV.pickLevel = () => (CV.state && CV.state.mine && CV.state.mine.pick) || 0;
+  // спрос дня: одна руда сегодня стоит в полтора раза дороже
+  CV.hotOre = () => { const k = ['copper', 'iron', 'silver', 'gold', 'coal']; return k[(CV.state.day * 7 + 3) % k.length]; };
+  CV.orePrice = id => Math.round(CV.ORES[id].p * (CV.hotOre() === id ? 1.5 : 1));
 
   CV.settings = Object.assign({ sound: true, touch: 'auto' }, JSON.parse(localStorage.getItem(SET) || '{}'));
   CV.saveSettings = () => localStorage.setItem(SET, JSON.stringify(CV.settings));
@@ -46,6 +85,7 @@
       code: {}, codeLevel: 0, gardenCode: '',
       bonus: { qa: 0, sql: 0 }, secret: false,
       ach: {}, pet: false, petDay: 0, petCount: 0,
+      mine: { pick: 0, day: 1, mined: {}, ores: 0, sold: 0, earned: 0, deep: 1 },
       player: { x: 25 * 16, y: 23 * 16, dir: 0 },
       played: 0,
     };
@@ -132,6 +172,8 @@
       { t: 'Найди баги в Лаборатории тестов', d: CV.bonus().qa > 0, extra: true },
       { t: 'Напиши SQL-запрос в Офисе аналитики', d: CV.bonus().sql > 0, extra: true },
       { t: 'Найди тайник в лесу', d: !!s.secret, extra: true },
+      { t: 'Добудь руду в шахте и продай в обменнике', d: !!(s.mine && s.mine.sold), extra: true },
+      { t: 'Спустись на третий ярус шахты', d: !!(s.mine && s.mine.deep >= 3), extra: true },
     ];
   };
 
@@ -149,6 +191,9 @@
     { id: 'friends', icon: 'phone', n: 'Душа компании', d: 'Поговори со всеми шестью менторами', t: s => MENTORS.every(k => s.talked[k]) },
     { id: 'rich', icon: 'coin', n: 'Копилка', d: 'Накопи 300 монет', t: s => s.coins >= 300 },
     { id: 'cat', icon: 'cat', n: 'Лучший друг', d: 'Погладь котика Байта в пять разных дней', t: s => (s.petCount || 0) >= 5 },
+    { id: 'digger', icon: 'iron', n: 'Горняк', d: 'Добудь 50 кусков руды в шахте', t: s => !!s.mine && s.mine.ores >= 50 },
+    { id: 'trader', icon: 'gold', n: 'Торговец', d: 'Заработай 500 монет в обменнике', t: s => !!s.mine && s.mine.earned >= 500 },
+    { id: 'diamond', icon: 'pickaxe3', n: 'Алмазная кирка', d: 'Купи лучшую кирку в обменнике', t: s => !!s.mine && s.mine.pick >= 3 },
     { id: 'demo', icon: 'rocket', n: 'Выпускник', d: 'Выступи на Demo Day', t: s => s.demoDone },
     { id: 'year', icon: 'gem', n: 'Круглый год', d: 'Доживи в долине до зимы', t: s => s.day >= 22 },
   ];

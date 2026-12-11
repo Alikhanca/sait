@@ -463,3 +463,35 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
   .hud-season { font-size: 7px; margin-top: 6px; }
   .badge-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 }
+
+/* ---------- обменник у шахты ---------- */
+.modal.exch { width: min(94vw, 880px); max-width: none; max-height: 94vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+.exch-head { display: flex; gap: 14px; align-items: center; }
+.exch-head .portrait { width: 84px; height: 84px; } .exch-head .portrait img { width: 82px; height: 82px; }
+.exch-head h3 { margin: 0 0 6px; }
+.exch-say { margin: 0; font-size: 14px; }
+.exch-body { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; }
+.exch-side { display: flex; flex-direction: column; gap: 10px; }
+.exch-list { display: flex; flex-direction: column; gap: 4px; }
+.exch-row { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; gap: 10px; padding: 3px 8px; border: 2px solid var(--ol); background: var(--cream, #fff4d6); }
+.exch-row.empty { opacity: .55; }
+.exch-row .nm { font-weight: 800; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.exch-row .nm small {  font-weight: 700; opacity: .7; font-size: 12px; }
+.exch-row .pr { font-size: 10px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.exch-row .btn { padding: 8px 10px; font-size: 9px; }
+.tag.hot { background: #e9533a; font-size: 7px; padding: 3px 4px; }
+.exch-pick { border: 3px dashed #b07a4a; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.exch-pick .t { font-size: 11px; display: flex; align-items: center; gap: 6px; }
+.exch-pick p { margin: 0; font-size: 14px; }
+.exch-cost { display: flex; flex-wrap: wrap; gap: 6px 14px; font-weight: 800; font-size: 14px; }
+.exch-cost span { display: flex; align-items: center; gap: 4px; }
+.exch-cost .no { color: #c24470; }
+.exch-cost .ok { color: #3f7f2a; }
+@media (max-width: 760px) { .exch-body { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .modal.exch { padding: 14px; gap: 8px; }
+  .exch-head .portrait { width: 60px; height: 60px; } .exch-head .portrait img { width: 58px; height: 58px; }
+  .exch-say { font-size: 12px; }
+  .exch-row { grid-template-columns: 22px 1fr auto auto; gap: 6px; padding: 4px 6px; }
+  .exch-row .nm { font-size: 12px; }
+}
