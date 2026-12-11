@@ -195,7 +195,8 @@
   }
   // кто стоит на пути: игрок или другой житель (если уже касаемся и отходим — не мешает)
   function blocker(v, ax, ay, pl) {
-    for (const o of pl ? [pl, ...vs] : vs) {
+    // менторы тоже ходят у своих домов — их обходим так же, как жителей
+    for (const o of (pl ? [pl, ...vs] : vs).concat(CV.village.bodies || [])) {
       if (o === v || o.inside || (o !== pl && v.ghostT > 0)) continue;
       if (CV.bodyBlocks(v.x, v.y, ax, ay, o)) return o;
     }

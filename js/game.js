@@ -45,7 +45,58 @@
     { id: 'aigerim', name: 'Ментор Айгерим', tag: 'data', x: 274, y: 696, bg: '#cfdcf5' },
     { id: 'timur', name: 'Капитан Тимур', tag: 'git', x: 1032, y: 316, bg: '#d4e6f5' },
   ];
-  NPCS.forEach(n => { n.dir = 0; W.solids.push({ x: n.x - 6, y: n.y - 5, w: 12, h: 6 }); });
+  // менторы не стоят столбом: у каждого своё дело, и он переходит между 2–3 местами у своего дома
+  const JOBS = {
+    aidar: { act: 'read', face: 0 },      // CS50 — читает конспект и листает страницы
+    madina: { act: 'paint', face: 2 },    // Frontend — собирает макет сайта на мольберте
+    erlan: { act: 'laptop', face: 0 },    // Backend — пишет код на ноутбуке, сервер отвечает «200»
+    asel: { act: 'phone', face: 0 },      // Mobile — тестирует приложение на телефоне
+    daniyar: { act: 'bug', face: 0 },     // QA — ловит жука с лупой
+    aigerim: { act: 'chart', face: 0 },   // Data — рисует график на планшете
+    timur: { act: 'scope', face: 2 },     // Git-капитан — смотрит на море в подзорную трубу
+  };
+  const npcFree = (x, y) => !W.blocked(x - 5, y - 4, x + 5, y + 1);
+  const lineFree = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2); for (let i = 1; i <= n; i++) if (!npcFree(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
+  NPCS.forEach((n, k) => {
+    n.dir = 0; n.anim = 0; n.moving = false;
+    n.home = { x: n.x, y: n.y };
+    n.pts = [{ x: n.x, y: n.y }];
+    for (const [ox, oy] of [[-30, 6], [30, 6], [-22, 16], [22, 16], [0, 20], [-40, 0], [40, 0], [-16, 26], [16, 26]]) {
+      if (n.pts.length >= 3) break;
+      const x = n.x + ox, y = n.y + oy;
+      if (npcFree(x, y) && lineFree(n.x, n.y, x, y) && n.pts.every(p => Math.hypot(p.x - x, p.y - y) > 20)) n.pts.push({ x, y });
+    }
+    n.job = JOBS[n.id]; n.act = n.job.act; n.dir = n.job.face;
+    n.pi = 0; n.goal = null; n.t = 4 + k * 1.3; n.look = 0;
+  });
+  CV.village.bodies = NPCS;
+  function mentorTick(n, dt, night) {
+    n.moving = false;
+    const d = Math.hypot(pl.x - n.x, pl.y - n.y);
+    if (d < 40) { // подошёл игрок — отвлекается и смотрит на него
+      n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
+      n.busy = true; return;
+    }
+    if (n.busy && d > 56) { n.busy = false; if (!n.goal) n.dir = n.act ? n.job.face : 0; }
+    if (n.busy) return;
+    if (n.goal) {
+      const dx = n.goal.x - n.x, dy = n.goal.y - n.y, L = Math.hypot(dx, dy);
+      if (L < 1) { n.x = n.goal.x; n.y = n.goal.y; n.goal = null; n.act = night && n.id !== 'timur' ? '' : n.job.act; n.dir = n.act ? n.job.face : 0; n.t = 6 + Math.random() * 7; return; }
+      const sp = Math.min(L, 24 * dt), nx = n.x + dx / L * sp, ny = n.y + dy / L * sp;
+      const others = [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS];
+      if (others.some(o => o !== n && CV.bodyBlocks(n.x, n.y, nx, ny, o)) || !npcFree(nx, ny)) { n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); return; } // подождём, пока пройдут
+      n.x = nx; n.y = ny; n.moving = true; n.anim += dt * 6;
+      n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      return;
+    }
+    n.t -= dt;
+    if (!n.act) { n.look -= dt; if (n.look <= 0) { n.look = 1.2 + Math.random() * 1.5; n.dir = [0, 0, 1, 2][Math.floor(Math.random() * 4)]; } } // вечером просто стоит у дома и оглядывается
+    if (n.t > 0) return;
+    // вечером все, кроме капитана со звёздами, возвращаются к своему дому
+    const next = night ? 0 : n.pts.length > 1 ? (n.pi + 1 + Math.floor(Math.random() * (n.pts.length - 1))) % n.pts.length : 0;
+    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) { n.t = 5; n.act = night && n.id !== 'timur' ? '' : n.job.act; return; }
+    n.pi = next; n.goal = n.pts[next]; n.act = '';
+  }
 
   /* ---------- ввод ---------- */
   const keys = new Set();
@@ -672,7 +723,7 @@
         const mx = dx * sp * dt, my = dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
-        const bl = cave || home ? [] : area ? area.walkers || [] : CV.village.list.filter(v => !v.inside);
+        const bl = cave || home ? [] : area ? area.walkers || [] : CV.village.list.filter(v => !v.inside).concat(NPCS);
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
@@ -709,11 +760,8 @@
       }
       CV.village.update(dt, s.minutes, !cave && !home && !area ? pl : null);
       target = findTarget();
-      for (const n of NPCS) {
-        const d = Math.hypot(pl.x - n.x, pl.y - n.y);
-        if (d < 40) n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
-        else if (d > 60) n.dir = 0;
-      }
+      const night = s.minutes >= 19.5 * 60 || s.minutes < 7 * 60;
+      for (const n of NPCS) mentorTick(n, dt, night);
     }
     if (mode === 'menu') updateMenu(dt);
     for (const f of floats) f.t += dt;
@@ -904,7 +952,8 @@
       else if (o.ore) drawOre();
       else if (o.npc) {
         const n = o.npc;
-        drawChar(CV.chars[n.id], n.x, n.y, n.dir, false, 0);
+        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
+        if (!n.moving && !n.busy) drawMentorJob(n);
         const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
         if (need) {
           const by = Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5), bx = Math.round(n.x - cam.x);
@@ -1426,6 +1475,77 @@
       px(-2, -22, 5, 4, P.white); px(-2, -22, 5, 1, P.stoneD);
     }
   }
+  /* ---------- менторы за работой ---------- */
+  function drawMentorJob(n) {
+    if (!n.act) return;
+    const X = Math.round(n.x - cam.x), Y = Math.round(n.y - cam.y);
+    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const k = n.x * 0.013; // у каждого свой ритм
+    if (n.act === 'read') {
+      // раскрытая книга в руках, строчки, иногда переворачивается страница
+      const ph = (time * 0.33 + k) % 1;
+      px(-7, -15, 14, 7, P.ol); px(-6, -14, 6, 5, P.white); px(1, -14, 5, 5, '#f4ecd8'); px(0, -14, 1, 5, P.purple);
+      for (let i = 0; i < 3; i++) { px(-5, -13 + i * 2, 4, 1, '#b9b2c8'); px(2, -13 + i * 2, 3, 1, '#b9b2c8'); }
+      if (ph > 0.85) { const t = (ph - 0.85) / 0.15, w = Math.max(1, Math.round(5 * (1 - Math.abs(t * 2 - 1)))); px(t < 0.5 ? 1 : 1 - w, -15, w, 5, P.white); }
+      if (ph > 0.4 && ph < 0.55) { px(4, -31, 3, 3, P.ol); px(5, -30, 1, 1, P.yellow); } // мысль: «ага!»
+    } else if (n.act === 'laptop') {
+      // ноутбук в руках (ниже лица): на экране бегут строки кода, иногда сверху всплывает «200»
+      px(-6, -15, 12, 7, P.ol); px(-5, -14, 10, 5, '#1d2433');
+      const off = Math.floor(time * 3 + k * 10);
+      const C = ['#7ad7ff', '#f2c94c', '#9be38a', '#ff8fb1', '#c8b6ff'];
+      for (let i = 0; i < 2; i++) { const r = off + i; px(-4 + (r % 2), -13 + i * 2, 2 + ((r * 7) % 5), 1, C[r % 5]); }
+      if (Math.floor(time * 2) % 2) px(-4 + ((off + 1) % 2) + 2 + (((off + 1) * 7) % 5), -11, 1, 1, P.white); // курсор
+      px(-7, -8, 14, 2, P.ol); px(-6, -8, 12, 1, '#b8bcc6');
+      const ph = (time * 0.25 + k) % 1;
+      if (ph > 0.75) { const up = Math.round((ph - 0.75) * 40); lx.globalAlpha = 1 - (ph - 0.75) * 4; px(-6, -34 - up, 13, 7, P.ol); px(-5, -33 - up, 11, 5, '#3d8a2a'); px(-4, -31 - up, 9, 1, '#d6ffcf'); lx.globalAlpha = 1; }
+    } else if (n.act === 'phone') {
+      // телефон: экран меняет цвет (листает), иногда вылетает сердечко-лайк
+      const scr = ['#7ad7ff', '#ffd27a', '#ff9ec7', '#9be38a'][Math.floor(time * 0.8 + k) % 4];
+      const bob = Math.floor(time * 3 + k) % 4 === 0 ? 1 : 0;
+      px(4, -17 + bob, 6, 9, P.ol); px(5, -16 + bob, 4, 6, scr); px(5, -16 + bob, 4, 1, P.white); px(6, -9 + bob, 2, 1, '#888');
+      const ph = (time * 0.4 + k) % 1;
+      if (ph > 0.7) {
+        const t = (ph - 0.7) / 0.3, hx = 7 + Math.round(Math.sin(t * 6) * 2), hy = -20 - Math.round(t * 14);
+        lx.globalAlpha = 1 - t; px(hx - 2, hy, 2, 2, P.pink); px(hx + 1, hy, 2, 2, P.pink); px(hx - 2, hy + 1, 5, 2, P.pink); px(hx - 1, hy + 3, 3, 1, P.pink); px(hx, hy + 4, 1, 1, P.pink); lx.globalAlpha = 1;
+      }
+    } else if (n.act === 'bug') {
+      // жук бегает кругами у ног, тестировщик водит за ним лупой; иногда ловит — зелёная галочка
+      const ph = (time * 0.2 + k) % 1, caught = ph > 0.85;
+      const a = time * 2.2 + k * 5, bx = Math.round(Math.cos(a) * 9), by = 4 + Math.round(Math.sin(a) * 3);
+      if (!caught) { px(bx - 2, by - 1, 4, 3, P.ol); px(bx - 1, by - 1, 2, 2, '#c0392b'); px(bx - 1, by - 1, 1, 1, '#ff8a7a'); px(bx + (Math.cos(a + 1.6) > 0 ? 2 : -3), by, 1, 1, P.ol); }
+      const lx0 = Math.round(bx * 0.6), ly0 = -8 + Math.round(by * 0.3);
+      px(lx0 + 3, ly0 + 3, 1, 1, P.woodD); px(lx0 + 4, ly0 + 4, 2, 2, P.woodD); px(4, -12, 2, 2, P.woodD);
+      px(lx0 - 3, ly0 - 3, 7, 7, P.ol); px(lx0 - 2, ly0 - 2, 5, 5, '#bfe6ff'); px(lx0 - 2, ly0 - 2, 2, 1, P.white);
+      if (caught) { const t = (ph - 0.85) / 0.15; px(-3, -34 - Math.round(t * 6), 2, 2, '#3d8a2a'); px(-1, -33 - Math.round(t * 6), 2, 2, '#3d8a2a'); px(1, -35 - Math.round(t * 6), 2, 2, '#3d8a2a'); px(3, -37 - Math.round(t * 6), 2, 2, '#3d8a2a'); }
+    } else if (n.act === 'chart') {
+      // планшет с графиком (ниже лица): столбики растут, карандаш постукивает
+      px(-6, -15, 12, 10, P.ol); px(-5, -14, 10, 8, P.white); px(-5, -14, 10, 1, '#5f8ad6');
+      const H = [2, 4, 3, 5];
+      for (let i = 0; i < 4; i++) { const h = Math.max(1, Math.round(H[i] * (0.55 + 0.45 * Math.sin(time * 0.9 + i * 1.3 + k)))); px(-4 + i * 2, -7 - h, 1, h, ['#5f8ad6', '#3d8a2a', P.orange, P.purple][i]); }
+      const tap = Math.floor(time * 4 + k) % 2;
+      px(6, -14 + tap, 1, 6, P.yellowD); px(6, -8 + tap, 1, 1, P.ol);
+    } else if (n.act === 'scope') {
+      // подзорная труба на море; ночью — на звёзды
+      const up = CV.state.minutes >= 19.5 * 60 ? -4 : 0, sgn = n.dir === 1 ? -1 : 1;
+      for (let i = 0; i < 12; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -21 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 4 : 3, P.ol);
+      for (let i = 0; i < 11; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -20 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 2 : 1, i > 7 ? P.yellowD : '#b07a4a');
+      if (Math.floor(time * 0.5 + k) % 3 === 0) { px(sgn * 18 - (sgn > 0 ? 0 : 1), -23 + up, 1, 1, P.white); }
+    } else if (n.act === 'paint') {
+      // мольберт сбоку: на холсте по кусочку собирается макет страницы, потом начинается новый
+      const sgn = n.dir === 1 ? -1 : 1, ex = sgn > 0 ? 9 : -23;
+      px(ex + 2, -6, 1, 7, P.woodD); px(ex + 11, -6, 1, 7, P.woodD); px(ex + 6, -4, 2, 5, P.woodD);
+      px(ex, -26, 14, 20, P.ol); px(ex + 1, -25, 12, 18, P.white);
+      const steps = Math.floor(((time * 0.5 + k) % 6)); // 0..5
+      if (steps >= 1) px(ex + 1, -25, 12, 3, P.orange);                              // шапка
+      if (steps >= 2) { px(ex + 2, -21, 5, 5, '#7ad7ff'); }                          // картинка
+      if (steps >= 3) { px(ex + 8, -21, 4, 1, '#888'); px(ex + 8, -19, 3, 1, '#888'); px(ex + 8, -17, 4, 1, '#888'); } // текст
+      if (steps >= 4) px(ex + 3, -14, 8, 3, '#3d8a2a');                              // кнопка
+      if (steps >= 5) px(ex + 1, -9, 12, 2, P.purple);                               // подвал
+      const ph = (time * 3) % 1, bx = sgn > 0 ? 7 : -8;
+      px(bx, -16 - Math.round(Math.sin(ph * Math.PI) * 3), 1, 5, P.woodD); px(bx, -17 - Math.round(Math.sin(ph * Math.PI) * 3), 1, 1, P.pink);
+    }
+  }
+
   /* ---------- твой дом изнутри ---------- */
   function renderHome() {
     const s = CV.state, R = CV.homeRoom, m = s.minutes / 60;
