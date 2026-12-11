@@ -1,10 +1,11 @@
-/* CapEdu Valley — общая таблица лидеров.
-   1) Игра открыта как артефакт Claude — база артефакта (db).
-   2) Игра на GitHub Pages и в js/config.js заданы url и key Supabase — база Supabase.
-   3) Иначе (файл с диска, ключей нет) таблица остаётся локальной. */
+/* CapEdu Valley — аккаунты и общая таблица лидеров.
+   1) Игра открыта как артефакт Claude — база артефакта (db), аккаунт = аккаунт Claude.
+   2) Игра на GitHub Pages и в js/config.js заданы url и key Supabase — аккаунты с ником и паролем.
+   3) Иначе (файл с диска, ключей нет) всё остаётся на этом устройстве.
+   Ник у каждого аккаунта свой: второй аккаунт с таким же ником создать нельзя. */
 (function () {
   const CV = window.CV;
-  const net = (CV.net = { ready: false, rows: [], uid: null, listeners: [], hackReady: false, hackRows: [], ghostRows: [] });
+  const net = (CV.net = { mode: 'local', ready: false, rows: [], uid: null, acc: null, canLogin: false, listeners: [], hackReady: false, hackRows: [], ghostRows: [] });
   let db = null;
 
   const clean = d => {
@@ -26,20 +27,78 @@
     return { id, nick: x.nick.trim().slice(0, 16) || 'Игрок', levels };
   }
 
+  /* ---------- ник: те же правила, что в supabase/accounts.sql ---------- */
+  net.normNick = n => String(n || '').trim().replace(/\s+/g, ' ');
+  // ключ уникальности: без регистра, похожие кириллические буквы приравнены к латинским (А/A, К/K, О/O …)
+  const FROM = 'аеорсхувкмнтіёһ', TO = 'aeopcxybkmhtieh';
+  net.nickKey = n => [...net.normNick(n).toLowerCase()].map(c => { const i = FROM.indexOf(c); return i < 0 ? c : TO[i]; }).join('');
+  const RESERVED = ['ментор', 'mentor', 'капитан', 'аким', 'игрок'].map(net.nickKey);
+  net.nickErr = function (raw) {
+    const n = net.normNick(raw);
+    if (n.length < 2) return 'Ник слишком короткий: нужно хотя бы 2 символа';
+    if (n.length > 14) return 'Ник слишком длинный: не больше 14 символов';
+    if (!/^[A-Za-z0-9А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі _.-]+$/.test(n)) return 'В нике можно буквы, цифры, пробел, точку, _ и -';
+    if (/^[ _.-]|[ _.-]$/.test(n)) return 'Ник не может начинаться или заканчиваться знаком';
+    const k = net.nickKey(n);
+    if (RESERVED.some(r => k.startsWith(r)) || k === net.nickKey('ты')) return 'Этот ник занят игрой, выбери другой';
+    return '';
+  };
+
+  /* ---------- прогресс в аккаунте: отправка не чаще раза в 15 секунд ---------- */
+  function saver(write) {
+    let pend = null, tmr = 0, last = '';
+    const flush = keep => {
+      clearTimeout(tmr); tmr = 0;
+      if (!pend) return Promise.resolve();
+      const body = JSON.stringify(pend); pend = null;
+      if (body === last) return Promise.resolve();
+      last = body;
+      return write(body, keep).catch(() => { last = ''; });
+    };
+    addEventListener('pagehide', () => flush(true));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) flush(true); });
+    return {
+      push(st) { pend = st; if (!tmr) tmr = setTimeout(flush, 15000); },
+      flush, reset() { pend = null; last = ''; clearTimeout(tmr); tmr = 0; },
+    };
+  }
+  // из двух сохранений берётся более позднее; локальное, привязанное к другому аккаунту, не считается
+  function newer(remote, uid) {
+    if (!remote || remote.v !== 1) return null;
+    const local = CV.load();
+    if (local && local.acc === uid && (local.saved || 0) >= (remote.saved || 0)) return null;
+    remote.acc = uid;
+    CV.putSave(remote);
+    return remote;
+  }
+
   /* ---------- Supabase (GitHub Pages) ---------- */
   function supa(cfg) {
+    net.mode = 'supa'; net.canLogin = true;
     const base = cfg.url.replace(/\/+$/, '') + '/rest/v1/';
     // новый publishable-ключ (sb_publishable_…) передаётся только в apikey; старый JWT-ключ — ещё и в Authorization
     const H = { apikey: cfg.key, 'Content-Type': 'application/json' };
     if (!/^sb_publishable_/.test(cfg.key)) H.Authorization = 'Bearer ' + cfg.key;
-    // свой id (виден в таблице, чтобы подсветить «тебя») и секрет (знает только это устройство)
-    const rnd = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
-    let id = localStorage.getItem('cv-net-id'), secret = localStorage.getItem('cv-net-secret');
-    if (!id || !/^[0-9a-f-]{36}$/.test(id)) { id = rnd(); localStorage.setItem('cv-net-id', id); }
-    if (!secret || secret.length < 16) { secret = rnd() + rnd(); localStorage.setItem('cv-net-secret', secret); }
-    net.uid = id;
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+    // аккаунт: id (виден в таблице, чтобы подсветить «тебя») и секрет (выдаёт сервер после входа)
+    let acc = null;
+    try { acc = JSON.parse(localStorage.getItem('cv-acc')); } catch (e) { acc = null; }
+    if (!acc || !UUID.test(acc.id || '') || typeof acc.secret !== 'string' || typeof acc.nick !== 'string') acc = null;
+    const setAcc = a => {
+      acc = a;
+      if (a) localStorage.setItem('cv-acc', JSON.stringify(a)); else localStorage.removeItem('cv-acc');
+      net.acc = a ? { nick: a.nick } : null; net.uid = a ? a.id : null;
+      emit();
+    };
+    net.acc = acc ? { nick: acc.nick } : null; net.uid = acc ? acc.id : null;
+
     const get = async path => { const r = await fetch(base + path, { headers: H, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
-    const rpc = async (fn, body) => { const r = await fetch(base + 'rpc/' + fn, { method: 'POST', headers: H, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return true; };
+    const call = async (fn, body, keepalive) => {
+      const r = await fetch(base + 'rpc/' + fn, { method: 'POST', headers: H, body: JSON.stringify(body), keepalive: !!keepalive });
+      if (!r.ok) throw new Error(r.status);
+      const t = await r.text();
+      return t ? JSON.parse(t) : null;
+    };
     async function pull() {
       try {
         const [sc, hk, gh] = await Promise.all([
@@ -56,11 +115,102 @@
     }
     pull();
     setInterval(() => { if (!document.hidden) pull(); }, 30000);
-    const send = (fn, body) => rpc(fn, Object.assign({ p_id: id, p_secret: secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false);
+
+    const ERR = {
+      taken: 'Этот ник уже занят. Если это твой аккаунт — нажми «Войти»',
+      bad_nick: 'Такой ник нельзя: 2–14 символов, буквы, цифры, пробел, . _ -',
+      bad_pass: 'Пароль: от 4 до 64 символов',
+      wrong: 'Неверный ник или пароль',
+      locked: 'Слишком много неверных паролей. Подожди 5 минут',
+      net: 'Нет связи с сервером. Проверь интернет',
+    };
+    const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep) : Promise.resolve());
+
+    net.register = async function (nick, pass) {
+      const bad = net.nickErr(nick); if (bad) return { err: bad };
+      if (String(pass || '').length < 4) return { err: ERR.bad_pass };
+      // старый id этого устройства: его прежний рекорд перейдёт в новый аккаунт
+      const oid = localStorage.getItem('cv-net-id'), osec = localStorage.getItem('cv-net-secret');
+      try {
+        const r = await call('register', Object.assign({ p_nick: net.normNick(nick), p_pass: String(pass) }, UUID.test(oid || '') && osec ? { p_old_id: oid, p_old_secret: osec } : {}));
+        if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
+        localStorage.removeItem('cv-net-id'); localStorage.removeItem('cv-net-secret');
+        S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick });
+        setTimeout(pull, 300);
+        return { ok: true, nick: r.nick };
+      } catch (e) { return { err: ERR.net }; }
+    };
+    net.login = async function (nick, pass) {
+      if (!net.normNick(nick) || !pass) return { err: ERR.wrong };
+      try {
+        const r = await call('login', { p_nick: net.normNick(nick), p_pass: String(pass) });
+        if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
+        S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick });
+        if (r.save && r.save.v === 1) { r.save.acc = r.id; r.save.name = r.nick; CV.putSave(r.save); }
+        else { const l = CV.load(); if (l && l.acc && l.acc !== r.id) CV.clearSave(); }
+        return { ok: true, nick: r.nick, hasSave: !!(r.save && r.save.v === 1) };
+      } catch (e) { return { err: ERR.net }; }
+    };
+    net.logout = async function () {
+      await S.flush();
+      S.reset(); setAcc(null); CV.clearSave();
+    };
+    net.pushSave = st => { if (acc && st && st.acc === acc.id) S.push(st); };
+    net.flushSave = () => S.flush();
+    // перед «Продолжить»: если на другом устройстве игра ушла дальше — берём то сохранение
+    net.syncSave = async function () {
+      if (!acc) return null;
+      try {
+        const r = await Promise.race([call('load_progress', { p_id: acc.id, p_secret: acc.secret }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
+        if (r && r.err === 'wrong') { setAcc(null); return null; } // аккаунт удалён или секрет устарел
+        if (r && r.ok && r.nick !== acc.nick) setAcc(Object.assign({}, acc, { nick: r.nick }));
+        return r && r.ok ? newer(r.save, acc.id) : null;
+      } catch (e) { return null; }
+    };
+    const send = (fn, body) => acc ? call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false) : Promise.resolve(false);
     net.submit = (nick, score, dir) => send('submit_score', { p_nick: String(nick).slice(0, 16), p_score: Math.round(score), p_dir: String(dir || '') });
     net.hackSubmit = (nick, score, week) => send('submit_hack', { p_nick: String(nick).slice(0, 16), p_score: Math.min(Math.round(score), 1e6), p_week: week });
     net.ghostSubmit = (nick, levels) => send('submit_ghost', { p_nick: String(nick).slice(0, 16), p_levels: JSON.parse(JSON.stringify(levels)) });
+    emit();
   }
+
+  /* ---------- артефакт Claude: аккаунт = аккаунт Claude, ник занимается в players/{uid} ---------- */
+  let S2 = null;
+  async function claudeAcc() {
+    net.mode = 'claude';
+    try {
+      const me = await db.collection('players').doc(net.uid).get();
+      const d = me.exists ? me.data() : null;
+      if (d && typeof d.nick === 'string') net.acc = { nick: d.nick };
+    } catch (e) { /* */ }
+    const saveRef = db.collection('data/users/' + net.uid).doc('save');
+    S2 = saver(body => saveRef.set({ s: body, ts: Date.now() }));
+    net.pushSave = st => { if (st && st.acc === net.uid) S2.push(st); };
+    net.flushSave = () => S2.flush();
+    net.syncSave = async function () {
+      try {
+        const snap = await saveRef.get();
+        if (!snap.exists) return null;
+        return newer(JSON.parse(snap.data().s), net.uid);
+      } catch (e) { return null; }
+    };
+    emit();
+    if (!CV.hasSave()) net.syncSave().then(s => { if (s) emit(); });
+  }
+  // занять ник за этим аккаунтом; если он уже чужой — отказ
+  net.claim = async function (raw) {
+    const bad = net.nickErr(raw); if (bad) return { err: bad };
+    const nick = net.normNick(raw);
+    if (net.mode !== 'claude') return { ok: true, nick };
+    const key = net.nickKey(nick);
+    try {
+      const q = await db.collection('players').where('key', '==', key).limit(5).get();
+      if (q.docs.some(d => d.id !== net.uid)) return { err: 'Этот ник уже занят другим игроком' };
+      await db.collection('players').doc(net.uid).set({ nick, key, ts: Date.now() });
+      net.acc = { nick }; emit();
+      return { ok: true, nick };
+    } catch (e) { return { err: 'Нет связи с базой. Попробуй ещё раз' }; }
+  };
 
   async function init() {
     if (!window.claude || typeof window.claude.use !== 'function') {
@@ -73,6 +223,7 @@
       const user = await window.claude.use('user');
       if (!db || !user) return;
       net.uid = await user.id();
+      claudeAcc();
       const failSafe = setTimeout(() => { /* нет ответа — остаёмся на локальной таблице */ }, 10000);
       db.collection('scores').orderBy('score', 'desc').limit(30).onSnapshot(snap => {
         clearTimeout(failSafe);
@@ -124,6 +275,10 @@
     if (!db || !net.uid) return false;
     try { await db.collection('ghosts').doc(net.uid).set({ nick: String(nick).slice(0, 16), levels: JSON.parse(JSON.stringify(levels)), ts: Date.now() }); return true; } catch (e) { return false; }
   };
+  // без сервера ник проверяется только по правилам, прогресс хранится на устройстве
+  net.pushSave = () => {};
+  net.flushSave = () => Promise.resolve();
+  net.syncSave = () => Promise.resolve(null);
 
   setTimeout(init, 0);
 })();

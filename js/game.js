@@ -612,7 +612,7 @@
     mode = 'menu';
     $('#menu').classList.remove('hidden');
     $('#hud').classList.add('hidden');
-    $('#btn-continue').disabled = !CV.hasSave();
+    refreshMenu();
     updateTouch();
   }
 
@@ -1955,17 +1955,73 @@
   }
 
   /* ---------- кнопки меню ---------- */
-  $('#btn-play').onclick = () => {
-    CV.sfx('click');
-    const go = () => ui.askName(name => startGame(CV.newState(name)));
+  const net = CV.net;
+  // новая игра под ником аккаунта (Pages) или под введённым ником (артефакт, без сервера)
+  const fresh = name => { const s = CV.newState(name); if (net.acc) s.acc = net.uid; startGame(s); };
+  function newGame() {
+    const go = net.mode === 'supa' ? () => fresh(net.acc.nick) : () => ui.askName(fresh);
     if (CV.hasSave()) {
-      const m = ui.open('ask', `<h3 class="px">Новая игра?</h3><p>Текущий прогресс будет удалён.</p>
+      const m = ui.open('ask', `<h3 class="px">Новая игра?</h3><p>Текущий прогресс будет удалён${net.acc ? ' и в аккаунте' : ''}.</p>
         <div class="row2"><button class="btn px" data-n>Отмена</button><button class="btn orange px" data-y>Начать</button></div>`);
       m.el.querySelector('[data-n]').onclick = () => ui.close(m);
       m.el.querySelector('[data-y]').onclick = () => { ui.close(m); CV.clearSave(); go(); };
     } else go();
+  }
+  // прогресс на устройстве, ещё не привязанный к аккаунту, можно забрать в аккаунт
+  function adopt(s) { s.acc = net.uid; s.name = net.acc.nick; startGame(s); }
+  function afterAuth(r) {
+    refreshMenu();
+    if (r.hasSave) { const s = CV.load(); if (s) return startGame(s); }
+    const local = CV.load();
+    if (local && !local.acc) {
+      const m = ui.open('ask', `<h3 class="px">Прогресс на устройстве</h3>
+        <p>Здесь уже есть игра: день ${local.day}, ${local.stars} очков. Перенести её в аккаунт ${CV.esc(net.acc.nick)}?</p>
+        <div class="row2"><button class="btn px" data-n>Начать заново</button><button class="btn orange px" data-y>Перенести</button></div>`, { closable: false });
+      m.el.querySelector('[data-n]').onclick = () => { ui.close(m); CV.clearSave(); fresh(net.acc.nick); };
+      m.el.querySelector('[data-y]').onclick = () => { ui.close(m); adopt(local); };
+      return;
+    }
+    fresh(net.acc.nick);
+  }
+  function refreshMenu() {
+    if (mode !== 'menu') return;
+    const b = $('#btn-account');
+    b.hidden = net.mode !== 'supa';
+    b.textContent = net.acc ? '👤 ' + net.acc.nick : 'Войти';
+    $('#btn-continue').disabled = !CV.hasSave();
+  }
+  net.onChange(refreshMenu);
+
+  $('#btn-play').onclick = () => {
+    CV.sfx('click');
+    if (net.mode === 'supa' && !net.acc) ui.account(afterAuth);
+    else newGame();
   };
-  $('#btn-continue').onclick = () => { const s = CV.load(); if (s) { CV.sfx('click'); startGame(s); } };
+  $('#btn-continue').onclick = async () => {
+    const b = $('#btn-continue');
+    if (b.disabled) return;
+    CV.sfx('click');
+    if (net.acc) { b.disabled = true; await net.syncSave(); b.disabled = false; }
+    const s = CV.load();
+    if (!s) return refreshMenu();
+    if (net.acc && s.acc === net.uid) { s.name = net.acc.nick; return startGame(s); }
+    if (net.mode === 'supa') {
+      if (net.acc) return adopt(s); // сохранение без аккаунта на устройстве вошедшего игрока
+      startGame(s);
+      setTimeout(() => ui.toast('Игра без аккаунта: рекорды не попадут в общую таблицу. Войди в меню → «Войти»', P.yellowD), 1200);
+      return;
+    }
+    if (net.mode === 'claude') { // ник ещё не занят за аккаунтом — сначала занять
+      if (net.acc) return adopt(s);
+      return ui.askName(() => adopt(s), s.name);
+    }
+    startGame(s);
+  };
+  $('#btn-account').onclick = () => {
+    CV.sfx('click');
+    if (net.acc) ui.accountInfo(refreshMenu);
+    else ui.account(afterAuth, 'in');
+  };
   $('#btn-leaders').onclick = () => { CV.sfx('click'); ui.leaders(); };
   $('#btn-settings').onclick = () => { CV.sfx('click'); ui.settings(); };
 

@@ -283,17 +283,94 @@
   };
 
   /* ---------- новое имя ---------- */
-  ui.askName = function (cb) {
+  // без сервера — любое имя; в артефакте Claude ник занимается за аккаунтом и должен быть свободен
+  ui.askName = function (cb, preset) {
+    const net = CV.net, shared = net && net.mode === 'claude';
     const m = ui.open('ask', `<h3 class="px">Как тебя зовут?</h3>
-      <input class="px" maxlength="14" placeholder="Имя" value="">
-      <p class="hint">Имя появится в таблице лидеров</p>
+      <input class="px" maxlength="14" placeholder="Ник" value="${esc(shared && net.acc ? net.acc.nick : preset && preset !== 'Ты' ? preset : '')}">
+      <p class="hint err" hidden></p>
+      <p class="hint">${shared ? 'Ник уникален: у другого игрока такого же не будет.' : 'Имя появится в таблице лидеров'}</p>
       <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn orange px" data-go>Играть</button></div>`, {
       onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
-    const inp = $('input', m.el);
+    const inp = $('input', m.el), err = $('.err', m.el), btn = $('[data-go]', m.el);
     setTimeout(() => inp.focus(), 50);
-    function go() { const n = inp.value.trim() || 'Ты'; ui.close(m); cb(n); }
-    $('[data-go]', m.el).onclick = go;
+    let busy = false;
+    async function go() {
+      if (busy) return;
+      if (!shared) { const n = inp.value.trim() || 'Ты'; ui.close(m); cb(n); return; }
+      busy = true; btn.disabled = true; err.hidden = true;
+      const r = await net.claim(inp.value);
+      busy = false; btn.disabled = false;
+      if (r.err) { err.textContent = r.err; err.hidden = false; CV.sfx('bad'); return; }
+      ui.close(m); cb(r.nick);
+    }
+    btn.onclick = go;
     $('[data-b]', m.el).onclick = () => ui.close(m);
+  };
+
+  /* ---------- аккаунт (GitHub Pages): новый игрок или вход ---------- */
+  ui.account = function (done, tab) {
+    const net = CV.net;
+    let reg = tab !== 'in';
+    const m = ui.open('ask account', `<h3 class="px">Аккаунт</h3>
+      <div class="tabs2"><button class="btn px" data-t="reg">Новый игрок</button><button class="btn px" data-t="in">Войти</button></div>
+      <input class="px" data-nick maxlength="14" placeholder="Ник" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input class="px" data-pass type="password" maxlength="64" placeholder="Пароль" autocomplete="current-password">
+      <input class="px" data-pass2 type="password" maxlength="64" placeholder="Повтори пароль" autocomplete="new-password">
+      <p class="hint err" hidden></p>
+      <p class="hint" data-about></p>
+      <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn orange px" data-go></button></div>`, {
+      onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
+    const $n = $('[data-nick]', m.el), $p = $('[data-pass]', m.el), $p2 = $('[data-pass2]', m.el);
+    const err = $('.err', m.el), btn = $('[data-go]', m.el);
+    const show = t => { err.textContent = t; err.hidden = !t; if (t) CV.sfx('bad'); };
+    function paint() {
+      m.el.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('orange', (b.dataset.t === 'reg') === reg));
+      $p2.hidden = !reg;
+      $p.autocomplete = reg ? 'new-password' : 'current-password';
+      btn.textContent = reg ? 'Создать' : 'Войти';
+      $('[data-about]', m.el).textContent = reg
+        ? 'Ник уникален: второго аккаунта с таким ником не будет. Запомни пароль — с ним можно войти на любом устройстве, прогресс сохранится.'
+        : 'Войди своим ником и паролем — прогресс загрузится с сервера.';
+      show('');
+    }
+    m.el.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { reg = b.dataset.t === 'reg'; paint(); $n.focus(); }; });
+    paint();
+    setTimeout(() => $n.focus(), 50);
+    let busy = false;
+    async function go() {
+      if (busy) return;
+      const nick = $n.value, pass = $p.value;
+      if (reg) {
+        const bad = net.nickErr(nick); if (bad) return show(bad);
+        if (pass.length < 4) return show('Пароль: хотя бы 4 символа');
+        if (pass !== $p2.value) return show('Пароли не совпадают');
+      } else if (!nick.trim() || !pass) return show('Введи ник и пароль');
+      busy = true; btn.disabled = true; show('');
+      const r = reg ? await net.register(nick, pass) : await net.login(nick, pass);
+      busy = false; btn.disabled = false;
+      if (r.err) return show(r.err);
+      CV.sfx('coin');
+      ui.close(m);
+      ui.toast((reg ? 'Аккаунт создан: ' : 'С возвращением, ') + r.nick + '!', '#3d8a2a');
+      if (done) done(Object.assign({ reg }, r));
+    }
+    btn.onclick = go;
+    $('[data-b]', m.el).onclick = () => ui.close(m);
+  };
+  ui.accountInfo = function (onOut) {
+    const net = CV.net;
+    const m = ui.open('ask account', `<h3 class="px">Аккаунт</h3>
+      <p>Ты вошёл как <b class="px">${esc(net.acc.nick)}</b></p>
+      <p class="hint">Прогресс сохраняется в аккаунте. На другом устройстве войди тем же ником и паролем.</p>
+      <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn px" data-out>Выйти</button></div>`);
+    $('[data-b]', m.el).onclick = () => ui.close(m);
+    $('[data-out]', m.el).onclick = async () => {
+      const b = $('[data-out]', m.el); b.disabled = true;
+      await net.logout();
+      ui.close(m); ui.toast('Ты вышел из аккаунта');
+      if (onOut) onOut();
+    };
   };
 
   /* ---------- результат мини-игры ---------- */

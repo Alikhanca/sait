@@ -126,7 +126,14 @@
   };
 
   CV.hasSave = () => !!localStorage.getItem(SAVE);
-  CV.save = function () { if (CV.state) { CV.checkAch(); localStorage.setItem(SAVE, JSON.stringify(CV.state)); } };
+  CV.save = function () {
+    if (!CV.state) return;
+    CV.checkAch();
+    CV.state.saved = Date.now();
+    localStorage.setItem(SAVE, JSON.stringify(CV.state));
+    if (CV.net && CV.net.pushSave) CV.net.pushSave(CV.state); // копия в аккаунте (если вошёл)
+  };
+  CV.putSave = s => localStorage.setItem(SAVE, JSON.stringify(s));
   CV.load = function () {
     try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v === 1) return s; } catch (e) { /* ignore */ }
     return null;
