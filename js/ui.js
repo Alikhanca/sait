@@ -79,7 +79,20 @@
       $('#btn-map').onclick = () => { CV.sfx('click'); CV.game.showMap(); };
       $('#btn-pause').onclick = () => { CV.sfx('click'); ui.pause(); };
       $('#h-qpanel').onclick = () => $('#h-qpanel').classList.toggle('collapsed');
+      if (!this.rz) { this.rz = true; addEventListener('resize', () => this.layout()); document.fonts && document.fonts.ready.then(() => this.layout()); }
       this.update();
+    },
+    // если время и монеты не помещаются в одну строку — монеты уходят под время
+    layout() {
+      const hud = $('#hud'), t = $('.hud-time'), m = $('.hud-money');
+      if (!hud || !t || !m || hud.classList.contains('hidden')) return;
+      const tw = t.getBoundingClientRect().width, mw = m.getBoundingClientRect().width;
+      const gap = parseFloat(getComputedStyle(t).left) || 10;
+      const stack = tw + mw + gap * 3 > innerWidth;
+      hud.classList.toggle('stack', stack);
+      hud.style.setProperty('--stack-top', Math.round(t.getBoundingClientRect().bottom + 8) + 'px');
+      const toasts = $('#toasts');
+      if (toasts) toasts.style.top = stack ? Math.round(m.getBoundingClientRect().bottom + 12) + 'px' : '';
     },
     update() {
       const s = CV.state; if (!s || !$('#h-day')) return;
@@ -93,6 +106,7 @@
       e.className = s.energy < 25 ? 'low' : '';
       $('#h-coins').textContent = fmt(s.coins);
       $('#h-stars').textContent = fmt(s.stars);
+      this.layout();
       const q = CV.quests(), todo = q.filter(x => !x.d), done = q.length - todo.length;
       $('#h-quests').innerHTML = todo.slice(0, 5).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
         + (todo.length > 5 ? `<li class="more">и ещё ${todo.length - 5}…</li>` : '')

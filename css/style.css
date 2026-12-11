@@ -391,6 +391,8 @@ kbd { font-family: 'Press Start 2P', monospace; font-size: 9px; background: var(
   .btn.big { font-size: 11px; }
 }
 body.touch .hud-buttons { }
+/* узкий экран: монеты под панелью времени */
+#hud.stack .hud-right { left: 10px; right: auto; top: var(--stack-top, 96px); align-items: flex-start; }
 
 /* ---------- QA-лаборатория: найди баг ---------- */
 .modal-wrap.lab { background: linear-gradient(#e9f5df 0 60%, #cfe6bd 60%), #e9f5df; background-image: repeating-linear-gradient(0deg, transparent 0 39px, rgba(106,168,58,.18) 39px 40px), repeating-linear-gradient(90deg, transparent 0 39px, rgba(106,168,58,.18) 39px 40px); }
