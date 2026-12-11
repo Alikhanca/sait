@@ -39,13 +39,14 @@
   CV.FOOD = { baursak: 20, nan: 45 };
   CV.eat = function (id) {
     const s = CV.state;
+    if (CV.game && CV.game.busy()) return false;
     if (s.energy >= 100) { CV.ui.toast('Ты и так полон сил — оставь на потом', '#b5653a'); return false; }
     if (!CV.takeItem(id)) return false;
     s.energy = Math.min(100, s.energy + CV.FOOD[id]);
     s.ate = (s.ate || 0) + 1;
-    CV.sfx('ok');
-    CV.ui.toast('Ням! ' + CV.ITEMS[id].name + ': +' + CV.FOOD[id] + ' энергии', '#b5653a');
     CV.save(); CV.hud.update();
+    const done = () => { CV.sfx('ok'); CV.ui.toast('Ням! ' + CV.ITEMS[id].name + ': +' + CV.FOOD[id] + ' энергии', '#b5653a'); CV.game && CV.game.float('bolt', '+' + CV.FOOD[id], CV.P.yellowL); };
+    if (CV.game && CV.game.animate) CV.game.animate('eat', { item: id, end: done }); else done();
     return true;
   };
   CV.NEIGHBORS = ['nurlan', 'zhanar', 'aidos', 'gulnara', 'bauyrzhan', 'serik'];
@@ -144,12 +145,12 @@
     const s = CV.state;
     const parts = [];
     if (o.stars) { s.stars += o.stars; parts.push('+' + o.stars + ' очков'); }
-    if (o.coins) { s.coins += o.coins; parts.push('+' + o.coins + ' монет'); }
+    if (o.coins) { s.coins += o.coins; parts.push('+' + o.coins + ' монет'); CV.game && CV.game.float('coin', '+' + o.coins); }
     if (o.xp) for (const k in o.xp) {
       const before = CV.level(s.xp[k]);
       s.xp[k] += o.xp[k];
       parts.push('+' + o.xp[k] + ' XP ' + CV.DIRS[k].name);
-      if (CV.level(s.xp[k]) > before) setTimeout(() => CV.ui.toast(CV.DIRS[k].name + ': уровень ' + CV.level(s.xp[k]) + '!', CV.DIRS[k].color), 900);
+      if (CV.level(s.xp[k]) > before) setTimeout(() => { CV.ui.toast(CV.DIRS[k].name + ': уровень ' + CV.level(s.xp[k]) + '!', CV.DIRS[k].color); CV.game && CV.game.cheer(); }, 900);
     }
     CV.hud && CV.hud.update();
     CV.save();
@@ -228,6 +229,7 @@
     if (!CV.ui) return;
     setTimeout(() => {
       CV.sfx('coin');
+      CV.game && CV.game.cheer();
       if (fresh.length > 2) CV.ui.toast('Получено значков: ' + fresh.length + '. Смотри: Esc → Значки', '#f2b632');
       else for (const a of fresh) CV.ui.toast('Значок «' + a.n + '»! +25 очков', '#f2b632');
       CV.hud && CV.hud.update();

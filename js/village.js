@@ -394,7 +394,7 @@
     const text = typeof L.text === 'function' ? L.text() : L.text;
     let gift = '';
     if (L.gift.coins) gift = CV.reward({ coins: L.gift.coins });
-    else { CV.addItem(L.gift.item, L.gift.n); gift = 'В конверте: ' + CV.ITEMS[L.gift.item].name.toLowerCase() + (L.gift.n > 1 ? ' ×' + L.gift.n : ''); }
+    else { CV.addItem(L.gift.item, L.gift.n); CV.game.float(CV.itemIcon(L.gift.item), '+' + L.gift.n); gift = 'В конверте: ' + CV.ITEMS[L.gift.item].name.toLowerCase() + (L.gift.n > 1 ? ' ×' + L.gift.n : ''); }
     CV.save();
     CV.sfx('coin');
     CV.ui.dialog({ who: L.who, name: 'Письмо · ' + L.from, bg: '#fbe7b5', text, options: [{ t: 'Спасибо!', fn: () => CV.ui.toast(gift, P.yellowD) }] });
@@ -441,7 +441,7 @@
     }
     const buy = (id, price) => () => {
       if (s.coins < price) { CV.sfx('bad'); return CV.ui.toast('Не хватает монет: нужно ' + price, '#c24470'); }
-      s.coins -= price; CV.addItem(id); CV.sfx('coin');
+      s.coins -= price; CV.addItem(id); CV.sfx('coin'); CV.game.float(CV.itemIcon(id), '+1');
       CV.ui.toast(CV.ITEMS[id].name + ' в рюкзаке. Выбери и нажми E, чтобы съесть', '#b5653a');
       CV.save(); CV.hud.update();
     };

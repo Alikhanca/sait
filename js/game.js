@@ -7,8 +7,8 @@
   const [low, lx] = CV.gfx.mk(16, 16);
   let S = 3, VW = 0, VH = 0, mode = 'menu', time = 0, saveT = 0;
   const cam = { x: 0, y: 0 };
-  const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false };
-  let particles = [], target = null, fade = 0;
+  const pl = { x: 25 * T, y: 23 * T, dir: 0, anim: 0, moving: false, act: null, cheer: 0 };
+  let particles = [], floats = [], target = null, fade = 0;
   let cave = null, tr = null; // cave — текущий ярус шахты (null — мы в долине); tr — затемнение при переходе
   let home = false;           // игрок у себя дома
   const pet = { x: 0, y: 0, face: 1, moving: false, anim: 0, heart: 0 };
@@ -96,7 +96,25 @@
 
   /* ---------- игровые действия ---------- */
   const DIRV = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+
+  /* ---------- анимации действий героя ----------
+     eat — ест (поднёс ко рту, три укуса, крошки), plant — присел и бросил семена,
+     water — наклонил лейку, lift — поднял находку над головой, sleep — лёг в кровать.
+     Пока идёт анимация, герой стоит на месте; по окончании вызывается end(). */
+  const ACT_T = { eat: 1.05, plant: 0.6, water: 0.9, lift: 0.85, sleep: 1.5 };
+  function animate(k, o) {
+    pl.act = Object.assign({ k, t: 0, d: ACT_T[k], b: 0 }, o || {});
+    pl.moving = false; pl.anim = 0;
+  }
+  const busy = () => !!pl.act;
+  function cheer() { pl.cheer = 0.9; }
+  // всплывающая подсказка над героем: иконка и текст, например «+20» с молнией
+  function float(icon, text, color) {
+    const n = floats.filter(f => f.t < 0.5).length;
+    floats.push({ icon, text, c: color || P.yellowL, t: -n * 0.35, x: pl.x, y: pl.y - 30 });
+  }
   function plotPos(i) { const p = W.plots[i]; return { x: p.tx * T + 8, y: p.ty * T + 8 }; }
+  function faceTo(o) { const dx = o.x - pl.x, dy = o.y - pl.y; pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); }
   function selectItem(id) { const i = CV.state.inv.findIndex(s => s && s.id === id); if (i >= 0 && i < 8) { CV.state.sel = i; CV.hud.update(); } }
   function hasSel(id) { const it = CV.state.inv[CV.state.sel]; return it && it.id === id; }
 
@@ -105,7 +123,7 @@
     if (home) {
       const R = CV.homeRoom;
       L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: 'Выйти на улицу', act: leaveHome });
-      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: 'Лечь спать', act: () => sleep() });
+      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: 'Лечь спать', act: () => { animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
       L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: Код-сад', act: () => CV.codeGarden.open() });
       L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
       if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
@@ -157,7 +175,7 @@
     return best;
   }
   function act() {
-    if (CV.paused || tr) return;
+    if (CV.paused || tr || pl.act) return;
     const t = findTarget();
     if (t) t.act();
     else { const it = CV.state.inv[CV.state.sel]; if (it && CV.FOOD[it.id]) CV.eat(it.id); }
@@ -169,6 +187,7 @@
       p.s = -1; p.wet = false;
       s.harvested++;
       CV.addItem('sunflower');
+      animate('lift', { item: 'sunflower' });
       CV.sfx('coin');
       burst(i, P.yellow);
       const r = CV.reward({ stars: 20, coins: 10, xp: { frontend: 30 } });
@@ -184,6 +203,8 @@
       selectItem('seed');
       CV.takeItem('seed');
       p.s = 0; p.wet = false;
+      faceTo(plotPos(i));
+      animate('plant', { at: plotPos(i) });
       CV.sfx('plant'); burst(i, P.soilL);
       ui.toast('Идея посажена. Теперь полей её лейкой');
       CV.save();
@@ -199,10 +220,11 @@
     selectItem('pickaxe');
     rk.broken = true; rk.solid.off = true;
     CV.state.rocks.push(rk.id);
+    faceTo(rk); pl.swing = 0.22;
     CV.sfx('rock');
     for (let i = 0; i < 12; i++) particles.push({ x: rk.x, y: rk.y - 4, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 50, l: 0.6, c: i % 2 ? P.stone : P.stoneD });
     const coins = 5 + Math.floor(Math.random() * 11);
-    if (Math.random() < 0.25) { CV.addItem('gem'); ui.toast('Внутри кристалл! +' + coins + ' монет', P.teal); }
+    if (Math.random() < 0.25) { CV.addItem('gem'); float('gem', '+1', P.tealL); ui.toast('Внутри кристалл! +' + coins + ' монет', P.teal); }
     else ui.toast('+' + coins + ' монет');
     CV.reward({ coins });
   }
@@ -254,7 +276,7 @@
     if (!CV.useEnergy(CV.cave.energyFor())) return;
     selectItem('pickaxe');
     o.hit++; o.shake = 0.18;
-    pl.swing = 0.22;
+    faceTo(o); pl.swing = 0.22;
     CV.sfx('rock');
     const col = ORE_COL[o.k];
     for (let i = 0; i < 6; i++) particles.push({ x: o.x, y: o.y - 5, vx: (Math.random() - 0.5) * 50, vy: -Math.random() * 40, l: 0.4, c: i % 2 ? '#837769' : col });
@@ -266,6 +288,7 @@
     const n = lucky ? 2 : 1;
     ms.ores += n;
     CV.addItem(o.k, n);
+    float(CV.itemIcon(o.k), '+' + n, col === '#3a3640' ? '#c9c2b8' : col);
     for (let i = 0; i < 16; i++) particles.push({ x: o.x, y: o.y - 5, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 50, l: 0.7, c: i % 3 ? col : '#fff' });
     CV.sfx(o.k === 'diamond' || o.k === 'gem' || o.k === 'gold' ? 'win' : 'coin');
     ui.toast((lucky ? 'Удача! ' : '') + '+' + n + ' · ' + CV.ITEMS[o.k].name, col === '#3a3640' ? '#8a8378' : col);
@@ -388,6 +411,7 @@
     const s = CV.state;
     pet.heart = 1.4; pet.moving = false;
     pet.face = pl.x > pet.x ? 1 : -1;
+    faceTo(pet); animate('plant', { pat: true });
     CV.sfx('ok');
     if (s.petDay !== s.day) {
       s.petDay = s.day; s.petCount = (s.petCount || 0) + 1;
@@ -403,6 +427,7 @@
     if (s.secret) { ui.toast('Сундук пуст. Ты уже нашёл здесь клад'); return; }
     s.secret = true;
     CV.addItem('gem', 3);
+    animate('lift', { item: 'gem' });
     CV.sfx('win');
     for (let i = 0; i < 24; i++) particles.push({ x: W.secret.x, y: W.secret.y - 8, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 50, l: 0.9, c: i % 2 ? P.yellow : P.tealL });
     const r = CV.reward({ stars: 100, coins: 50 });
@@ -530,7 +555,31 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+
+  /* ---------- шаги и действия героя ---------- */
+  function dust() { // облачко пыли из-под ног: на улице — земля или снег, дома — опилки, в шахте — каменная крошка
+    const c = home ? '#e9c39a' : cave ? '#9a8e80' : CV.season().id === 'winter' ? '#ffffff' : '#d8c49a';
+    for (let i = 0; i < 2; i++) particles.push({ x: pl.x + (Math.random() - 0.5) * 6, y: pl.y, vx: (Math.random() - 0.5) * 16 - DIRV[pl.dir][0] * 10, vy: -12 - Math.random() * 10, l: 0.28, c });
+  }
+  function tickAct(dt) {
+    const a = pl.act, p0 = a.t / a.d;
+    a.t += dt;
+    const p = a.t / a.d;
+    if (a.k === 'eat') { // три укуса: хруст и крошки
+      for (const b of [0.36, 0.56, 0.76]) if (p0 < b && p >= b) {
+        a.b++; CV.sfx('click');
+        const col = a.item === 'nan' ? '#e8b060' : '#f2c45a';
+        for (let i = 0; i < 5; i++) particles.push({ x: pl.x + (Math.random() - 0.5) * 6, y: pl.y - 13, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 25, l: 0.5, c: i % 2 ? col : '#c98a3a' });
+      }
+      if (p0 < 0.86 && p >= 0.86) for (let i = 0; i < 6; i++) particles.push({ x: pl.x + (Math.random() - 0.5) * 14, y: pl.y - 22, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 20, l: 0.6, c: i % 2 ? P.yellowL : P.pinkL });
+    }
+    if (a.k === 'water' && Math.floor(a.t * 20) !== Math.floor((a.t - dt) * 20) && p > 0.2 && p < 0.85) {
+      const d = DIRV[pl.dir];
+      particles.push({ x: pl.x + d[0] * 15 + (d[0] ? 0 : 7), y: pl.y - 7 + d[1] * 6, vx: d[0] * 12 + (Math.random() - 0.5) * 8, vy: 10, l: 0.35, c: Math.random() < 0.5 ? P.waterL : '#93d3f7' });
+    }
+    if (a.t >= a.d) { pl.act = null; if (a.end) a.end(); }
+  }
 
   /* ---------- обновление ---------- */
   function update(dt) {
@@ -552,7 +601,9 @@
       if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
       if (!dx && !dy) { dx = joy.x; dy = joy.y; }
       if (pl.dizzy > 0) { pl.dizzy = Math.max(0, pl.dizzy - dt); dx = 0; dy = 0; }
-      if (tr) { dx = 0; dy = 0; }
+      if (tr || pl.act) { dx = 0; dy = 0; }
+      if (pl.act) tickAct(dt);
+      pl.cheer = Math.max(0, pl.cheer - dt);
       const L = Math.hypot(dx, dy);
       pl.moving = L > 0.05;
       if (pl.moving) {
@@ -562,7 +613,9 @@
         if (!box(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my)) pl.y += my;
         pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+        const step = Math.floor(pl.anim) % 2;
         pl.anim += dt * 7;
+        if (Math.floor(pl.anim) % 2 !== step && step === 0) dust();
       } else pl.anim = 0;
       s.minutes += dt * 2;
       if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
@@ -589,6 +642,8 @@
       }
     }
     if (mode === 'menu') updateMenu(dt);
+    for (const f of floats) f.t += dt;
+    floats = floats.filter(f => f.t < 1.3);
     particles = particles.filter(p => (p.l -= dt) > 0);
     for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; }
   }
@@ -626,11 +681,97 @@
 
   /* ---------- отрисовка мира ---------- */
   const shadow = (x, y, w) => { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(Math.round(x), Math.round(y), w, w * 0.38, 0, 0, 7); lx.fill(); };
-  function drawChar(frames, x, y, dir, moving, anim) {
-    const f = moving ? [1, 0, 2, 0][Math.floor(anim) % 4] : 0;
-    shadow(x - cam.x, y - cam.y, 6);
-    lx.drawImage(frames[dir][f], Math.round(x - 9 - cam.x), Math.round(y - 25 - cam.y));
-    occlude(frames[dir][f], x - 9 - cam.x, y - 25 - cam.y);
+  // yo — подпрыгнул (отрицательное) или присел (положительное): при приседании спрайт сжимается, ноги остаются на земле
+  function drawChar(frames, x, y, dir, moving, anim, yo) {
+    const f = moving ? [1, 0, 2, 0][Math.floor(anim) % 4] : 0, img = frames[dir][f];
+    yo = Math.round(yo || 0);
+    shadow(x - cam.x, y - cam.y, yo < 0 ? 6 + yo / 3 : 6);
+    const X = Math.round(x - 9 - cam.x), Y = Math.round(y - 25 - cam.y);
+    if (yo > 0) { lx.drawImage(img, X, Y + yo, img.width, img.height - yo); if (glowOn) { gx.globalCompositeOperation = 'destination-out'; gx.drawImage(img, X, Y + yo, img.width, img.height - yo); } return; }
+    lx.drawImage(img, X, Y + yo);
+    occlude(img, X, Y + yo);
+  }
+  function drawPlayer() {
+    const a = pl.act, dz = pl.dizzy > 0;
+    if (a && a.k === 'sleep') return drawSleep(a);
+    let dir = dz && pl.dizzy > 0.7 ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : pl.dir, yo = 0;
+    const p = a ? Math.min(1, a.t / a.d) : 0;
+    if (a && (a.k === 'eat' || a.k === 'lift')) dir = 0;
+    if (a && a.k === 'eat' && p > 0.3 && p < 0.85) yo = Math.floor(time * 12) % 2; // жуёт
+    if (a && a.k === 'plant') yo = Math.round(Math.sin(p * Math.PI) * 4);         // присел к земле
+    if (a && a.k === 'water') yo = p > 0.15 && p < 0.85 ? 1 : 0;
+    if (a && a.k === 'lift') yo = p < 0.3 ? -Math.round(Math.sin(p / 0.3 * Math.PI) * 4) : 0;
+    if (pl.cheer > 0) yo -= Math.abs(Math.sin((0.9 - pl.cheer) / 0.9 * Math.PI * 2)) * 6; // два прыжка от радости
+    // лейку держим в руке сбоку, поэтому когда смотрим вверх — рисуем её до героя
+    if (a && a.k === 'water' && pl.dir === 3) drawActTool(a, p);
+    drawChar(CV.chars.player, pl.x, pl.y, dir, pl.moving, pl.anim, yo);
+    if (a && !(a.k === 'water' && pl.dir === 3)) drawActTool(a, p, yo);
+    if (pl.swing > 0) drawSwing();
+    if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
+    if (pl.cheer > 0) {
+      const k = 0.9 - pl.cheer;
+      for (let i = 0; i < 6; i++) {
+        const an = i / 6 * Math.PI * 2 + k * 4, r = 8 + k * 12;
+        lx.fillStyle = i % 2 ? P.yellowL : P.white;
+        lx.fillRect(Math.round(pl.x + Math.cos(an) * r - cam.x), Math.round(pl.y - 14 + Math.sin(an) * r * 0.7 - cam.y), 1, 1);
+      }
+    }
+  }
+  function drawActTool(a, p, yo) {
+    const X = Math.round(pl.x - cam.x), Y = Math.round(pl.y - cam.y) + (yo > 0 ? yo : 0), d = DIRV[pl.dir];
+    if (a.k === 'eat') {
+      const ic = CV.icons[CV.itemIcon(a.item)];
+      if (p > 0.88) return;
+      const rise = Math.min(1, p / 0.22), y = Math.round(Y - 6 - rise * 9 + (yo > 0 ? -yo : 0));
+      const sw = Math.round(ic.width * (1 - a.b * 0.22)); // каждый укус откусывает правый край
+      lx.drawImage(ic, 0, 0, sw, ic.height, X - 6, y - 2, Math.round(sw * 0.75), 12);
+    } else if (a.k === 'plant' && !a.pat) {
+      const fx = X + d[0] * 9 + (d[0] ? 0 : 4), gy = Y + d[1] * 5;
+      for (let i = 0; i < 3; i++) {
+        const t = (p - 0.25 - i * 0.12) / 0.3;
+        if (t < 0 || t > 1) continue;
+        lx.fillStyle = i % 2 ? P.woodD : '#e8c07a';
+        lx.fillRect(fx + i * 2 - 2, Math.round(gy - 11 + t * t * 12), 1, 1);
+      }
+    } else if (a.k === 'water') {
+      // лейка в руке сбоку, носиком вперёд; при наклоне носик опускается, из него капает
+      const side = pl.dir === 1 ? -1 : 1, tilt = p > 0.15 && p < 0.85 ? 2 : 0;
+      const cx = X + (pl.dir === 1 ? -11 : pl.dir === 2 ? 5 : side * 6), cy = Y - 12;
+      const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(side > 0 ? cx + x : cx + 6 - x - w, cy + y, w, h); };
+      px(-1, -1, 8, 8, P.ol); px(0, 0, 6, 6, P.teal); px(0, 0, 6, 1, P.tealL); px(0, 5, 6, 1, P.tealD);
+      px(1, -3, 4, 1, P.ol); px(1, -3, 1, 3, P.ol); px(4, -3, 1, 3, P.ol);             // ручка
+      px(6, 1, 2, 2, P.tealD); px(8, 0 + tilt, 2, 2, P.tealD); px(10, -1 + tilt * 2, 1, 2, P.tealL); // носик
+    } else if (a.k === 'lift') {
+      const ic = CV.icons[CV.itemIcon(a.item)], rise = Math.min(1, p / 0.25);
+      const y = Math.round(Y - 25 - 4 - rise * 12) + (yo < 0 ? yo : 0);
+      lx.globalAlpha = p > 0.85 ? (1 - p) / 0.15 : 1;
+      lx.drawImage(ic, X - 8, y);
+      lx.globalAlpha = 1;
+      if (p > 0.25 && p < 0.9) for (let i = 0; i < 4; i++) { // искорки вокруг находки
+        const an = i * Math.PI / 2 + time * 3, r = 11 + Math.sin(time * 9 + i) * 1.5;
+        lx.fillStyle = i % 2 ? P.yellowL : P.white;
+        lx.fillRect(Math.round(X + Math.cos(an) * r), Math.round(y + 8 + Math.sin(an) * r), 1, 1);
+      }
+    }
+  }
+  function drawSleep(a) { // голова на подушке, одеяло, улетающие «z»
+    const p = a.t / a.d, img = CV.chars.player[0][0];
+    if (home) {
+      lx.drawImage(img, 0, 0, img.width, 11, 17 - cam.x, 30 - cam.y, img.width, 11);
+      lx.fillStyle = P.orange; lx.fillRect(11 - cam.x, 41 - cam.y, 30, 3); lx.fillStyle = P.orangeL; lx.fillRect(11 - cam.x, 41 - cam.y, 30, 1);
+      lx.fillStyle = P.ol; lx.fillRect(11 - cam.x, 40 - cam.y, 30, 1);
+    } else drawChar(CV.chars.player, pl.x, pl.y, 0, false, 0);
+    const bx = home ? 34 : pl.x + 4, by = home ? 28 : pl.y - 26;
+    for (let i = 0; i < 3; i++) {
+      const t = p * 1.6 - i * 0.35;
+      if (t < 0 || t > 1) continue;
+      const z = 3 + i, x = Math.round(bx + i * 5 + Math.sin(t * 6) * 2 - cam.x), y = Math.round(by - t * 14 - i * 3 - cam.y);
+      for (const [o, c] of [[1, P.ol], [0, '#fff']]) { // буква «z» с тенью
+        lx.fillStyle = c;
+        lx.fillRect(x + o, y + o, z, 1); lx.fillRect(x + o, y + z - 1 + o, z, 1);
+        for (let k = 1; k < z - 1; k++) lx.fillRect(x + z - 1 - k + o, y + k + o, 1, 1);
+      }
+    }
   }
 
   function renderWorld() {
@@ -670,11 +811,7 @@
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
-      if (o.player) {
-        const dz = pl.dizzy > 0;
-        drawChar(CV.chars.player, pl.x, pl.y, dz && pl.dizzy > 0.7 ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : pl.dir, pl.moving, pl.anim);
-        if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
-      }
+      if (o.player) drawPlayer();
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
       else if (o.npc) {
@@ -748,12 +885,8 @@
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
-      if (o.player) {
-        const dz = pl.dizzy > 0;
-        drawChar(CV.chars.player, pl.x, pl.y, dz && pl.dizzy > 0.7 ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : pl.dir, pl.moving, pl.anim);
-        if (pl.swing > 0) drawSwing();
-        if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
-      } else if (o.pet) drawPet();
+      if (o.player) drawPlayer();
+      else if (o.pet) drawPet();
       else if (o.torch) lx.drawImage(CV.spr.torch, o.torch.x - 4 - cam.x, o.torch.y - 4 - cam.y);
       else if (o.ore) {
         const r = o.ore, ox = r.shake > 0 ? Math.round(Math.sin(time * 70)) : 0;
@@ -870,7 +1003,7 @@
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
       if (o.pet) drawPet();
-      else drawChar(CV.chars.player, pl.x, pl.y, pl.dir, pl.moving, pl.anim);
+      else drawPlayer();
     }
     for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
     if (m > 19) { lx.fillStyle = 'rgba(30,25,80,.22)'; lx.fillRect(0, 0, VW, VH); }
@@ -995,7 +1128,22 @@
       if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) continue;
       bubble(v.say, x, y, Math.round(Math.max(9 * CV.dpr, fs * 0.95)), Math.min(1, v.sayT / 0.3));
     }
-    if (target && !CV.paused) {
+    for (const f of floats) { // всплывающие «+N» над героем
+      if (f.t < 0) continue;
+      const k = f.t / 1.3, a = k > 0.7 ? (1 - k) / 0.3 : 1, sz = Math.max(1, Math.round(S * 0.6));
+      const ic = CV.icons[f.icon], fsz = Math.round(Math.max(9 * CV.dpr, fs * 0.95));
+      ctx.font = `${fsz}px "Press Start 2P", monospace`;
+      const tw = ctx.measureText(f.text).width, iw = ic ? ic.width * sz : 0, gap = ic ? fsz * 0.4 : 0;
+      const cx = (f.x - cam.x) * S, cy = (f.y - cam.y) * S - Math.sqrt(Math.min(1, k * 1.6)) * 14 * S;
+      const x0 = Math.round(cx - (iw + gap + tw) / 2);
+      ctx.globalAlpha = a;
+      if (ic) ctx.drawImage(ic, x0, Math.round(cy - iw / 2), iw, iw);
+      ctx.lineWidth = Math.max(2, fsz / 4); ctx.strokeStyle = '#2b1a10'; ctx.lineJoin = 'round';
+      ctx.strokeText(f.text, x0 + iw + gap, Math.round(cy));
+      ctx.fillStyle = f.c; ctx.fillText(f.text, x0 + iw + gap, Math.round(cy));
+      ctx.globalAlpha = 1;
+    }
+    if (target && !CV.paused && !pl.act) {
       const lift = target.npc ? 30 : target.plot !== undefined ? 14 : 22;
       labelPill('E — ' + target.label, (target.x - cam.x) * S, (target.y - lift - cam.y) * S, null, fs, true);
     }

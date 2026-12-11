@@ -202,6 +202,7 @@
       done(right) {
         if (right) {
           plot.s = Math.min(4, plot.s + 1); plot.wet = true;
+          CV.game.animate('water');
           CV.sfx('water');
           CV.game.burst(idx, '#93d3f7');
           const r = CV.reward({ xp: { frontend: 15 }, stars: 10 });
