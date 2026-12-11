@@ -6,5 +6,5 @@
 window.CV = window.CV || {};
 window.CV.SUPABASE = {
   url: 'https://izdmmndwotglikgsnsrs.supabase.co',
-  key: '',   // anon public key
+  key: 'sb_publishable_9iXtpueFVOkSxsKZfaURAQ_XQFkUYz1',
 };

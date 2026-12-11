@@ -29,7 +29,9 @@
   /* ---------- Supabase (GitHub Pages) ---------- */
   function supa(cfg) {
     const base = cfg.url.replace(/\/+$/, '') + '/rest/v1/';
-    const H = { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' };
+    // новый publishable-ключ (sb_publishable_…) передаётся только в apikey; старый JWT-ключ — ещё и в Authorization
+    const H = { apikey: cfg.key, 'Content-Type': 'application/json' };
+    if (!/^sb_publishable_/.test(cfg.key)) H.Authorization = 'Bearer ' + cfg.key;
     // свой id (виден в таблице, чтобы подсветить «тебя») и секрет (знает только это устройство)
     const rnd = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
     let id = localStorage.getItem('cv-net-id'), secret = localStorage.getItem('cv-net-secret');
