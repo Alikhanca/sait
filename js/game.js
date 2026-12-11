@@ -39,7 +39,7 @@
   const NPCS = [
     { id: 'aidar', name: 'Ментор Айдар', tag: 'cs50', x: 198, y: 216, bg: '#d8ccf5' },
     { id: 'madina', name: 'Ментор Мадина', tag: 'frontend', x: 146, y: 298, bg: '#fbd9b0' },
-    { id: 'erlan', name: 'Ментор Ерлан', tag: 'backend', x: 662, y: 216, bg: '#c6ece6' },
+    { id: 'erlan', name: 'Ментор Амир', tag: 'backend', x: 662, y: 216, bg: '#c6ece6' },
     { id: 'asel', name: 'Ментор Асель', tag: 'mobile', x: 588, y: 416, bg: '#f9cfe0' },
     { id: 'daniyar', name: 'Ментор Данияр', tag: 'qa', x: 978, y: 216, bg: '#d6efc0' },
     { id: 'aigerim', name: 'Ментор Айгерим', tag: 'data', x: 274, y: 696, bg: '#cfdcf5' },
