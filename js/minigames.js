@@ -96,7 +96,7 @@
   /* =====================================================================
      Универсальная викторина (сад, шахта, Demo Day)
      ===================================================================== */
-  function pickQ(bank, k) { return shuffle(bank).slice(0, k).map(q => { const ok = q.o[0]; const o = shuffle(q.o); return { q: q.q, o, a: o.indexOf(ok), why: q.why }; }); }
+  function pickQ(bank, k) { return shuffle(bank).slice(0, k).map(q => { const ok = q.o[0]; const o = shuffle(q.o); return { q: q.q, code: q.code, o, a: o.indexOf(ok), why: q.why }; }); }
 
   const FRONT = [
     { q: 'Какой тег создаёт ссылку?', o: ['<a>', '<link>', '<href>', '<url>'], why: '<a href="..."> — ссылка. <link> подключает CSS.' },
@@ -148,6 +148,7 @@
         ${o.visual || ''}
         ${o.limit ? '<div class="qtime"><i></i></div>' : ''}
         <p class="q"></p>
+        <pre class="qcode hidden"></pre>
         <div class="opts"></div>
         <p class="why"></p>
         ${o.exit === false ? '' : '<button class="btn ghost px" data-exit>Выйти</button>'}
@@ -162,6 +163,7 @@
       locked = false; t = 0; why.textContent = '';
       qn.textContent = (k + 1) + '/' + qs.length;
       qEl.textContent = q.q;
+      const qc = $('.qcode', m.el); qc.textContent = q.code || ''; qc.classList.toggle('hidden', !q.code);
       oEl.innerHTML = q.o.map((x, i) => `<button class="btn opt"><span class="px">${i + 1}</span> ${esc(x)}</button>`).join('');
       oEl.querySelectorAll('.opt').forEach((b, i) => b.onclick = () => answer(i));
       if (o.onShow) o.onShow(k, m.el);
@@ -335,6 +337,7 @@
   /* =====================================================================
      Fullstack · Площадь: Demo Day
      ===================================================================== */
+  MG.pickQ = pickQ; MG.banks = { FRONT, BACK, FULL };
   MG.demo = function () {
     MG.quiz({
       title: 'Demo Day: вопросы жюри', icon: 'rocket', questions: pickQ(FULL, 3), exit: false, wrap: 'full night',

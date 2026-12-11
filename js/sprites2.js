@@ -1,0 +1,146 @@
+/* CapEdu Valley — спрайты второго этапа: город, Git-причал, остров хакатона, новые жители */
+(function () {
+  const CV = window.CV, P = CV.P;
+  const { mk, R, outline, art, M, makeHouse } = CV.gfx;
+
+  /* ---------- иконки ---------- */
+  const ICONS = {
+    branch: ['..rr......', '..rr......', '..r.......', '..r....oo.', '..r....oo.', '..r...o...', '..r..o....', '..r.o.....', '..rr......', '..rr......', '..r.......', '.rrr......'],
+    cup: ['..s..s....', '...s..s...', '..........', 'wwwwwwwww.', 'wnnnnnnnwww', 'wnNNnnnnw.w', 'wnnnnnnnw.w', 'wnnnnnnnwww', '.wnnnnnw...', '..wwwww...', 'sssssssss.'],
+    chat: ['.wwwwwwwwww.', 'wwwwwwwwwwww', 'wwSSwSSSwwww', 'wwwwwwwwwwww', 'wwSSSSwSSwww', 'wwwwwwwwwwww', '.wwwwwwwwww.', '..ww........', '.w..........'],
+    camera: ['....ddd.....', 'dddddddddddd', 'dsssssssssrd', 'dss.ddd.sssd', 'dss.dvd.sssd', 'dss.ddd.sssd', 'dssssssssssd', 'dddddddddddd'],
+    rareseed: ['....t....', '...tvt...', '..tvvtt..', '.tvttttt.', '.ttttttt.', '..ttttt..', '...ttt...', '....t....'],
+    crystal: ['....kkk....', '..kkKkKkk..', '.kkKttKkk..', '.kKtvvtKk..', '.kkKttKkk..', '..kkKkKkk..', '....kkk....', '.....g.....', '...lggg....', '..lgGg..ll.', '.....gGgg..', '.....g.....', '...bbbbbb..'],
+    trophy: ['yyyyyyyyy', 'yLLyyyyyY', '.yLyyyyY.', '.yyyyyyY.', '..yyyyY..', '...yyY...', '....y....', '...YYY...', '..YYYYY..'],
+    boat: ['......w.....', '......ww....', '......www...', '......wwww..', '......n.....', 'nnnnnnnnnnnn', '.NnnnnnnnnN.', '..NNNNNNNN..'],
+  };
+  for (const k in ICONS) { CV.icons[k] = art(ICONS[k], M); CV.iconURL[k] = CV.icons[k].toDataURL(); }
+
+  /* ---------- новые персонажи ---------- */
+  const PALS = {
+    timur: { hair: '#2a1d14', hairL: '#45301f', hairD: '#150d08', shirt: '#f4efe6', shirtD: '#c9c2b4', shirtL: '#ffffff', pants: '#1f3a6a', boots: '#1e1410', hat: 'cap', hatC: '#ffffff', hatL: '#ffffff', hatD: '#1f2a44', beard: '#2a1d14' },
+    aliya: { hair: '#1f1410', hairL: '#3a281c', hairD: '#0e0906', shirt: '#9b5de5', shirtD: '#7a3fc4', shirtL: '#b98af0', pants: '#33334f', boots: '#2a1a10', long: true },
+    ruslan: { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: '#2496ed', shirtD: '#1b72b8', shirtL: '#5ab4f5', pants: '#2e3a5a', boots: '#1e1410', hat: 'beanie', hatC: '#2b2b38', hatL: '#45455a', hatD: '#16161f' },
+    dana: { hair: '#8a4a26', hairL: '#a8643a', hairD: '#63331a', shirt: '#6b3f22', shirtD: '#4e2c16', shirtL: '#8a5634', pants: '#2e2e3a', boots: '#2a1a10', long: true },
+    saule: { hair: '#4a2c16', hairL: '#64401f', hairD: '#30190a', shirt: '#2fa89a', shirtD: '#1f7f74', shirtL: '#5ac8ba', pants: '#5a3a6a', boots: '#3d2414', long: true, hat: 'straw' },
+    kamila: { hair: '#1f1410', hairL: '#3a281c', hairD: '#0e0906', shirt: '#e0457b', shirtD: '#b52e5e', shirtL: '#f07aa0', pants: '#26324f', boots: '#1e1410', long: true, hat: 'cap', hatC: '#26324f', hatL: '#3a4a70', hatD: '#141c30' },
+    // гости долины
+    guest1: { hair: '#c9a06a', hairL: '#e0bc88', hairD: '#a07a48', shirt: '#4caf50', shirtD: '#357a38', shirtL: '#7bc67e', pants: '#3a3f4f', boots: '#2a1a10' },
+    guest2: { hair: '#1a1a1a', hairL: '#333333', hairD: '#0a0a0a', shirt: '#ff7043', shirtD: '#d84f2a', shirtL: '#ff9a76', pants: '#4a3a2a', boots: '#2a1a10', long: true },
+    guest3: { hair: '#6a3a1e', hairL: '#84502c', hairD: '#4a2612', shirt: '#5c6bc0', shirtD: '#3f4da0', shirtL: '#8090d8', pants: '#2e2e3a', boots: '#1e1410', hat: 'beanie', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020' },
+  };
+  for (const k in PALS) { CV.PALS[k] = PALS[k]; CV.chars[k] = CV.makeCharacter(PALS[k]); }
+
+  /* ---------- здания города ---------- */
+  CV.spr.reviewHouse = makeHouse({ roof: '#9b5de5', roofL: '#b98af0', roofD: '#7a3fc4', sign: CV.icons.chat });
+  CV.spr.dockerHouse = makeHouse({ roof: '#2496ed', roofL: '#5ab4f5', roofD: '#1b72b8', sign: CV.icons.chest, stone: true });
+  CV.spr.cafe = makeHouse({ roof: '#6b3f22', roofL: '#8a5634', roofD: '#4e2c16', sign: CV.icons.cup });
+  CV.spr.townhall = makeHouse({ roof: '#c0392b', roofL: '#e05a4a', roofD: '#8f2a20', sign: CV.icons.trophy, stone: true });
+
+  // перекраска готового спрайта: замена цветов по таблице
+  function recolor(src, map) {
+    const [c, x] = mk(src.width, src.height);
+    x.drawImage(src, 0, 0);
+    const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const pairs = Object.entries(map).map(([a, b]) => [hex(a), hex(b)]);
+    for (let i = 0; i < d.length; i += 4) for (const [a, b] of pairs) if (d[i] === a[0] && d[i + 1] === a[1] && d[i + 2] === a[2]) { d[i] = b[0]; d[i + 1] = b[1]; d[i + 2] = b[2]; break; }
+    x.putImageData(im, 0, 0);
+    return c;
+  }
+  CV.gfx.recolor = recolor;
+  // ярмарка кристаллов: прилавок обменника с фиолетовым навесом и кристаллами
+  CV.spr.fairFront = (function () {
+    const c = recolor(CV.spr.kioskFront, { [P.teal]: P.purple, [P.tealD]: P.purpleD, [P.tealL]: P.purpleL });
+    const x = c.getContext('2d');
+    R(x, 21, 34, 14, 10, P.cream); x.drawImage(CV.icons.gem, 20, 32);
+    return c;
+  })();
+  CV.spr.fairBack = (function () {
+    const [c, x] = mk(56, 48);
+    R(x, 7, 14, 42, 22, P.purpleD);
+    for (let X = 7; X < 49; X += 5) R(x, X, 14, 1, 22, '#4a2c7a');
+    R(x, 7, 22, 42, 2, P.purple);
+    [P.tealL, '#8fe0ff', P.pinkL, P.yellowL, P.tealL].forEach((col, i) => { const X = 10 + i * 8; R(x, X + 1, 16, 3, 1, col); R(x, X, 17, 5, 3, col); R(x, X + 1, 20, 3, 1, col); R(x, X + 1, 17, 1, 1, '#fff'); });
+    return outline(c);
+  })();
+
+  // контейнеры у Docker-склада
+  CV.spr.containers = (function () {
+    const [c, x] = mk(52, 34);
+    const box = (X, Y, col, colD) => {
+      R(x, X, Y, 24, 14, col);
+      for (let k = 2; k < 24; k += 3) R(x, X + k, Y + 1, 1, 12, colD);
+      R(x, X, Y, 24, 1, '#ffffff55'); R(x, X, Y + 13, 24, 1, colD);
+    };
+    box(1, 19, '#2496ed', '#1b72b8'); box(27, 19, '#e8628f', '#c94473'); box(14, 4, '#f2b632', '#d99a1a');
+    return outline(c);
+  })();
+  // фонарь
+  CV.spr.lamp = (function () {
+    const [c, x] = mk(10, 34);
+    R(x, 4, 8, 2, 25, '#3a3346'); R(x, 2, 31, 6, 2, '#3a3346');
+    R(x, 1, 2, 8, 7, '#3a3346'); R(x, 2, 3, 6, 5, P.yellowL); R(x, 2, 3, 2, 2, '#fff'); R(x, 3, 0, 4, 2, '#3a3346');
+    return outline(c);
+  })();
+  // скамейка
+  CV.spr.bench = (function () {
+    const [c, x] = mk(30, 16);
+    R(x, 1, 2, 28, 3, P.wood); R(x, 1, 2, 28, 1, P.woodL); R(x, 1, 7, 28, 3, P.wood); R(x, 1, 7, 28, 1, P.woodL);
+    R(x, 3, 10, 2, 5, '#3a3346'); R(x, 25, 10, 2, 5, '#3a3346'); R(x, 3, 5, 2, 2, '#3a3346'); R(x, 25, 5, 2, 2, '#3a3346');
+    return outline(c);
+  })();
+  // лодка у причала
+  CV.spr.boat = (function () {
+    const [c, x] = mk(40, 28);
+    R(x, 19, 1, 2, 17, P.woodD);
+    for (let i = 0; i < 12; i++) R(x, 21, 2 + i, Math.max(1, 12 - i), 1, i % 4 === 0 ? '#f0e8d8' : '#ffffff');
+    R(x, 4, 17, 32, 3, P.woodL); R(x, 2, 18, 36, 1, P.woodL);
+    R(x, 4, 20, 32, 4, P.wood); R(x, 7, 24, 26, 2, P.woodD); R(x, 4, 21, 32, 1, '#d9483b');
+    return outline(c);
+  })();
+  // сцена хакатона на острове
+  CV.spr.stage = (function () {
+    const [c, x] = mk(96, 70);
+    // экран с таймером
+    R(x, 18, 4, 60, 34, '#1e2433'); R(x, 20, 6, 56, 30, '#16241c');
+    R(x, 26, 12, 16, 2, '#7dff9a'); R(x, 26, 17, 30, 2, '#f7c93c'); R(x, 26, 22, 22, 2, '#93d3f7'); R(x, 26, 27, 34, 2, '#7dff9a');
+    R(x, 62, 10, 10, 10, '#e0457b'); R(x, 64, 12, 6, 6, '#ffffff'); R(x, 66, 13, 1, 3, '#1e2433'); R(x, 66, 15, 3, 1, '#1e2433');
+    R(x, 24, 38, 4, 10, '#3a3346'); R(x, 68, 38, 4, 10, '#3a3346');
+    // помост
+    R(x, 2, 46, 92, 18, P.wood);
+    for (let X = 2; X < 94; X += 8) R(x, X, 47, 1, 17, P.woodD);
+    R(x, 2, 46, 92, 2, P.woodL); R(x, 2, 63, 92, 2, P.woodDD);
+    // флажки
+    for (let i = 0; i < 11; i++) { const X = 4 + i * 8; R(x, X, 41 + (i % 2), 5, 4, ['#e0457b', P.yellow, '#2496ed', P.leafL][i % 4]); }
+    return outline(c);
+  })();
+  // табло рекордов
+  CV.spr.scoreboard = (function () {
+    const [c, x] = mk(30, 32);
+    R(x, 4, 18, 2, 13, P.woodD); R(x, 24, 18, 2, 13, P.woodD);
+    R(x, 1, 1, 28, 19, '#1e2433'); R(x, 2, 2, 26, 17, '#16241c');
+    x.drawImage(CV.icons.trophy, 3, 2);
+    R(x, 16, 5, 9, 1, P.yellowL); R(x, 16, 9, 7, 1, '#ffffff'); R(x, 16, 13, 8, 1, '#ffffff');
+    return outline(c);
+  })();
+  // пальма и шатёр для острова
+  CV.spr.palm = (function () {
+    const [c, x] = mk(34, 44);
+    for (let i = 0; i < 26; i++) R(x, 15 + Math.round(Math.sin(i / 8) * 2), 16 + i, 4, 1, i % 4 === 0 ? P.woodD : P.wood);
+    const leaf = (dx, dy) => { for (let i = 0; i < 12; i++) R(x, 17 + Math.round(dx * i), 15 + Math.round(dy * i + i * i * 0.04), 3, 2, i % 3 ? P.leafL : P.leaf); };
+    leaf(1.2, -0.4); leaf(-1.2, -0.4); leaf(1, 0.3); leaf(-1, 0.3); leaf(0.2, -0.9);
+    R(x, 15, 16, 4, 3, '#6b3f22');
+    return outline(c);
+  })();
+  // табличка у причала
+  CV.spr.sign = (function () {
+    const [c, x] = mk(22, 26);
+    R(x, 10, 12, 2, 13, P.woodD); R(x, 1, 1, 20, 13, P.wood); R(x, 1, 1, 20, 1, P.woodL); R(x, 1, 13, 20, 1, P.woodDD);
+    x.drawImage(CV.icons.branch, 3, -1);
+    return outline(c);
+  })();
+
+  // редкий урожай: кристальный цветок (стадии как у подсолнуха, но с бирюзовым бутоном)
+  CV.spr.cropsRare = CV.spr.crops.map((img, s) => s < 3 ? img : recolor(img, { [P.yellow]: P.pink, [P.yellowD]: P.pinkD, '#7a4a1e': P.tealL, '#5c3414': P.teal, '#a0682c': '#ffffff' }));
+})();

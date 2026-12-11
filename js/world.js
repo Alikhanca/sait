@@ -66,61 +66,67 @@
   const CLEARING = { tx: 70, ty: 45 };       // тайная поляна в лесу
   const MEADOW = { x0: 2, y0: 46, x1: 23, y1: 54 };
 
-  /* ---------- пререндер земли ---------- */
-  const [gc, gx] = mk(MW * T, MH * T);
-  W.groundCanvas = gc;
+  /* ---------- пререндер земли: общий для долины, города и острова ---------- */
   const P = CV.P;
-  for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
-    const t = get(tx, ty), X = tx * T, Y = ty * T, seed = tx * 131 + ty * 977 + 7;
-    if (t === GRASS) CV.tiles.grass(gx, X, Y, seed);
-    else if (t === PATH) CV.tiles.path(gx, X, Y, seed);
-    else if (t === COBBLE) CV.tiles.cobble(gx, X, Y);
-    else if (t === WATER) CV.tiles.water(gx, X, Y, seed);
-    else if (t === DOCK) {
-      gx.fillStyle = P.wood; gx.fillRect(X, Y, 16, 16);
-      for (let k = 0; k < 16; k += 4) { gx.fillStyle = P.woodD; gx.fillRect(X + k, Y, 1, 16); gx.fillStyle = P.woodL; gx.fillRect(X + k + 1, Y, 1, 16); }
-      gx.fillStyle = P.woodDD; gx.fillRect(X, Y + (ty === 16 ? 0 : 15), 16, 1);
-      if (tx % 3 === 0) { gx.fillStyle = P.woodDD; gx.fillRect(X + 1, Y + (ty === 16 ? 1 : 13), 3, 2); }
-      continue;
-    }
-    if (t === GRASS) {
-      if (tx >= MEADOW.x0 && tx <= MEADOW.x1 && ty >= MEADOW.y0 && ty <= MEADOW.y1) { // луг: больше цветов
-        const fr = rng(seed + 5);
-        for (let k = 0; k < 2; k++) {
-          const a = X + 2 + Math.floor(fr() * 12), b = Y + 2 + Math.floor(fr() * 12);
-          const fc = [P.white, P.yellow, P.pinkL, '#b9a6ff', P.orangeL][Math.floor(fr() * 5)];
-          gx.fillStyle = fc; gx.fillRect(a - 1, b, 3, 1); gx.fillRect(a, b - 1, 1, 3);
-          gx.fillStyle = P.yellowD; gx.fillRect(a, b, 1, 1);
-        }
+  CV.TILE = { GRASS, PATH, COBBLE, WATER, DOCK };
+  CV.paintGround = function (get, MW, MH, meadow) {
+    const [gc, gx] = mk(MW * T, MH * T);
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+      const t = get(tx, ty), X = tx * T, Y = ty * T, seed = tx * 131 + ty * 977 + 7;
+      if (t === GRASS) CV.tiles.grass(gx, X, Y, seed);
+      else if (t === PATH) CV.tiles.path(gx, X, Y, seed);
+      else if (t === COBBLE) CV.tiles.cobble(gx, X, Y);
+      else if (t === WATER) CV.tiles.water(gx, X, Y, seed);
+      else if (t === DOCK) {
+        gx.fillStyle = P.wood; gx.fillRect(X, Y, 16, 16);
+        for (let k = 0; k < 16; k += 4) { gx.fillStyle = P.woodD; gx.fillRect(X + k, Y, 1, 16); gx.fillStyle = P.woodL; gx.fillRect(X + k + 1, Y, 1, 16); }
+        const topD = get(tx, ty - 1) !== DOCK;
+        gx.fillStyle = P.woodDD; gx.fillRect(X, Y + (topD ? 0 : 15), 16, 1);
+        if (tx % 3 === 0) { gx.fillStyle = P.woodDD; gx.fillRect(X + 1, Y + (topD ? 1 : 13), 3, 2); }
+        continue;
       }
-      continue;
+      if (t === GRASS) {
+        if (meadow && meadow(tx, ty)) { // луг: больше цветов
+          const fr = rng(seed + 5);
+          for (let k = 0; k < 2; k++) {
+            const a = X + 2 + Math.floor(fr() * 12), b = Y + 2 + Math.floor(fr() * 12);
+            const fc = [P.white, P.yellow, P.pinkL, '#b9a6ff', P.orangeL][Math.floor(fr() * 5)];
+            gx.fillStyle = fc; gx.fillRect(a - 1, b, 3, 1); gx.fillRect(a, b - 1, 1, 3);
+            gx.fillStyle = P.yellowD; gx.fillRect(a, b, 1, 1);
+          }
+        }
+        continue;
+      }
+      const same = t === PATH ? v => v === PATH || v === COBBLE : t === WATER ? v => v === WATER || v === DOCK : v => v === t;
+      const top = !same(get(tx, ty - 1)), bot = !same(get(tx, ty + 1)), lef = !same(get(tx - 1, ty)), rig = !same(get(tx + 1, ty));
+      const R = (a, b, w, h, c) => { gx.fillStyle = c; gx.fillRect(X + a, Y + b, w, h); };
+      if (t === WATER) {
+        if (top) { R(0, 0, 16, 3, P.path); R(0, 3, 16, 1, P.waterL); }
+        if (bot) { R(0, 13, 16, 3, P.path); R(0, 12, 16, 1, P.waterD); }
+        if (lef) { R(0, 0, 3, 16, P.path); R(3, 0, 1, 16, P.waterL); }
+        if (rig) { R(13, 0, 3, 16, P.path); R(12, 0, 1, 16, P.waterD); }
+      } else {
+        const ec = t === PATH ? P.pathD : P.stoneDD;
+        if (top) R(0, 0, 16, 1, ec);
+        if (bot) R(0, 15, 16, 1, ec);
+        if (lef) R(0, 0, 1, 16, ec);
+        if (rig) R(15, 0, 1, 16, ec);
+      }
+      const corner = (cx, cy, sx, sy) => { // скругление внешнего угла
+        R(cx, cy, 1, 1, P.grass); R(cx + sx, cy, 1, 1, P.grass); R(cx, cy + sy, 1, 1, P.grass);
+        R(cx + sx, cy + sy, 1, 1, t === WATER ? P.path : t === PATH ? P.pathD : P.stoneDD);
+        if (t === WATER) { R(cx + 2 * sx, cy, 1, 1, P.grass); R(cx, cy + 2 * sy, 1, 1, P.grass); }
+      };
+      const grassy = (dx, dy) => get(tx + dx, ty + dy) === GRASS;
+      if (top && lef && grassy(-1, -1)) corner(0, 0, 1, 1);
+      if (top && rig && grassy(1, -1)) corner(15, 0, -1, 1);
+      if (bot && lef && grassy(-1, 1)) corner(0, 15, 1, -1);
+      if (bot && rig && grassy(1, 1)) corner(15, 15, -1, -1);
     }
-    const same = t === PATH ? v => v === PATH || v === COBBLE : t === WATER ? v => v === WATER || v === DOCK : v => v === t;
-    const top = !same(get(tx, ty - 1)), bot = !same(get(tx, ty + 1)), lef = !same(get(tx - 1, ty)), rig = !same(get(tx + 1, ty));
-    const R = (a, b, w, h, c) => { gx.fillStyle = c; gx.fillRect(X + a, Y + b, w, h); };
-    if (t === WATER) {
-      if (top) { R(0, 0, 16, 3, P.path); R(0, 3, 16, 1, P.waterL); }
-      if (bot) { R(0, 13, 16, 3, P.path); R(0, 12, 16, 1, P.waterD); }
-      if (lef) { R(0, 0, 3, 16, P.path); R(3, 0, 1, 16, P.waterL); }
-      if (rig) { R(13, 0, 3, 16, P.path); R(12, 0, 1, 16, P.waterD); }
-    } else {
-      const ec = t === PATH ? P.pathD : P.stoneDD;
-      if (top) R(0, 0, 16, 1, ec);
-      if (bot) R(0, 15, 16, 1, ec);
-      if (lef) R(0, 0, 1, 16, ec);
-      if (rig) R(15, 0, 1, 16, ec);
-    }
-    const corner = (cx, cy, sx, sy) => { // скругление внешнего угла
-      R(cx, cy, 1, 1, P.grass); R(cx + sx, cy, 1, 1, P.grass); R(cx, cy + sy, 1, 1, P.grass);
-      R(cx + sx, cy + sy, 1, 1, t === WATER ? P.path : t === PATH ? P.pathD : P.stoneDD);
-      if (t === WATER) { R(cx + 2 * sx, cy, 1, 1, P.grass); R(cx, cy + 2 * sy, 1, 1, P.grass); }
-    };
-    const grassy = (dx, dy) => get(tx + dx, ty + dy) === GRASS;
-    if (top && lef && grassy(-1, -1)) corner(0, 0, 1, 1);
-    if (top && rig && grassy(1, -1)) corner(15, 0, -1, 1);
-    if (bot && lef && grassy(-1, 1)) corner(0, 15, 1, -1);
-    if (bot && rig && grassy(1, 1)) corner(15, 15, -1, -1);
-  }
+    return [gc, gx];
+  };
+  const [gc, gx] = CV.paintGround(get, MW, MH, (tx, ty) => tx >= MEADOW.x0 && tx <= MEADOW.x1 && ty >= MEADOW.y0 && ty <= MEADOW.y1);
+  W.groundCanvas = gc;
 
   (function plaza() {
     const [pc, px] = mk(32, 32);
@@ -213,6 +219,16 @@
   addObj({ img: CV.spr.fountain, x: 25 * T - 29, y: 17 * T - 32, sy: 17 * T + 14, kind: 'fountain' });
   solid(25 * T - 24, 17 * T - 2, 48, 18);
 
+  // Git-причал: табличка, лодка до острова хакатона (появляется после первого урока)
+  W.pierSign = { x: 1046, y: 252 };
+  addObj({ img: CV.spr.sign, x: W.pierSign.x - 11, y: W.pierSign.y - 25, sy: W.pierSign.y, kind: 'sign', shadow: 6 });
+  solid(W.pierSign.x - 3, W.pierSign.y - 4, 6, 4);
+  W.labels.push({ text: 'Git-причал', x: W.pierSign.x, y: W.pierSign.y - 30, color: '#f05033' });
+  W.boat = { x: 70 * T + 8, y: 19 * T + 2 };
+  addObj({ img: CV.spr.boat, x: W.boat.x - 20, y: W.boat.y - 22, sy: W.boat.y, kind: 'boat' });
+  // северная дорога уходит в город
+  W.labels.push({ text: 'Город ↑', x: 25 * T, y: 3.4 * T, color: '#9b5de5', below: true });
+
   // доска объявлений и сундук с семенами
   W.board = { x: 21 * T + 15, y: 13 * T + 8 };
   addObj({ img: CV.spr.board, x: W.board.x - 15, y: W.board.y - 24, sy: W.board.y, kind: 'board' });
@@ -246,7 +262,7 @@
 
   // деревья: кайма по краям + несколько внутри
   const r = rng(42);
-  const KEEP = [[198, 216], [146, 298], [662, 216], [588, 416], [978, 216], [274, 696]];
+  const KEEP = [[198, 216], [146, 298], [662, 216], [588, 416], [978, 216], [274, 696], [1032, 316], [1046, 252]];
   const occupied = (tx, ty, rad) => {
     for (let y = ty - rad; y <= ty + rad; y++) for (let x = tx - rad; x <= tx + rad; x++) if (get(x, y) !== GRASS) return true;
     for (const b of Object.values(W.buildings)) if (tx * T > b.x - 24 && tx * T < b.x + 120 && ty * T > b.y - 8 && ty * T < b.y + 120) return true;

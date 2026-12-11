@@ -11,6 +11,7 @@
   let particles = [], floats = [], target = null, fade = 0;
   let cave = null, tr = null; // cave — текущий ярус шахты (null — мы в долине); tr — затемнение при переходе
   let home = false;           // игрок у себя дома
+  let area = null;            // отдельная карта: город или остров (null — долина)
   const pet = { x: 0, y: 0, face: 1, moving: false, anim: 0, heart: 0 };
   // ночной свет в окнах рисуется в отдельный слой; всё, что стоит перед домом, вырезает из него свой силуэт
   const [glowC, gx] = CV.gfx.mk(1, 1);
@@ -42,6 +43,7 @@
     { id: 'asel', name: 'Ментор Асель', tag: 'mobile', x: 588, y: 416, bg: '#f9cfe0' },
     { id: 'daniyar', name: 'Ментор Данияр', tag: 'qa', x: 978, y: 216, bg: '#d6efc0' },
     { id: 'aigerim', name: 'Ментор Айгерим', tag: 'data', x: 274, y: 696, bg: '#cfdcf5' },
+    { id: 'timur', name: 'Капитан Тимур', tag: 'git', x: 1032, y: 316, bg: '#d4e6f5' },
   ];
   NPCS.forEach(n => { n.dir = 0; W.solids.push({ x: n.x - 6, y: n.y - 5, w: 12, h: 6 }); });
 
@@ -59,6 +61,7 @@
     else if (c === 'Escape') { ui.pause(); CV.sfx('click'); }
     else if (c === 'KeyM') { showMap(); CV.sfx('click'); }
     else if (c === 'KeyB') { ui.badges(); CV.sfx('click'); }
+    else if (c === 'KeyP') CV.life.photo();
     else if (/^Digit[1-8]$/.test(c)) { CV.state.sel = +c.slice(5) - 1; CV.sfx('select'); CV.hud.update(); }
     else if (c.startsWith('Arrow')) e.preventDefault();
   });
@@ -129,15 +132,23 @@
       if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
       return L;
     }
+    if (area) {
+      const A = CV.areas.targets(area, pl);
+      if (s.pet) A.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+      return A;
+    }
     if (cave) {
       const C = cave;
       L.push({ x: C.up.x, y: C.up.y - 4, r: 16, label: C.floor === 1 ? 'Выйти наружу' : 'Подняться на ярус ' + (C.floor - 1), act: goUp });
+      if (C.term) L.push({ x: C.term.x, y: C.term.y - 4, r: 14, label: 'Старый терминал: сборка строки', act: () => CV.mini.assemble() });
       if (C.down) L.push({ x: C.down.x, y: C.down.y, r: 16, label: 'Спуститься на ярус ' + (C.floor + 1), act: goDown });
       if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
       for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: 'Добыть: ' + CV.ITEMS[o.k].name.toLowerCase(), act: () => mineOre(o) });
       return L;
     }
     L.push({ x: W.cave.x, y: W.cave.y - 10, r: 16, label: 'Войти в шахту', act: enterCave });
+    if (s.git) L.push({ x: W.boat.x, y: W.boat.y - 18, r: 16, label: 'Плыть на остров хакатона', act: () => enterArea('island') });
+    L.push({ x: W.pierSign.x, y: W.pierSign.y, r: 14, label: 'Git-причал', act: () => CV.git.talk() });
     L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
     for (const n of NPCS) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
     for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: 'Говорить: ' + v.name, act: () => CV.village.talk(v), npc: v });
@@ -147,7 +158,8 @@
     L.push({ x: B.bakery.door.x, y: B.bakery.door.y, r: 16, label: 'Пекарня', act: () => CV.village.bakery() });
     L.push({ x: W.mailbox.x, y: W.mailbox.y - 4, r: 12, label: CV.village.hasMail() ? 'Почта: новое письмо!' : 'Почтовый ящик', act: () => CV.village.readMail() });
     L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: 'Библиотека: задача', act: () => CV.mini.sort() });
-    L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Шахта: чинить сервер', act: () => CV.mini.server() });
+    if (CV.life.alert()) L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Ночной алерт: прод упал!', act: CV.life.nightDuty });
+    else L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Шахта: чинить сервер', act: () => CV.mini.server() });
     L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
     L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: 'Лаборатория: искать баги', act: () => CV.mini.bug() });
     L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
@@ -183,6 +195,17 @@
 
   function plotAct(i) {
     const s = CV.state, p = s.plots[i];
+    s.lastGarden = s.day;
+    if (p.s >= 4 && p.k === 'rare') { // кристальный цветок с ярмарочного семени
+      p.s = -1; p.wet = false; p.k = undefined;
+      s.crystals = (s.crystals || 0) + 1;
+      CV.addItem('crystal');
+      animate('lift', { item: 'crystal' });
+      CV.sfx('win'); burst(i, P.pinkL);
+      ui.toast('Кристальный цветок! Продай его Сауле на ярмарке за 120 монет. ' + CV.reward({ stars: 40, xp: { frontend: 40 } }), P.pink);
+      CV.hud.update(); CV.save();
+      return;
+    }
     if (p.s >= 4) {
       p.s = -1; p.wet = false;
       s.harvested++;
@@ -198,15 +221,18 @@
         ui.result({ win: true, title: 'Фронтенд-проект вырос!', stats: [[String(s.harvested), 'компонентов'], [String(s.projects.frontend), 'проектов']], text: 'Три компонента — и интерфейс готов. Так и собирают сайты: из маленьких переиспользуемых кусочков.', reward: '+80 очков · +XP Frontend', onClose: () => afterProject('frontend') });
       } else ui.toast('Компонент собран! ' + r);
     } else if (p.s < 0) {
-      if (CV.count('seed') <= 0) { ui.toast('Семена закончились. Купи в сундуке у сада или спроси Мадину', '#c24470'); CV.sfx('bad'); return; }
+      // редкое семя сажаем, если оно выбрано в рюкзаке или обычных семян не осталось
+      const rare = CV.count('rareseed') > 0 && (hasSel('rareseed') || CV.count('seed') <= 0);
+      if (!rare && CV.count('seed') <= 0) { ui.toast('Семена закончились. Купи в сундуке у сада или спроси Мадину', '#c24470'); CV.sfx('bad'); return; }
       if (!CV.useEnergy(2)) return;
-      selectItem('seed');
-      CV.takeItem('seed');
-      p.s = 0; p.wet = false;
+      const sid = rare ? 'rareseed' : 'seed';
+      selectItem(sid);
+      CV.takeItem(sid);
+      p.s = 0; p.wet = false; p.k = rare ? 'rare' : undefined;
       faceTo(plotPos(i));
       animate('plant', { at: plotPos(i) });
       CV.sfx('plant'); burst(i, P.soilL);
-      ui.toast('Идея посажена. Теперь полей её лейкой');
+      ui.toast(rare ? 'Кристальное семя посажено! Поливай — вырастет кристальный цветок' : 'Идея посажена. Теперь полей её лейкой', rare ? P.pink : undefined);
       CV.save();
     } else {
       selectItem('can');
@@ -296,6 +322,7 @@
     if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast('На этом ярусе руда кончилась. Завтра нарастёт новая', '#b07a4a'), 900);
   }
   function savePos() {
+    if (area) return AREA_BACK[area.id]();
     if (cave) return { x: W.cave.x, y: W.cave.y + 12, dir: 0 };
     if (home) return { x: W.buildings.home.door.x, y: W.buildings.home.door.y + 10, dir: 0 };
     return { x: pl.x, y: pl.y, dir: pl.dir };
@@ -318,6 +345,26 @@
     });
   }
 
+  /* ---------- отдельные карты: город и остров ---------- */
+  const AREA_BACK = { city: () => ({ x: 25 * T, y: 3 * T, dir: 0 }), island: () => ({ x: W.boat.x + 8, y: W.boat.y - 20, dir: 0 }) };
+  function enterArea(id) {
+    if (tr) return;
+    fadeTo(() => {
+      area = CV.areas.get(id);
+      Object.assign(pl, area.spawn); pl.moving = false; placePet();
+      CV.sfx('click');
+      const s = CV.state; s.visited = s.visited || {};
+      const first = !s.visited[id]; s.visited[id] = true;
+      setTimeout(() => ui.toast(id === 'city' ? (first ? 'Добро пожаловать в Город! Здесь ревью-офис, кафе, Docker-склад и ярмарка кристаллов' : 'Город') : (first ? 'Остров хакатона! Поговори с Камилой у сцены' : 'Остров хакатона'), id === 'city' ? '#9b5de5' : '#e0457b'), 350);
+      CV.save();
+    });
+  }
+  function leaveArea() {
+    if (!area || tr) return;
+    const back = AREA_BACK[area.id]();
+    fadeTo(() => { area = null; Object.assign(pl, back); pl.moving = false; placePet(); CV.save(); });
+  }
+
   function shop() {
     const s = CV.state;
     const m = ui.open('shop', `<h3 class="px">${CV.iconHTML('chest', 'sm')} Сундук сада</h3>
@@ -336,17 +383,7 @@
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
-  function board() {
-    const m = ui.open('board', `<h3 class="px">Доска объявлений</h3>
-      <div class="notes">
-        <div class="note-card"><b class="px">Добро пожаловать!</b><p>CapEdu Valley — долина, где из идей вырастают проекты. В каждой зоне ждёт ментор и задача по своему направлению.</p></div>
-        <div class="note-card"><b class="px">Зоны</b><p><span class="tag" style="background:#8b66d4">CS50</span> Библиотека — алгоритмы<br><span class="tag" style="background:#ef8a3a">Frontend</span> Сад — сажай и поливай идеи<br><span class="tag" style="background:#2fa89a">Backend</span> Шахта — почини сервер<br><span class="tag" style="background:#e8628f">Mobile</span> Мастерская — собери экран<br><span class="tag" style="background:#f2b632">Fullstack</span> Площадь — Demo Day</p></div>
-        <div class="note-card"><b class="px">Управление</b><p>WASD / стрелки — ходить<br>E / Пробел — действие<br>1–8 — выбрать предмет<br>I — рюкзак, Esc — меню</p><p class="hint">Задачи тратят энергию. Энергия восстанавливается во сне.</p></div>
-      </div>
-      <button class="btn green px" data-x>Понятно</button>`);
-    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
-  }
-
+  function board() { return CV.life.board(); }
   function fountain() {
     const s = CV.state;
     if (s.demoDone) { ui.toast('Demo Day уже пройден! Можно дальше прокачивать навыки', P.yellowD); return; }
@@ -395,12 +432,13 @@
     }
     if (n.id === 'daniyar') {
       return D(CV.bonus().qa ? 'Новая сборка — новые баги. Проверишь ещё партию функций?' : 'Я тестировщик. Программисты прислали функции, а тесты падают. Найди строку с ошибкой — сравни, что ждали и что получили.', [
-        { t: 'Ищу баги!', fn: () => CV.mini.bug() }, { t: 'Позже' }]);
+        { t: 'Ищу баги!', fn: () => CV.mini.bug() }, { t: 'Регулярка-ловушка', fn: () => CV.mini.regex() }, { t: 'Позже' }]);
     }
     if (n.id === 'aigerim') {
       return D(CV.bonus().sql ? 'Руководству нужны свежие цифры. Соберёшь ещё пару запросов?' : 'В офисе аналитики все ответы лежат в таблице students. Собери SQL-запрос из частей: SELECT, WHERE, ORDER BY и LIMIT — и достань нужные данные.', [
         { t: 'Пишу запрос!', fn: () => CV.mini.sql() }, { t: 'Позже' }]);
     }
+    if (n.id === 'timur') return CV.git.talk();
     if (n.id === 'asel') {
       return D(s.projects.mobile ? 'Дизайнер прислал новый макет. Соберёшь ещё один экран?' : 'В мастерской собираем мобильные приложения. Расставь компоненты экрана в правильном порядке — и приложение готово к релизу.', [
         { t: 'Собираю!', fn: () => CV.mini.app() }, { t: 'Позже' }]);
@@ -437,6 +475,7 @@
   /* ---------- карта мира ---------- */
   function showMap() {
     if (mode !== 'game') return;
+    if (area) return showAreaMap();
     const s = CV.state, k = 4;
     const m = ui.open('worldmap', `<h3 class="px">Карта долины</h3><canvas class="map-cv" width="${CV.MW * k}" height="${CV.MH * k}"></canvas>
       <div class="map-legend"></div><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
@@ -471,6 +510,23 @@
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
+  function showAreaMap() {
+    const A = area, k = 6;
+    const m = ui.open('worldmap', `<h3 class="px">${CV.esc(A.name)}</h3><canvas class="map-cv" width="${A.MW * k}" height="${A.MH * k}"></canvas>
+      <p class="hint">${A.id === 'city' ? 'Дорога в долину — на юге, по главной улице вниз.' : 'Лодка до Git-причала ждёт на южном мостике.'}</p><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
+    const c = m.el.querySelector('canvas'), x = c.getContext('2d');
+    x.imageSmoothingEnabled = true;
+    x.drawImage(A.groundCanvas, 0, 0, c.width, c.height);
+    for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
+    const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
+    for (const n of A.npcs) dot(n.x, n.y - 8, CV.PALS[n.id].shirt, 3);
+    let blink = true;
+    const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 4); blink = !blink; };
+    drawMe(); const iv = setInterval(drawMe, 400);
+    m.cleanup = () => clearInterval(iv);
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+  }
+
   function afterProject(zone) {
     if (!CV.state.pet) {
       CV.state.pet = true; placePet();
@@ -495,6 +551,7 @@
     CV.paused = true;
     fade = 0.001;
     if (cave) leaveCave(); // спать идём домой — просыпаемся у входа в шахту
+    if (area) { const b = AREA_BACK[area.id](); area = null; Object.assign(pl, b); placePet(); }
     CV.sfx('sleep');
     const scr = $('#sleep');
     scr.querySelector('b').textContent = forced ? 'Уже поздно — пора спать…' : 'Спокойной ночи…';
@@ -504,6 +561,7 @@
       s.day++; s.minutes = 7 * 60; s.energy = 100;
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
       s.plots.forEach(p => { p.wet = false; });
+      CV.life.morning();
       CV.village.reset();
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
@@ -516,6 +574,7 @@
           if (r.grown) parts.push('подросло ' + r.grown);
           if (r.planted) parts.push('посажено ' + r.planted);
           if (r.harvested) parts.push('собрано ' + r.harvested);
+          if (r.crystals) parts.push('кристальных цветов: ' + r.crystals);
           ui.toast(parts.length ? 'Твой код ночью: ' + parts.join(', ') : 'Твой код ночью отдыхал: в саду нечего было делать', '#ef8a3a');
           if (r.projects) setTimeout(() => afterProject('frontend'), 1200);
         }, 1600);
@@ -530,7 +589,7 @@
   /* ---------- режимы ---------- */
   function startGame(state) {
     CV.state = state;
-    cave = null; tr = null; home = false;
+    cave = null; tr = null; home = false; area = null;
     CV.mineState();
     CV.village.reset();
     W.rocks.forEach(rk => { rk.broken = state.rocks.includes(rk.id); rk.solid.off = rk.broken; });
@@ -547,7 +606,7 @@
   }
   function toMenu() {
     if (CV.state && CV.hasSave()) { CV.state.player = savePos(); CV.save(); }
-    cave = null; home = false;
+    cave = null; home = false; area = null;
     mode = 'menu';
     $('#menu').classList.remove('hidden');
     $('#hud').classList.add('hidden');
@@ -555,7 +614,7 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { sleep, toMenu, afterProject, burst, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   function dust() { // облачко пыли из-под ног: на улице — земля или снег, дома — опилки, в шахте — каменная крошка
@@ -609,7 +668,7 @@
       if (pl.moving) {
         const sp = 74 * Math.min(1, L) / L;
         const mx = dx * sp * dt, my = dy * sp * dt;
-        const box = cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+        const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         if (!box(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my)) pl.y += my;
         pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
@@ -617,7 +676,16 @@
         pl.anim += dt * 7;
         if (Math.floor(pl.anim) % 2 !== step && step === 0) dust();
       } else pl.anim = 0;
+      // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
+      if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 24 * T && pl.x < 26 * T) enterArea('city');
+      if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
+      if (area) for (const n of area.npcs) {
+        const d = Math.hypot(pl.x - n.x, pl.y - n.y);
+        if (d < 40) n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
+        else if (d > 60) n.dir = 0;
+      }
       s.minutes += dt * 2;
+      CV.life.tick();
       if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
@@ -633,7 +701,7 @@
         } else pet.moving = false;
         pet.heart = Math.max(0, pet.heart - dt); pet.jump = Math.max(0, (pet.jump || 0) - dt);
       }
-      CV.village.update(dt, s.minutes, !cave && !home ? pl : null);
+      CV.village.update(dt, s.minutes, !cave && !home && !area ? pl : null);
       target = findTarget();
       for (const n of NPCS) {
         const d = Math.hypot(pl.x - n.x, pl.y - n.y);
@@ -775,6 +843,7 @@
   }
 
   function renderWorld() {
+    if (area) return renderArea();
     if (cave) return renderCave();
     if (home) return renderHome();
     const s = CV.state;
@@ -796,10 +865,11 @@
     const list = [];
     for (const o of W.objects) {
       if (o.kind === 'rock') { const rk = W.rocks.find(r => r.obj === o); if (rk && rk.broken) continue; }
+      if (o.kind === 'boat' && !s.git) continue;
       if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue;
       list.push(o);
     }
-    W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: CV.spr.crops[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13 }); });
+    W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: (st.k === 'rare' ? CV.spr.cropsRare : CV.spr.crops)[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13 }); });
     glowOn = s.minutes / 60 > 17.5;
     if (glowOn) {
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
@@ -833,7 +903,7 @@
           lx.drawImage(fr, Math.round(o.x + 19 - cam.x), Math.round(o.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
         }
         const oimg = o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
-        lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
+        lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0));
         const bld = W.buildings[o.kind];
         const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
         if (glowOn && owner && owner.inside === 'home') {
@@ -853,7 +923,8 @@
     // сезон: оттенок и погода
     const se = CV.season().id, m = s.minutes / 60;
     if (se === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); }
-    weather(se);
+    if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(se);
+    if (CV.life.rainbow()) CV.life.drawRainbow(lx, VW, VH, cam);
     // время суток
     let a = 0;
     if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
@@ -866,6 +937,70 @@
       lx.globalAlpha = 1;
     }
   }
+  /* ---------- город и остров ---------- */
+  function renderArea() {
+    const A = area, s = CV.state, m = s.minutes / 60;
+    cam.x = Math.round(VW >= A.w ? (A.w - VW) / 2 : Math.max(0, Math.min(A.w - VW, pl.x - VW / 2)));
+    cam.y = Math.round(VH >= A.h ? (A.h - VH) / 2 : Math.max(0, Math.min(A.h - VH, pl.y - 10 - VH / 2)));
+    const seNow = CV.season().id;
+    lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
+    lx.drawImage(seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
+    for (const [tx, ty] of A.waterTiles) {
+      const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
+      if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
+    }
+    glowOn = m > 17.5;
+    if (glowOn) {
+      if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
+      gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
+    }
+    const list = [];
+    for (const o of A.objects) {
+      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue;
+      list.push(o);
+    }
+    for (const st of A.stalls) list.push({ sy: st.sy, stall: st });
+    for (const n of A.npcs) list.push({ sy: n.y, anpc: n });
+    list.push({ sy: pl.y, player: true });
+    if (s.pet) list.push({ sy: pet.y, pet: true });
+    list.sort((a, b) => a.sy - b.sy);
+    for (const o of list) {
+      if (o.player) drawPlayer();
+      else if (o.pet) drawPet();
+      else if (o.anpc) drawChar(CV.chars[o.anpc.id], o.anpc.x, o.anpc.y, o.anpc.dir, false, 0);
+      else if (o.stall) { // прилавок: задняя стенка, продавец, передняя часть
+        const st = o.stall;
+        lx.drawImage(st.back, Math.round(st.x - cam.x), Math.round(st.y - cam.y));
+        const fr = CV.chars[st.seller][Math.floor(time * 0.7) % 5 === 0 ? 1 : 0][0];
+        lx.drawImage(fr, Math.round(st.x + 19 - cam.x), Math.round(st.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
+        lx.drawImage(st.front, Math.round(st.x - cam.x), Math.round(st.y - cam.y));
+        occlude(st.front, st.x - cam.x, st.y - cam.y);
+      } else {
+        if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
+        const oimg = o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
+        const bob = o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0;
+        lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
+        if (glowOn && o.kind === 'bld') {
+          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
+          for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
+        } else if (glowOn && o.kind === 'lamp') {
+          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffe9a0';
+          gx.fillRect(Math.round(o.x + 2 - cam.x), Math.round(o.y + 3 - cam.y), 6, 5);
+        } else occlude(oimg, o.x - cam.x, o.y - cam.y);
+        if (o.kind === 'fountain') drawSpray(o);
+      }
+    }
+    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    if (seNow === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); }
+    if (A.id === 'city') { if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(seNow); }
+    if (CV.life.rainbow()) CV.life.drawRainbow(lx, VW, VH, cam);
+    let a = 0;
+    if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
+    if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);
+    if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
+    if (m > 17.5) { lx.globalAlpha = Math.min(0.75, (m - 17.5) / 2); lx.drawImage(glowC, 0, 0); lx.globalAlpha = 1; }
+  }
+
   /* ---------- шахта изнутри ---------- */
   const GLINT = { gold: 1, gem: 1, diamond: 1, silver: 1 };
   function renderCave() {
@@ -1063,6 +1198,11 @@
     }
   }
   function drawMineLights(o) {
+    if (CV.life.alert() && Math.floor(time * 4) % 2) { // ночной алерт: мигает красная лампа
+      const x = Math.round(o.x + 48 - cam.x), y = Math.round(o.y + 2 - cam.y);
+      lx.fillStyle = P.ol; lx.fillRect(x - 3, y - 3, 6, 6); lx.fillStyle = '#ff3b3b'; lx.fillRect(x - 2, y - 2, 4, 4);
+      if (glowOn) { gx.fillStyle = '#ff3b3b'; gx.fillRect(x - 6, y - 6, 12, 12); }
+    }
     const cols = ['#4ef07a', '#ff5a5a', '#5ac8ff', '#ffd84a'];
     for (let i = 0; i < 9; i++) {
       const on = Math.sin(time * (2 + i % 3) + i * 1.9) > 0;
@@ -1117,12 +1257,12 @@
       const fb = Math.round(Math.max(12 * CV.dpr, 3.2 * S));
       labelPill('Твой дом · день ' + CV.state.day, cv.width / 2, Math.max(fb * 3, (-cam.y - 6) * S), P.orange, fb, true);
     }
-    for (const l of cave || home ? [] : W.labels) {
+    for (const l of cave || home ? [] : area ? area.labels : W.labels) {
       const x = (l.x - cam.x) * S, y = (l.y - cam.y) * S;
       if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
       labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);
     }
-    if (!cave && !home) for (const v of CV.village.list) {
+    if (!cave && !home && !area) for (const v of CV.village.list) {
       if (v.inside || v.sayT <= 0) continue;
       const x = (v.x - cam.x) * S, y = (v.y - 27 - cam.y) * S - (target && target.npc === v && !CV.paused ? fs * 2.6 : 0);
       if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) continue;

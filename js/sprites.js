@@ -140,6 +140,7 @@
   for (const k in PICK_COL) { ICONS[k] = ICONS.pickaxe; M['_' + k] = { s: PICK_COL[k][0], S: PICK_COL[k][1] }; }
   CV.icons = {};
   for (const k in ICONS) CV.icons[k] = art(ICONS[k].map(r => r.replace(/ /g, '.')), M['_' + k] ? Object.assign({}, M, M['_' + k]) : M);
+  CV.gfx.M = M;
   CV.iconURL = {};
   for (const k in CV.icons) CV.iconURL[k] = CV.icons[k].toDataURL();
 
@@ -314,6 +315,7 @@
     outline(c);
     return c;
   }
+  CV.gfx.makeHouse = makeHouse;
   CV.spr.library = makeHouse({ roof: P.purple, roofL: P.purpleL, roofD: P.purpleD, sign: CV.icons.book });
   CV.spr.mine = makeHouse({ roof: P.teal, roofL: P.tealL, roofD: P.tealD, sign: CV.icons.pickaxe, stone: true, mine: true });
   CV.spr.workshop = makeHouse({ roof: P.pink, roofL: P.pinkL, roofD: P.pinkD, sign: CV.icons.phone });

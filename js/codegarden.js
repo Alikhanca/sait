@@ -132,6 +132,31 @@
       <span class="cg-n">${i + 1}</span>${badge}</div>`;
   }
 
+  /* ---------- призрачный забег: лучший результат уровня идёт рядом с твоим ----------
+     Сравниваем урожай, при равенстве побеждает более короткий код (без пробелов и комментариев). */
+  const codeLen = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, '').length;
+  const ACT_CH = { water: 'w', plant: 'p', harvest: 'h' }, CH_ACT = { w: 'water', p: 'plant', h: 'harvest' };
+  const pack = trace => trace.map(t => t.acts.map(a => (a ? (a.bad ? 'x' : ACT_CH[a.a] || 'x') : '.')).join(''));
+  const better = (a, b) => !b || a.h > b.h || (a.h === b.h && a.len < b.len);
+  function ghostFor(lv) {
+    const i = LEVELS.indexOf(lv);
+    let best = { nick: 'Ментор Мадина', len: codeLen(lv.hint), h: lv.target, acts: pack(simulate(lv, REF[i]).trace), mentor: true };
+    const net = CV.net;
+    if (net && net.ghostRows) for (const row of net.ghostRows) {
+      if (row.id === net.uid) continue;
+      const g = row.levels && row.levels[lv.id];
+      if (!g || !Array.isArray(g.acts) || typeof g.len !== 'number') continue;
+      const c = { nick: row.nick, len: g.len, h: g.h, acts: g.acts };
+      if (better(c, best)) best = c;
+    }
+    return best;
+  }
+  const replay = (lv, acts) => simulate(lv, (v, c) => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]]).trace;
+  function miniHTML(plots, acts) {
+    const im = imgs();
+    return plots.map((p, i) => `<div class="cg-mini ${acts && acts[i] && acts[i].bad ? 'bad' : ''}"><img src="${p.stage >= 0 && !p.dry ? im.wet : im.dry}" alt="">${p.stage >= 0 ? `<img class="cg-mcrop" src="${im.crops[p.stage]}" alt="">` : ''}${acts && acts[i] && !acts[i].bad ? `<i class="cg-ma">${{ water: '💧', plant: '🌱', harvest: '🌻' }[acts[i].a]}</i>` : ''}</div>`).join('');
+  }
+
   /* ---------- окно Код-сада ---------- */
   const API = [
     ['plot.dry', 'грядка сухая (только для посадок)'],
@@ -171,6 +196,7 @@
             <div class="cg-status px"></div>
             <div class="cg-board"></div>
           </div>
+          <div class="modal-card cg-ghost"><div class="cg-ghost-t"></div><div class="cg-gboard"></div></div>
           <div class="cg-log"></div>
         </div>
       </div>`, { wrap: 'full garden', onKey: e => {
@@ -179,6 +205,15 @@
         return false;
       } });
     const ta = $('textarea', m.el), lines = $('.cg-lines', m.el), board = $('.cg-board', m.el), status = $('.cg-status', m.el), log = $('.cg-log', m.el);
+    const gT = $('.cg-ghost-t', m.el), gB = $('.cg-gboard', m.el);
+    let ghost = null, gTrace = null;
+    function showGhost() {
+      const lv = LEVELS[li];
+      ghost = ghostFor(lv); gTrace = replay(lv, ghost.acts);
+      const mine = (s.ghost || {})[lv.id];
+      gT.innerHTML = `<b class="px">👻 Призрак:</b> ${esc(ghost.nick)} · урожай ${ghost.h} · код ${ghost.len} симв.` + (mine ? `<br><span class="cg-muted">Твой лучший: урожай ${mine.h} · код ${mine.len} симв.</span>` : '');
+      gB.innerHTML = miniHTML(lv.plots, null);
+    }
 
     function syncLines() {
       const n = ta.value.split('\n').length;
@@ -221,6 +256,7 @@
       ta.value = s.code[lv.id] != null ? s.code[lv.id] : lv.starter;
       syncLines();
       drawBoard(lv.plots, null, 'День 1 из ' + lv.days + (lv.water != null ? ' · вёдер ' + lv.water : ''));
+      showGhost();
       log.innerHTML = '<p class="cg-muted">Напиши функцию и нажми «Запустить» (или Ctrl+Enter).</p>';
     }
     function drawBoard(plots, acts, st) {
@@ -249,9 +285,12 @@
         if (!m.wrap.isConnected) return;
         const t = r.trace[d];
         drawBoard(t.before, t.acts, 'День ' + t.day + ' из ' + lv.days + (lv.water != null ? ' · вёдер осталось ' + t.water : ''));
+        const gt = gTrace && gTrace[d];
+        if (gt) gB.innerHTML = miniHTML(gt.before, gt.acts);
         if (t.acts.some(a => a && a.bad)) CV.sfx('bad'); else if (t.acts.some(a => a)) CV.sfx('water');
         anim = setTimeout(() => {
           drawBoard(t.after, null, 'Ночь ' + t.day + ': растения подросли');
+          if (gt) gB.innerHTML = miniHTML(gt.after, null);
           d++;
           anim = setTimeout(d < r.trace.length ? step : () => verdict(r), 550);
         }, 900);
@@ -276,9 +315,19 @@
       const first = s.codeLevel <= li;
       if (first) s.codeLevel = li + 1;
       s.gardenCode = ta.value;
+      // сравнение с призраком и сохранение лучшего забега
+      const mine = { h: r.harvested, len: codeLen(ta.value), acts: pack(r.trace) };
+      s.ghost = s.ghost || {}; s.ghostWon = s.ghostWon || {};
+      if (better(mine, s.ghost[lv.id])) { s.ghost[lv.id] = mine; if (CV.net && CV.net.ghostSubmit) CV.net.ghostSubmit(s.name, s.ghost); }
+      let gline;
+      if (ghost && better(mine, ghost)) {
+        const firstWin = !s.ghostWon[lv.id]; s.ghostWon[lv.id] = true;
+        if (firstWin) CV.reward({ stars: 40 });
+        gline = `<p class="cg-ok">👻 Ты обогнал призрака (${esc(ghost.nick)})! ${mine.h > ghost.h ? 'Урожай больше' : 'Код короче на ' + (ghost.len - mine.len) + ' симв.'}${firstWin ? ' +40 очков' : ''}</p>`;
+      } else if (ghost) gline = `<p class="cg-muted">👻 Призрак (${esc(ghost.nick)}) пока впереди: ${ghost.h > mine.h ? 'урожай ' + ghost.h + ' против ' + mine.h : 'его код короче на ' + (mine.len - ghost.len) + ' симв.'} Попробуй сократить решение!</p>`;
       const rew = CV.reward(first ? { stars: 60 + li * 30, coins: 15, xp: { frontend: 35, cs50: 20 } } : { stars: 10 });
       CV.sfx('win');
-      log.innerHTML = `<p class="cg-ok px">Уровень пройден!</p>${stats}<p class="reward px">${esc(rew)}</p>
+      log.innerHTML = `<p class="cg-ok px">Уровень пройден!</p>${stats}${gline || ''}<p class="reward px">${esc(rew)}</p>
         <p>Теперь этот код каждую ночь сам ухаживает за твоим садом в долине.</p>
         ${li + 1 < LEVELS.length ? '<button class="btn orange px" data-next>Следующий уровень →</button>' : '<p class="cg-ok">Все уровни пройдены — ты настоящий садовник-программист!</p>'}`;
       renderTabs();
@@ -311,18 +360,25 @@
     if (r.error) return { error: r.error };
     // применяем только то, что получилось без ошибок
     const fin = r.final;
-    let grown = 0;
-    s.plots.forEach((p, i) => { if (fin[i].stage > p.s && p.s >= 0) grown++; p.s = fin[i].stage; p.wet = false; });
+    let grown = 0, crystals = 0;
+    const rare = s.plots.map((p, i) => p.k === 'rare' && p.s >= 4 && fin[i].stage < 0);
+    s.plots.forEach((p, i) => {
+      if (fin[i].stage > p.s && p.s >= 0) grown++;
+      if (p.s >= 0 && fin[i].stage < 0) p.k = undefined;      // собрано
+      if (p.s < 0 && fin[i].stage >= 0) p.k = undefined;      // код посадил обычное семя
+      p.s = fin[i].stage; p.wet = false;
+    });
     if (r.seedsUsed) CV.takeItem('seed', r.seedsUsed);
     let projects = 0;
-    for (let k = 0; k < r.harvested; k++) {
+    for (let k = 0; k < r.harvested - rare.filter(Boolean).length; k++) {
       s.harvested++;
       CV.addItem('sunflower');
       if (s.harvested % 3 === 0) { s.projects.frontend++; projects++; }
     }
+    for (const x of rare) if (x) { CV.addItem('crystal'); crystals++; s.crystals = (s.crystals || 0) + 1; }
     CV.reward({ stars: r.harvested * 15 + grown * 3, xp: { frontend: r.harvested * 10 + grown * 2 } });
-    return { grown, planted: r.count.plant, harvested: r.harvested, projects, mistakes: r.mistakes.length };
+    return { grown, planted: r.count.plant, harvested: r.harvested, projects, crystals, mistakes: r.mistakes.length };
   }
 
-  CV.codeGarden = { open, night, LEVELS, simulate, runCode };
+  CV.codeGarden = { open, night, LEVELS, simulate, runCode, ghostFor, codeLen };
 })();

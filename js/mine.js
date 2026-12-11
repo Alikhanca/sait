@@ -92,6 +92,16 @@
       L.deco.push({ img: CV.spr.cart, x: cx - 13, y: cy - 18, sy: cy, solid: { x: cx - 11, y: cy - 6, w: 22, h: 6 } });
       L.free = L.free.filter(([x, y]) => Math.abs(x - entry.tx - 3.5) > 1.5 || Math.abs(y - entry.ty - 1) > 1);
     }
+    // старый терминал у входа: мини-игра «Сборка строки»
+    if (floor === 1) {
+      const tx = entry.tx - 3, ty = entry.ty;
+      if (!at(g, tx, ty) && !at(g, tx, ty + 1)) {
+        const x = tx * T + 8, y = ty * T + 13;
+        L.term = { x, y };
+        L.deco.push({ img: CV.spr.terminal, x: x - 9, y: y - 23, sy: y, solid: { x: x - 7, y: y - 5, w: 14, h: 5 } });
+        L.free = L.free.filter(([fx, fy]) => Math.abs(fx - tx) > 1 || Math.abs(fy - ty) > 1);
+      }
+    }
     L.canvas = paint(L);
     return L;
   }
