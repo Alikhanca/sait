@@ -1,6 +1,7 @@
 /* CapEdu Valley — общая таблица лидеров.
-   Работает, когда игра открыта как артефакт Claude с базой данных (db).
-   В остальных случаях (GitHub Pages, файл с диска) таблица остаётся локальной. */
+   1) Игра открыта как артефакт Claude — база артефакта (db).
+   2) Игра на GitHub Pages и в js/config.js заданы url и key Supabase — база Supabase.
+   3) Иначе (файл с диска, ключей нет) таблица остаётся локальной. */
 (function () {
   const CV = window.CV;
   const net = (CV.net = { ready: false, rows: [], uid: null, listeners: [], hackReady: false, hackRows: [], ghostRows: [] });
@@ -15,8 +16,56 @@
   const emit = () => net.listeners.forEach(f => { try { f(); } catch (e) { /* */ } });
   net.onChange = f => net.listeners.push(f);
 
+  function ghost(id, x) {
+    if (!x || typeof x.nick !== 'string' || !x.levels || typeof x.levels !== 'object') return null;
+    const levels = {};
+    for (const k of ['1', '2', '3', '4']) {
+      const g = x.levels[k];
+      if (g && Number.isFinite(g.len) && Number.isFinite(g.h) && Array.isArray(g.acts) && g.acts.length <= 8 && g.acts.every(a => typeof a === 'string' && /^[wph.x]{12}$/.test(a))) levels[k] = { len: Math.max(1, Math.round(g.len)), h: Math.round(g.h), acts: g.acts };
+    }
+    return { id, nick: x.nick.trim().slice(0, 16) || 'Игрок', levels };
+  }
+
+  /* ---------- Supabase (GitHub Pages) ---------- */
+  function supa(cfg) {
+    const base = cfg.url.replace(/\/+$/, '') + '/rest/v1/';
+    const H = { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' };
+    // свой id (виден в таблице, чтобы подсветить «тебя») и секрет (знает только это устройство)
+    const rnd = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
+    let id = localStorage.getItem('cv-net-id'), secret = localStorage.getItem('cv-net-secret');
+    if (!id || !/^[0-9a-f-]{36}$/.test(id)) { id = rnd(); localStorage.setItem('cv-net-id', id); }
+    if (!secret || secret.length < 16) { secret = rnd() + rnd(); localStorage.setItem('cv-net-secret', secret); }
+    net.uid = id;
+    const get = async path => { const r = await fetch(base + path, { headers: H, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+    const rpc = async (fn, body) => { const r = await fetch(base + 'rpc/' + fn, { method: 'POST', headers: H, body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return true; };
+    async function pull() {
+      try {
+        const [sc, hk, gh] = await Promise.all([
+          get('scores_public?select=id,nick,score,dir&order=score.desc&limit=30'),
+          get('hack_public?select=id,nick,score,week&order=score.desc&limit=60'),
+          get('ghosts_public?select=id,nick,levels&limit=60'),
+        ]);
+        net.rows = sc.map(d => { const c = clean(d); return c && Object.assign({ id: d.id }, c); }).filter(Boolean);
+        net.hackRows = hk.map(d => { const c = clean(d); return c && typeof d.week === 'string' ? { id: d.id, nick: c.nick, score: c.score, week: d.week.slice(0, 10) } : null; }).filter(Boolean);
+        net.ghostRows = gh.map(d => ghost(d.id, d)).filter(Boolean);
+        net.ready = net.hackReady = true;
+        emit();
+      } catch (e) { /* нет сети — остаётся то, что уже загружено, или локальная таблица */ }
+    }
+    pull();
+    setInterval(() => { if (!document.hidden) pull(); }, 30000);
+    const send = (fn, body) => rpc(fn, Object.assign({ p_id: id, p_secret: secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false);
+    net.submit = (nick, score, dir) => send('submit_score', { p_nick: String(nick).slice(0, 16), p_score: Math.round(score), p_dir: String(dir || '') });
+    net.hackSubmit = (nick, score, week) => send('submit_hack', { p_nick: String(nick).slice(0, 16), p_score: Math.min(Math.round(score), 1e6), p_week: week });
+    net.ghostSubmit = (nick, levels) => send('submit_ghost', { p_nick: String(nick).slice(0, 16), p_levels: JSON.parse(JSON.stringify(levels)) });
+  }
+
   async function init() {
-    if (!window.claude || typeof window.claude.use !== 'function') return;
+    if (!window.claude || typeof window.claude.use !== 'function') {
+      const cfg = CV.SUPABASE;
+      if (cfg && /^https:\/\/[^/]+/.test(cfg.url || '') && cfg.key) supa(cfg);
+      return;
+    }
     try {
       db = await window.claude.use('db');
       const user = await window.claude.use('user');
@@ -39,16 +88,7 @@
       }, () => {});
       // призраки Код-сада: лучшие забеги игроков по уровням
       db.collection('ghosts').limit(60).onSnapshot(snap => {
-        net.ghostRows = snap.docs.map(d => {
-          const x = d.data();
-          if (!x || typeof x.nick !== 'string' || !x.levels || typeof x.levels !== 'object') return null;
-          const levels = {};
-          for (const k of ['1', '2', '3', '4']) {
-            const g = x.levels[k];
-            if (g && Number.isFinite(g.len) && Number.isFinite(g.h) && Array.isArray(g.acts) && g.acts.length <= 8 && g.acts.every(a => typeof a === 'string' && /^[wph.x]{12}$/.test(a))) levels[k] = { len: Math.max(1, Math.round(g.len)), h: Math.round(g.h), acts: g.acts };
-          }
-          return { id: d.id, nick: x.nick.trim().slice(0, 16) || 'Игрок', levels };
-        }).filter(Boolean);
+        net.ghostRows = snap.docs.map(d => ghost(d.id, d.data())).filter(Boolean);
         emit();
       }, () => {});
     } catch (e) { /* остаёмся на локальной таблице */ }
