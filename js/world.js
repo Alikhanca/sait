@@ -186,9 +186,9 @@
   // клумбы перед заборчиком: за ними ухаживает садовница
   W.beds = [];
   [272, 336].concat(Object.values(W.huts).map(h => h.x + 32)).forEach((bx, i) => {
-    const b = { x: bx, y: (SR + 2) * T + 13 };
+    const b = { x: bx, y: (SR + 2) * T + 13, v: i % 3 };
     W.beds.push(b);
-    addObj({ img: CV.spr.bed[i % 3], x: bx - 10, y: b.y - 14, sy: b.y, kind: 'bed' });
+    addObj({ img: CV.spr.bed[i % 3], x: bx - 10, y: b.y - 14, sy: b.y, kind: 'bed', bed: b });
     solid(bx - 9, b.y - 7, 18, 7);
   });
   W.labels.push({ text: 'Озеро', x: 74.5 * T, y: 8 * T, color: P.water });

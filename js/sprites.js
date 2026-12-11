@@ -402,6 +402,13 @@
     return outline(c);
   });
 
+  // пустой ящик клумбы: цветы в нём рисуются отдельно и растут, когда их поливают
+  CV.spr.bedBox = (function () {
+    const [c, x] = mk(20, 14);
+    R(x, 1, 6, 18, 7, P.woodD); R(x, 1, 6, 18, 1, P.wood); R(x, 2, 7, 16, 5, P.soil);
+    return outline(c);
+  })();
+
   /* ---------- шахта: вход в холме и обменник ---------- */
   (function () {
     const inE = (X, Y, cx, cy, rx, ry) => ((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 <= 1;

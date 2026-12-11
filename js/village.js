@@ -147,7 +147,7 @@
     'nurlan|zhanar': [[0, 'Сегодня поймал трёх окуней!'], [1, 'Испечём пирог с рыбой?'], [0, 'Давай!']],
     'aidos|zhanar': [[0, 'Тебе письмо из города!'], [1, 'Наверное, заказ на лепёшки.']],
     'bauyrzhan|serik': [[0, 'В шахте нужны крепкие подпорки.'], [1, 'Будут! Сухой дуб — самое то.']],
-    'gulnara|serik': [[0, 'Серик, не руби живые деревья!'], [1, 'Только сухие ветки, честно!']],
+    'gulnara|serik': [[0, 'Серик, опять дерево срубил?'], [1, 'Старое! И саженец уже посадил.'], [0, 'Тогда ладно. Полью его завтра.']],
     'aidos|nurlan': [[0, 'Нурлан, тебе журнал «Рыбалка»!'], [1, 'О, свежий выпуск!']],
     'bauyrzhan|gulnara': [[0, 'Нашёл в шахте красивый кристалл.'], [1, 'Положу в клумбу — будет блестеть!']],
     'aidos|gulnara': [[0, 'Гульнара, тебе семена по почте.'], [1, 'Ура, весной посажу!']],
@@ -185,7 +185,44 @@
     if (tail) p.push(...tail);
     v.path = p; v.task = { t: 'go', then }; return true;
   }
-  function stay(v, time, act, dir) { v.task = { t: 'stay', time }; v.act = act || ''; if (dir != null) v.dir = dir; }
+  function stay(v, time, act, dir, done) { v.task = { t: 'stay', time, done }; v.act = act || ''; if (dir != null) v.dir = dir; }
+
+  /* ---------- деревья растут: срубленное дерево → пень → саженец → взрослое ---------- */
+  // время в игровых минутах с начала игры; в state.trees хранится, когда срубили дерево
+  const STUMP = 240, GROW = 2160; // 4 часа пень, потом саженец растёт полтора игровых дня
+  const now = () => CV.state.day * 1440 + CV.state.minutes;
+  const tkey = o => Math.round(o.x) + ':' + Math.round(o.sy);
+  function treeAge(o) { const t = CV.state && CV.state.trees && CV.state.trees[tkey(o)]; return t == null ? -1 : now() - t; }
+  // насколько дерево выросло: -1 — взрослое, 0 — пень, 0..1 — саженец растёт
+  function treeGrow(o) {
+    const a = treeAge(o);
+    if (a < 0) return -1;
+    if (a < STUMP) return 0;
+    const g = (a - STUMP) / GROW;
+    if (g >= 1) { delete CV.state.trees[tkey(o)]; return -1; }
+    return Math.max(0.01, g);
+  }
+  function fell(v, s) {
+    const st = CV.state;
+    st.trees = st.trees || {};
+    st.trees[tkey(s.tree)] = now();
+    s.tree.fall = { at: performance.now() / 1000, dir: s.dir === 1 ? -1 : 1 };
+    st.felled = (st.felled || 0) + 1;
+    say(v, 'Береги-и-ись!', 2);
+    v.tree = null;
+    stay(v, 4, 'idle', s.dir, () => {
+      say(v, pick(['Срубил одно — посажу новое!', 'Старое дерево — в дрова, на его месте вырастет новое.', 'Отличные брёвна для тандыра!']));
+      stay(v, 3, 'idle');
+    });
+  }
+  // клумбы: цветы подрастают, когда их поливают, и понемногу вянут без воды
+  let bedClock = 0;
+  function bedsTick() {
+    const t = now(), d = bedClock ? t - bedClock : 0;
+    bedClock = t;
+    if (d <= 0) return;
+    for (const b of W.beds) { if (b.lv == null) b.lv = 0.75; b.lv = Math.max(0, b.lv - d / 1200); }
+  }
   function leave(v) { // выходит из дома или из шахты
     const p = v.inside === 'mine' ? { x: W.cave.x, y: W.cave.y + 6 } : doorStep(v);
     v.x = p.x; v.y = p.y; v.inside = null; v.dir = 0;
@@ -207,12 +244,21 @@
       if (w === 'bake') return goTo(v, SPOT.bake, () => stay(v, rnd(20, 40), 'bake', SPOT.bake.dir));
       if (w === 'mine') return goTo(v, SPOT.mine, () => { v.inside = 'mine'; v.task = null; }, [{ x: W.cave.x, y: W.cave.y + 4 }]);
       if (w === 'chop' && SPOT.chop.length) {
-        const s = SPOT.chop[v.ci++ % SPOT.chop.length];
-        return goTo(v, s, () => stay(v, rnd(16, 26), 'chop', s.dir));
+        // рубит только взрослые деревья, и не больше трёх за раз: лес должен успевать вырасти
+        const grown = SPOT.chop.filter(c => treeGrow(c.tree) < 0);
+        const cut = SPOT.chop.length - grown.length;
+        if (!grown.length) return goTo(v, pick(SPOT.social), () => stay(v, rnd(6, 10), 'idle'));
+        const s = grown[v.ci++ % grown.length];
+        const big = cut < 3 && Math.random() < 0.6;
+        return goTo(v, s, () => {
+          if (treeGrow(s.tree) >= 0) return stay(v, 2, 'idle');
+          v.tree = s.tree;
+          stay(v, rnd(14, 22), 'chop', s.dir, () => { if (big) fell(v, s); else v.tree = null; });
+        });
       }
       if (w === 'garden') {
         const s = SPOT.beds[v.ci++ % SPOT.beds.length];
-        return goTo(v, s, () => stay(v, rnd(6, 9), 'water', s.dir));
+        return goTo(v, s, () => { v.flower = s.bed; stay(v, rnd(6, 9), 'water', s.dir, () => { v.flower = null; }); });
       }
       if (w === 'post') {
         const s = SPOT.post[v.ci++ % SPOT.post.length];
@@ -257,6 +303,7 @@
   /* ---------- шаг симуляции ---------- */
   function update(dt, m, pl) {
     if (!ready || !CV.state) return;
+    bedsTick();
     for (const v of vs) {
       v.sayT = Math.max(0, v.sayT - dt); v.cool = Math.max(0, v.cool - dt); v.actT += dt;
       const want = mode(v, m);
@@ -288,7 +335,7 @@
         continue;
       }
       v.moving = false;
-      if (tk.t === 'stay') { tk.time -= dt; if (tk.time <= 0) v.task = null; else workTick(v, dt); }
+      if (tk.t === 'stay') { tk.time -= dt; if (tk.time <= 0) { v.task = null; if (tk.done) tk.done(); } else workTick(v, dt); }
       else if (tk.t === 'wait') { tk.time -= dt; if (tk.who) face(v, tk.who); if (tk.time <= 0 || !tk.who || tk.who.mode !== 'free') v.task = null; }
     }
     // разговоры по ролям
@@ -327,9 +374,19 @@
   }
   // за работой: изредка что-то говорят и показывают результат
   function workTick(v, dt) {
-    if (v.act === 'fish' && v.actT > 9 && Math.random() < dt * 0.08) { v.actT = 0; v.catch = 1.2; if (Math.random() < 0.5) say(v, pick(['Клюёт!', 'Есть!', 'Ого, какой окунь!', 'Эх, сорвалась…'])); }
+    if (v.act === 'fish' && v.actT > 9 && Math.random() < dt * 0.08) {
+      v.actT = 0; v.catch = 1.2; v.got = Math.random() < 0.65;
+      if (v.got) v.fishN = (v.fishN || 0) + 1;
+      if (Math.random() < 0.6) say(v, v.got ? pick(['Есть!', 'Ого, какой окунь!', 'Клюёт!', 'В ведро его!']) : pick(['Эх, сорвалась…', 'Ушла, хитрая!']));
+    }
     if (v.catch) v.catch = Math.max(0, v.catch - dt);
-    if (v.act === 'chop' && v.actT > 14 && Math.random() < dt * 0.06) { v.actT = 0; say(v, pick(['Тук-тук!', 'Отличные дрова будут.', 'Сухая ветка — в поленницу.'])); }
+    // садовница поливает — цветы подрастают на глазах
+    if (v.act === 'water' && v.flower) {
+      const b = v.flower, was = b.lv == null ? 0.75 : b.lv;
+      b.lv = Math.min(1, was + dt * 0.12);
+      if (was < 0.66 && b.lv >= 0.66 && CV.game.sparkle) CV.game.sparkle(b.x, b.y - 8, [P.pinkL, P.yellowL, P.white], 10);
+    }
+    if (v.act === 'chop' && v.actT > 14 && Math.random() < dt * 0.06) { v.actT = 0; say(v, pick(['Тук-тук!', 'Отличные дрова будут.', 'Ещё пара ударов…'])); }
     if (v.act === 'water' && v.actT > 8 && Math.random() < dt * 0.05) { v.actT = 0; say(v, pick(['Пейте, цветочки!', 'Красота растёт!', 'Ещё немного воды…'])); }
     if (v.act === 'bake' && v.actT > 16 && Math.random() < dt * 0.05) { v.actT = 0; say(v, pick(['Горячие баурсаки!', 'Лепёшки из тандыра!', 'Заходите в пекарню!'])); }
   }
@@ -342,7 +399,7 @@
     chats = [];
     const used = new Set();
     for (const v of vs) {
-      Object.assign(v, { mode: mode(v, m), task: null, path: [], chat: null, say: '', sayT: 0, act: '', cool: rnd(5, 20), wait: 0, moving: false, ci: Math.floor(Math.random() * 20) });
+      Object.assign(v, { mode: mode(v, m), task: null, path: [], chat: null, say: '', sayT: 0, act: '', cool: rnd(5, 20), wait: 0, moving: false, ci: Math.floor(Math.random() * 20), tree: null, flower: null, fishN: 0, catch: 0 });
       v.inside = null;
       let s = null;
       if (v.mode === 'home') { v.inside = 'home'; Object.assign(v, doorStep(v)); continue; }
@@ -407,11 +464,11 @@
     aidos: 'Айдос, почтальон долины! Разношу письма от менторов и соседей. У твоего дома стоит синий почтовый ящик: когда флажок поднят, там письмо.',
     gulnara: 'Привет! Я Гульнара, садовница. Клумбы у заборчика на нашей улице — мои. Твои грядки в саду — твои, я туда не лезу!',
     bauyrzhan: 'Бауыржан, шахтёр. Двадцать лет под землёй! Если пойдёшь в шахту, следи за энергией и улучшай кирку у Бахыта.',
-    serik: 'О, новый сосед! Я Серик, лесоруб. Живые деревья не рублю — только сухие ветки собираю. Лес надо беречь, как продакшен-сервер.',
+    serik: 'О, новый сосед! Я Серик, лесоруб. Рублю только старые деревья, а на их месте сразу сажаю саженец. Через пару дней там снова шумит дерево. Лес надо беречь, как продакшен-сервер.',
   };
   const WORK = {
     fish: ['Тсс, клюёт…', 'Лучшая рыба — та, что ещё в озере.', 'Сегодня окунь капризничает. Как старый код без тестов.'],
-    chop: ['Дрова для пекарни Жанар — моя забота.', 'Тук-тук! Это не дятел, это я.', 'Смотри: сухую ветку — в поленницу, живое дерево не трогаю.'],
+    chop: ['Дрова для пекарни Жанар — моя забота.', 'Тук-тук! Это не дятел, это я.', 'Видишь пеньки? Там уже растут саженцы. Срубил одно — посади новое!', 'Отойди подальше: дерево падает в сторону, противоположную мне.'],
     water: ['Слишком много воды — тоже плохо. Как и слишком много кода.', 'Эти фиалки я посадила ещё весной.', 'Поливаю клумбы по кругу, как цикл for.'],
     post: ['Письма сами себя не доставят!', 'Сортирую письма по улицам — почти как сортировка массива.', 'Знаешь, что e-mail тоже ходит по маршруту? Только быстрее.'],
   };
@@ -534,7 +591,7 @@
   };
 
   CV.village = {
-    list: vs, reset, update, talk, knock, bakery, readMail, hasMail, get spots() { return SPOT; },
+    list: vs, reset, update, talk, knock, bakery, readMail, hasMail, treeGrow, treeAge, fell, get spots() { return SPOT; },
     get ready() { return ready; },
     findPath: (a, b) => findPath(...tileOf(a.x, a.y), ...tileOf(b.x, b.y)),
   };
