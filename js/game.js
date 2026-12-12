@@ -910,7 +910,8 @@
   const rinkAt = (x, y) => rinks().some(r => CV.rink.inside(r, x, y));
   function nearRink(b) {
     const cx = b.x + 15, cy = b.sy - 6;
-    return rinks().some(r => cx > r.x - 40 && cx < r.x + r.w + 40 && cy > r.y - 40 && cy < r.y + r.h + 40);
+    const M = 64; // лавочки вокруг катка, в том числе у дороги над «Медеу»
+    return rinks().some(r => cx > r.x - M && cx < r.x + r.w + M && cy > r.y - M && cy < r.y + r.h + M);
   }
   const SHOE_T = 10; // переобуться — 10 секунд
   function startShoe(on) {
