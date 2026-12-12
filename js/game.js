@@ -739,12 +739,20 @@
   ];
   // середина дорожки «Медеу» — между двумя красными линиями
   const RINK = { x: W.medeu.x + W.medeu.w / 2, y: W.medeu.y + W.medeu.h / 2 + 2, rx: W.medeu.w / 2 - 17, ry: W.medeu.h / 2 - 16 };
-  function skaters() {
+  // на городском катке свои ребята
+  const CITY_SKATERS = [
+    { id: 'skater4', ph: 1.2, sp: 0.5, r: 0.9, pal: { hair: '#5a3a22', hairL: '#74502e', hairD: '#3e2614', shirt: '#e8628f', shirtD: '#c94473', shirtL: '#f28fb0', pants: '#3a3f5a', boots: '#f4f4f4', long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
+    { id: 'skater5', ph: 4.0, sp: -0.6, r: 0.6, pal: { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#f08a3a', shirtD: '#c96a1e', shirtL: '#ffb070', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#2f6fd6', hatL: '#5a90ea', hatD: '#2353a8' } },
+    { id: 'skater6', ph: 2.2, sp: 0.38, r: 1, pal: { hair: '#8a8a8a', hairL: '#b0b0b0', hairD: '#5a5a5a', shirt: '#7a5ac8', shirtD: '#5a3ea0', shirtL: '#9a7ae0', pants: '#33334f', boots: '#f4f4f4', beard: '#9a9a9a', hat: 'beanie', hatC: '#4caf50', hatL: '#72c776', hatD: '#3a8a3e' } },
+  ];
+  const ovalOf = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 + 2, rx: r.w / 2 - 17, ry: r.h / 2 - 16 });
+  function skaters(list, R) {
     const s = CV.state, m = s.minutes / 60;
+    list = list || SKATERS; R = R || RINK;
     if (!CV.frozen() || m < 10 || m > 21 || CV.life.rain()) return [];
-    return SKATERS.map(k => {
+    return list.map(k => {
       if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
-      const t = time * k.sp * 0.5 + k.ph, x = RINK.x + Math.cos(t) * RINK.rx * k.r, y = RINK.y + Math.sin(t) * RINK.ry * k.r;
+      const t = time * k.sp * 0.5 + k.ph, x = R.x + Math.cos(t) * R.rx * k.r, y = R.y + Math.sin(t) * R.ry * k.r;
       const vx = -Math.sin(t) * k.sp, vy = Math.cos(t) * k.sp;
       return { id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim: Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0 };
     });
@@ -860,7 +868,7 @@
   }
   // бросок героя: мяч летит дугой к кольцу; первое попадание за день — +10 энергии
   function throwBall(hp) {
-    if (pl.shot) return;
+    if (pl.shot || !CV.useEnergy(1)) return; // бросок стоит 1 энергию
     faceTo(hp);
     pl.shot = { hp, t: 0, from: { x: pl.x + (hp.x < pl.x ? -4 : 4), y: pl.y, h: 16 }, made: Math.random() < 0.55 };
     CV.sfx('click');
@@ -964,7 +972,7 @@
       // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
       if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 23 * T && pl.x < 27 * T) enterArea('city');
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
-      if (area && area.walkers) { cityTick(area, dt); chatter(dt, area.walkers.filter(w => !w.inside && w.side === undefined), area.npcs.filter(present), true); }
+      if (area && area.walkers) { cityTick(area, dt); chatter(dt, area.walkers.filter(w => !w.inside && w.side === undefined && w.goalie === undefined), area.npcs.filter(present), true); }
       else if (!area && !cave && !home) chatter(dt, CV.village.list.filter(v => !v.inside).map(v => (v.vil = true, v)), NPCS.filter(present), false);
       s.minutes += dt * 2;
       CV.life.tick();
@@ -1047,6 +1055,19 @@
     lx.drawImage(img, X, Y + yo);
     occlude(img, X, Y + yo);
   }
+  // хоккейная клюшка в руках: древко от рук к льду, крюк с чёрной обмоткой (для взгляда вверх рисуется за спиной)
+  function drawStick(x, y, dir) {
+    const X = Math.round(x - cam.x), Y = Math.round(y - cam.y);
+    const [ax, ay, bx, by, hx, hw] = dir === 2 ? [4, -12, 9, -1, 9, 5] : dir === 1 ? [-4, -12, -9, -1, -13, 5] : dir === 0 ? [5, -12, 6, 1, 3, 5] : [-5, -13, -6, -3, -9, 5];
+    const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+    for (let i = 0; i <= n; i++) {
+      const px = X + Math.round(ax + (bx - ax) * i / n), py = Y + Math.round(ay + (by - ay) * i / n);
+      lx.fillStyle = P.ol; lx.fillRect(px - 1, py, 3, 1);
+      lx.fillStyle = i < 3 ? '#2b2b38' : '#d8a860'; lx.fillRect(px, py, 1, 1);
+    }
+    lx.fillStyle = P.ol; lx.fillRect(X + hx - 1, Y + by - 1, hw + 2, 3);
+    lx.fillStyle = '#2b2b38'; lx.fillRect(X + hx, Y + by, hw, 1);
+  }
   function drawPlayer() {
     const a = pl.act, dz = pl.dizzy > 0;
     if (a && a.k === 'sleep') return drawSleep(a);
@@ -1065,8 +1086,11 @@
     if (pl.cheer > 0) yo -= Math.abs(Math.sin((0.9 - pl.cheer) / 0.9 * Math.PI * 2)) * 6; // два прыжка от радости
     // лейку держим в руке сбоку, поэтому когда смотрим вверх — рисуем её до героя
     if (a && a.k === 'water' && pl.dir === 3) drawActTool(a, p);
+    const stick = !a && area && area.rink && CV.frozen() && CV.rink.inside(area.rink, pl.x, pl.y); // на хоккейной площадке у героя клюшка
+    if (stick && dir === 3) drawStick(pl.x, pl.y + yo, 3);
     drawChar(CV.chars.player, pl.x, pl.y, dir, pl.moving, pl.anim, yo);
-    if (!a && !pl.swing && yo === 0) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving });
+    if (stick && dir !== 3) drawStick(pl.x, pl.y + Math.min(0, yo), dir);
+    if (!a && !pl.swing && yo === 0 && !stick) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving });
     if (a && !(a.k === 'water' && pl.dir === 3)) drawActTool(a, p, yo);
     if (pl.swing > 0) drawSwing();
     if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
@@ -1279,7 +1303,7 @@
       A.rinkOn = ice; A.score = [0, 0]; b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = b.h = b.vh = 0;
       for (const w of A.walkers) if (w.ice) { if (!w.summer) w.summer = { name: w.name, lines: w.lines }; Object.assign(w, ice ? w.ice : w.summer); }
     }
-    A.scoreLabel.text = (ice ? 'Каток · ' : 'Стадион · ') + A.score[0] + ':' + A.score[1];
+    A.scoreLabel.text = (ice ? 'Хоккей · ' : 'Стадион · ') + A.score[0] + ':' + A.score[1];
     A.scoreLabel.y = ice ? 2.2 * T : 3 * T; // над бортиком
     // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
     const blockW = (w, nx, ny) => {
@@ -1289,10 +1313,30 @@
     const freeAt = (w, nx, ny) => !A.blocked(nx - 5, ny - 4, nx + 5, ny + 1) && !blockW(w, nx, ny);
     const wet = CV.life.rain();
     for (const w of A.walkers) {
-      w.inside = wet && !RAIN_OUT[w.id]; // в дождь почти все сидят дома, футбол отменяется
+      w.inside = (wet && !RAIN_OUT[w.id]) || (w.goalie !== undefined && !ice); // в дождь почти все сидят дома, футбол отменяется; вратари — только в хоккее
       if (w.inside) continue;
       const near = Math.hypot(pl.x - w.x, pl.y - w.y) < 22;
       w.moving = false;
+      if (w.goalie !== undefined) { // вратарь ходит по площади ворот вслед за шайбой
+        const left = w.goalie === 0, gy = f.y + f.h / 2, hx = left ? f.x + 8 : f.x + f.w - 8;
+        const ty = Math.max(gy - 7, Math.min(gy + 9, b.y + 2)), dx = hx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+        if (d > 0.5) { const sp = Math.min(d, w.speed * dt); w.x += dx / d * sp; w.y += dy / d * sp; w.moving = d > 2; w.anim += dt * 4; }
+        w.dir = near && !w.moving ? (pl.x < w.x ? 1 : 2) : left ? 2 : 1;
+        w.save = Math.max(0, (w.save || 0) - dt);
+        if (A.goalT > 0 || w.save) continue;
+        const toward = left ? b.vx < -8 : b.vx > 8, close = Math.abs(b.x - w.x) < 7 && Math.abs(b.y + 2 - w.y) < 8;
+        if (close && toward) { // бросок по воротам: отбил или пропустил
+          w.save = 0.6;
+          if (Math.random() < 0.55) {
+            b.vx = (left ? 1 : -1) * (45 + Math.random() * 45); b.vy = (Math.random() - 0.5) * 90; b.by = null;
+            if (Math.hypot(pl.x - b.x, pl.y - b.y) < 140) CV.sfx('click');
+            if (Math.hypot(pl.x - b.x, pl.y - b.y) < 90) sayTo(w, ['Сэйв!', 'Мимо!', 'Не пройдёт!'][Math.floor(Math.random() * 3)], 1.2);
+          }
+        } else if (close && Math.hypot(b.vx, b.vy) < 15) { // шайба остановилась у ворот — выбивает в поле
+          w.save = 0.6; b.vx = (left ? 1 : -1) * 75; b.vy = (Math.random() - 0.5) * 70; b.by = null;
+        }
+        continue;
+      }
       if (w.side !== undefined) { // футболисты бегут за мячом и бьют по чужим воротам
         const gxp = w.side === 0 ? f.x + f.w + 4 : f.x - 4, gy = f.y + f.h / 2;
         const ax = gxp - b.x, ay = gy - b.y, al = Math.hypot(ax, ay) || 1;
@@ -1310,7 +1354,7 @@
         if (Math.hypot(b.x - w.x, b.y - w.y) < 12 && !w.cool && b.h < 3) {
           const sp = 80 + Math.random() * 60, tyg = gy + (Math.random() - 0.5) * 50;
           const kx = gxp - b.x, ky = tyg - b.y, kl = Math.hypot(kx, ky) || 1;
-          b.vx = kx / kl * sp; b.vy = ky / kl * sp; b.vh = ice ? 0 : 30 + Math.random() * 50; w.cool = 0.7;
+          b.vx = kx / kl * sp; b.vy = ky / kl * sp; b.vh = ice ? 0 : 30 + Math.random() * 50; w.cool = 0.7; b.by = null;
           if (Math.hypot(pl.x - b.x, pl.y - b.y) < 140) CV.sfx('click');
         }
         continue;
@@ -1342,10 +1386,15 @@
     }
     // мяч: катится, подпрыгивает, отскакивает от бровки; гол — в центр
     if (A.goalT > 0) { A.goalT -= dt; if (A.goalT <= 0) { b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = 0; } return; }
-    // мяч можно пнуть самому
+    // мяч можно пнуть самому (шайбу — ударить клюшкой): удар стоит 1 энергию, без сил мяч просто откатывается
+    pl.kickT = Math.max(0, (pl.kickT || 0) - dt);
     if (b.h < 6 && Math.hypot(b.x - pl.x, b.y - pl.y) < 8) {
-      const kx = b.x - pl.x, ky = b.y - pl.y, kl = Math.hypot(kx, ky) || 1, sp = pl.moving ? 110 : 40;
-      b.vx = kx / kl * sp; b.vy = ky / kl * sp; if (pl.moving && !ice) b.vh = 35;
+      const s = CV.state, kick = pl.moving && !pl.kickT;
+      let strong = false;
+      if (kick && s.energy >= 1) { s.energy -= 1; CV.hud.update(); strong = true; pl.kickT = 0.3; b.by = 'me'; CV.sfx('click'); }
+      else if (kick && !(pl.tiredT > time)) { pl.tiredT = time + 4; ui.toast('Нет сил на удар. Посиди на лавочке или перекуси', '#c24470'); }
+      const kx = b.x - pl.x, ky = b.y - pl.y, kl = Math.hypot(kx, ky) || 1, sp = strong ? 110 : 40;
+      b.vx = kx / kl * sp; b.vy = ky / kl * sp; if (strong && !ice) b.vh = 35;
       b.x = pl.x + kx / kl * 8; b.y = pl.y + ky / kl * 8;
     }
     b.x += b.vx * dt; b.y += b.vy * dt; b.roll = (b.roll || 0) + Math.hypot(b.vx, b.vy) * dt / 4;
@@ -1361,6 +1410,13 @@
       if (Math.abs(b.y - gy) < 9 && b.h < 8) {
         A.score[side]++; A.goalT = 1.6;
         if (A.score[0] >= 10 || A.score[1] >= 10) A.score = [0, 0];
+        if (b.by === 'me') { // гол забил герой: первый за день — +10 энергии
+          const s = CV.state;
+          if (s.goalDay !== s.day) { s.goalDay = s.day; s.goals = (s.goals || 0) + 1; s.energy = Math.min(100, s.energy + 10); ui.toast((ice ? 'Шайба в воротах!' : 'Гол!') + ' +10 энергии', ice ? '#2f6fd6' : '#4caf50'); CV.hud.update(); CV.save(); }
+          else float(null, 'ГОЛ!', P.yellowL);
+          pl.cheer = 0.9;
+        }
+        b.by = null;
         sparkle(side === 0 ? f.x + f.w + 2 : f.x - 2, gy - 4, [side === 0 ? '#f06060' : '#5ab4f5', '#ffffff', P.yellowL], 14);
         if (Math.hypot(pl.x - b.x, pl.y - b.y) < 160) CV.sfx('coin');
         b.vx = b.vy = 0;
@@ -1453,7 +1509,8 @@
     const iced = A.ice && seNow === 'winter';
     lx.drawImage(iced ? icy(seasonal(A.groundCanvas, seNow, true), A.waterTiles) : seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
     const rinkOn = A.rink && seNow === 'winter';
-    if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит: каток
+    if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит под хоккей
+    if (A.skate && seNow === 'winter') lx.drawImage(A.skateImg, A.skate.x - 4 - cam.x, A.skate.y - 4 - cam.y); // городской каток
     for (const [tx, ty] of A.waterTiles) {
       if (iced) { iceGlint(tx, ty); continue; }
       const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
@@ -1463,7 +1520,8 @@
     if (glowOn) {
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
-      lampPools(A.objects); if (A.rink && seNow === 'winter') floodlight(A.rink);
+      lampPools(seNow === 'winter' ? A.objects : A.objects.filter(o => !o.winter));
+      if (seNow === 'winter') for (const r of [A.rink, A.skate]) if (r) floodlight(r);
     }
     if (A.pond && !iced) drawDucks(A.pond); // зимой утки улетели, пруд — каток
     const list = [];
@@ -1476,6 +1534,7 @@
     for (const n of A.npcs) if (n.vis !== 0) list.push({ sy: n.y, anpc: n });
     if (A.walkers) for (const w of A.walkers) if (!w.inside) list.push({ sy: w.y, walker: w });
     if (A.ball) list.push({ sy: A.ball.y, ball: A.ball });
+    if (A.skate) for (const k of skaters(CITY_SKATERS, A.skateOval || (A.skateOval = ovalOf(A.skate)))) list.push({ sy: k.y, skater: k });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
@@ -1490,7 +1549,14 @@
         umbrella(n);
         lx.globalAlpha = 1;
       }
-      else if (o.walker) { drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim); umbrella(o.walker); }
+      else if (o.walker) {
+        const w = o.walker, hk = rinkOn && (w.side !== undefined || w.goalie !== undefined); // хоккеисты: шлем и клюшка
+        if (hk && w.dir === 3) drawStick(w.x, w.y, 3);
+        drawChar(CV.chars[hk && CV.chars[w.id + '_hk'] ? w.id + '_hk' : w.id], w.x, w.y, w.dir, w.moving, w.anim);
+        if (hk && w.dir !== 3) drawStick(w.x, w.y, w.dir);
+        umbrella(w);
+      }
+      else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.anim > 0, k.anim); }
       else if (o.ball && rinkOn) { // шайба
         const X = Math.round(o.ball.x - cam.x), Y = Math.round(o.ball.y - cam.y);
         lx.fillStyle = P.ol; lx.fillRect(X - 3, Y - 3, 7, 4); lx.fillStyle = '#3a3346'; lx.fillRect(X - 2, Y - 3, 5, 1); lx.fillStyle = '#5c5670'; lx.fillRect(X - 1, Y - 3, 2, 1);
@@ -2243,6 +2309,7 @@
       labelPill('Твой дом · день ' + CV.state.day, cv.width / 2, Math.max(fb * 3, (-cam.y - 6) * S), P.orange, fb, true);
     }
     for (const l of cave || home ? [] : area ? area.labels : W.labels) {
+      if (l.winter && !CV.frozen()) continue; // надпись катка — только зимой
       const x = (l.x - cam.x) * S, y = (l.y - cam.y) * S;
       if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
       labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);

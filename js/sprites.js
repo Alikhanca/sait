@@ -734,6 +734,12 @@
       if (side) r(1, 4, 13, 1, P.yellowD); else r(1, 4, 14, 1, P.yellowD);
       if (v === 0) { r(6, 0, 4, 3, P.white); r(7, 1, 2, 1, P.yellowL); }
       else if (side) { r(2, 1, 2, 2, P.white); }
+    } else if (p.hat === 'hockey') { // хоккейный шлем с решёткой
+      const G = '#c8ced8';
+      crown(-1, 5, p.hatC, p.hatL);
+      if (side) r(2, 4, 12, 1, p.hatD); else r(1, 4, 14, 1, p.hatD);
+      if (v === 0) { r(3, 7, 10, 1, G); r(4, 10, 8, 1, G); r(4, 5, 1, 6, G); r(11, 5, 1, 6, G); r(8, 7, 1, 4, G); }
+      else if (side) { r(1, 5, 1, 6, G); r(1, 7, 4, 1, G); r(1, 10, 5, 1, G); }
     } else if (p.hat === 'straw') { // садовница
       if (side) { r(4, -1, 8, 1, '#f2d27a'); r(3, 0, 10, 3, '#e8c25e'); r(3, 2, 10, 1, P.pink); r(-1, 3, 17, 2, '#d4a842'); }
       else { r(4, -1, 8, 1, '#f2d27a'); r(3, 0, 10, 3, '#e8c25e'); r(3, 2, 10, 1, P.pink); r(0, 3, 16, 2, '#d4a842'); }

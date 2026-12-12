@@ -30,7 +30,7 @@
     if (A.paint) A.paint(gc.getContext('2d'));
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) A.waterTiles.push([tx, ty]);
     // лёд: зимой — замёрзший пруд и каток на месте стадиона
-    A.isIce = (tx, ty) => CV.frozen() && ((!!A.ice && get(tx, ty) === WATER) || (!!A.rink && CV.rink.inside(A.rink, tx * T + 8, ty * T + 8)));
+    A.isIce = (tx, ty) => CV.frozen() && ((!!A.ice && get(tx, ty) === WATER) || [A.rink, A.skate].some(r => r && CV.rink.inside(r, tx * T + 8, ty * T + 8)));
     A.blocked = function (x0, y0, x1, y1) {
       if (x0 < 2 || y0 < 2 || x1 > A.w - 2 || y1 > A.h - 2) return !(A.openEdge && A.openEdge(x0, y0, x1, y1));
       for (let ty = Math.floor(y0 / T); ty <= Math.floor(y1 / T); ty++)
@@ -118,7 +118,7 @@
         add({ img: CV.spr.lamp, x, y: y - 24, sy: y + 8, kind: 'lamp', shadow: 4 }); solid(x + 2, y + 4, 6, 4);
       }
       const bench = (px, py) => { add({ img: CV.spr.bench, x: px, y: py, sy: py + 14, kind: 'deco' }); solid(px + 1, py + 4, 28, 8); };
-      for (const [tx, ty] of [[31, 27], [39, 27], [50, 33], [58, 33], [49, 12], [55, 12], [61, 12]]) bench(tx * T, ty * T);
+      for (const [tx, ty] of [[31, 27], [39, 27], [50, 33], [58, 33], [49, 12], [55, 12], [61, 12], [20, 12], [24, 12]]) bench(tx * T, ty * T);
       add({ img: CV.spr.fountain, x: 36 * T - 29, y: 23 * T - 32, sy: 23 * T + 14, kind: 'fountain' }); solid(36 * T - 24, 23 * T - 2, 48, 18);
       // стадион: разметка поля и ворота рисуются прямо на земле
       A.field = { x: 48 * T, y: 4 * T, w: 18 * T, h: 7 * T };
@@ -136,21 +136,32 @@
           gx.fillStyle = 'rgba(255,255,255,.45)'; for (let k = -8; k < 9; k += 2) gx.fillRect(gxp, f.y + f.h / 2 + k, 4, 1); gx.fillStyle = '#ffffff';
         }
       };
-      // зимой (до конца месяца) поле заливают: каток с бортиками, хоккейной разметкой и воротами; мяч становится шайбой
+      // зимой (до конца месяца) поле заливают под хоккей: бортики, разметка, ворота с сеткой, вратари; мяч становится шайбой
       A.rink = { x: 47 * T, y: 3 * T, w: 20 * T, h: 9 * T };
       {
-        const r = A.rink, gaps = { s: [924, 962] };
-        const [c, x] = CV.gfx.mk(r.w + 8, r.h + 8);
-        CV.rink.paint(x, { x: 4, y: 4, w: r.w, h: r.h }, 'hockey', { s: [gaps.s[0] - r.x + 4, gaps.s[1] - r.x + 4] });
-        const cy = 4 + r.h / 2;
-        for (const gl of [4 + 16 - 6, 4 + r.w - 16]) { // ворота: красная рама, белая сетка
-          x.fillStyle = '#d9483b'; x.fillRect(gl, cy - 9, 6, 1); x.fillRect(gl, cy + 9, 6, 1); x.fillRect(gl < r.w / 2 ? gl : gl + 5, cy - 9, 1, 19);
-          x.fillStyle = '#ffffffcc'; for (let k = -8; k < 9; k++) for (let j = 0; j < 5; j++) if ((k + j) % 2 === 0) x.fillRect(gl + (gl < r.w / 2 ? j : j), cy + k, 1, 1);
-        }
-        A.rinkImg = c;
+        const r = A.rink, gaps = { s: [924, 962] }, f = A.field, gy = f.y + f.h / 2;
+        A.rinkImg = CV.rink.overlay(r, 'hockey', gaps);
         const pc = CV.rink.pieces(r, gaps);
         for (const o of pc.objs) add(Object.assign(o, { winter: true }));
         for (const so of pc.solids) A.solids.push(Object.assign(so, { winter: true }));
+        // ворота стоят на линии ворот: шайба влетает в них, обойти можно только сзади
+        add({ img: CV.spr.hgoal, x: f.x - 12, y: gy - 19, sy: gy + 10, kind: 'goal', winter: true });
+        add({ img: CV.spr.hgoalR, x: f.x + f.w, y: gy - 19, sy: gy + 10, kind: 'goal', winter: true });
+        A.solids.push({ x: f.x - 11, y: gy - 9, w: 11, h: 19, winter: true }, { x: f.x + f.w, y: gy - 9, w: 11, h: 19, winter: true });
+      }
+      // городской каток на лужайке за кафе: зимой заливают, летом тут просто трава
+      A.skate = { x: 15 * T, y: 4 * T, w: 12 * T, h: 7 * T };
+      {
+        const r = A.skate, gaps = { s: [266, 306], w: [104, 136] };
+        A.skateImg = CV.rink.overlay(r, 'medeu', gaps);
+        const pc = CV.rink.pieces(r, gaps);
+        for (const o of pc.objs) add(Object.assign(o, { winter: true }));
+        for (const so of pc.solids) A.solids.push(Object.assign(so, { winter: true }));
+        for (const [px, py] of [[r.x - 10, r.y - 6], [r.x + r.w + 10, r.y - 6], [r.x - 10, r.y + r.h + 10], [r.x + r.w + 10, r.y + r.h + 10]]) {
+          add({ img: CV.spr.lamp, x: px - 5, y: py - 33, sy: py - 1, kind: 'lamp', shadow: 4, winter: true });
+          A.solids.push({ x: px - 3, y: py - 5, w: 6, h: 4, winter: true });
+        }
+        A.labels.push({ text: 'Городской каток', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6', winter: true });
       }
       A.ball = { x: A.field.x + A.field.w / 2, y: A.field.y + A.field.h / 2, vx: 0, vy: 0, h: 0, vh: 0 };
       A.score = [0, 0];
@@ -162,7 +173,7 @@
       for (let y = 3; y < 50; y += 2) if (y < 18 || y > 27) { tree(8, y * T + 12, i++); tree(71 * T + 8, y * T + 12, i++); }
       for (let x = 1; x < 72; x += 2) if (x < 33 || x > 38) tree(x * T + 8, 50 * T + 12, i++);
       for (const [tx, ty] of [
-        [4, 4], [8, 7], [12, 4], [16, 8], [20, 5], [24, 9], [28, 5], [6, 11], [14, 11], [22, 12], [27, 11], [42, 4], [44, 8], [68, 4], [69, 9],
+        [4, 4], [8, 7], [12, 4], [12, 9], [29, 8], [28, 5], [6, 11], [12, 12], [29, 12], [42, 4], [44, 8], [68, 4], [69, 9],
         [4, 27], [9, 28], [14, 27], [19, 28], [24, 27], [27, 30], [60, 28], [64, 30], [68, 27], [51, 29], [66, 33],
         [24, 40], [28, 40], [31, 43], [23, 46], [27, 47], [31, 48], [4, 48], [9, 48], [15, 48],
         [44, 38], [43, 44], [44, 49], [67, 38], [68, 44], [67, 49],
@@ -202,10 +213,15 @@
           'Не спеши, внучок. Хороший код, как и хорошая прогулка, любит спокойствие.'], true),
         Object.assign(W('cit5', 'Футболист Санжар', '#fbd0d0', [[52, 7.5]], 44, [
           'Мы играем до десяти голов! Красные пока ведут… или нет?', 'После тренировки пойду решать задачки на CapEdu. Футбол и код — оба про командную игру!']), { side: 0,
-          ice: { name: 'Хоккеист Санжар', lines: ['Зимой стадион заливают, и мы играем в хоккей! До конца месяца здесь каток.', 'Шайба скользит быстрее мяча. Как код без лишних циклов!', 'Выходи на лёд, только тормози заранее!'] } }),
+          ice: { name: 'Хоккеист Санжар', lines: ['Зимой стадион заливают, и до конца месяца мы играем в хоккей!', 'Шайба скользит быстрее мяча. Как код без лишних циклов!', 'Бери клюшку и выходи на лёд! Забьёшь — получишь заряд бодрости.'] } }),
         Object.assign(W('cit6', 'Футболист Ерасыл', '#d0e4fb', [[62, 7.5]], 44, [
           'Синие всегда отыгрываются!', 'Я вратарь и нападающий одновременно. Как фулстек-разработчик!']), { side: 1,
-          ice: { name: 'Хоккеист Ерасыл', lines: ['Летом футбол, зимой хоккей. Главное — команда!', 'Я и в воротах стою, и в атаку бегу. Фулстек на льду!', 'В долине тоже есть каток — «Медеу». Там лёд круглый год!'] } }),
+          ice: { name: 'Хоккеист Ерасыл', lines: ['Летом футбол, зимой хоккей. Главное — команда!', 'Наши вратари берут почти всё. Попробуй их обыграть!', 'Просто покататься — это на городской каток за кафе. А в долине зимой открывают «Медеу».'] } }),
+        // вратари выходят только зимой, когда на стадионе хоккей
+        Object.assign(W('cit7', 'Вратарь Алмас', '#f6d4d4', [[49.5, 7.5]], 46, [
+          'Моя задача — не пропустить ни одной шайбы. Как тесты: ловят ошибки до продакшена!', 'Бросай сильнее, я готов!', 'Вратарь видит всю площадку. Как архитектор — весь проект.']), { goalie: 0 }),
+        Object.assign(W('cit8', 'Вратарь Нурбол', '#d4e6f6', [[64.5, 7.5]], 46, [
+          'Сегодня я сухой! Ну… почти.', 'Шайба летит быстро, но реакция — дело тренировки. Как набор кода вслепую!', 'Подойди поближе к воротам — и бей в угол.']), { goalie: 1 }),
       ];
       A.spawn = { x: 36 * T, y: 49 * T, dir: 3 };
     });

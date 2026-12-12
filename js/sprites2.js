@@ -41,7 +41,13 @@
     guest2: { hair: '#1a1a1a', hairL: '#333333', hairD: '#0a0a0a', shirt: '#ff7043', shirtD: '#d84f2a', shirtL: '#ff9a76', pants: '#4a3a2a', boots: '#2a1a10', long: true },
     guest3: { hair: '#6a3a1e', hairL: '#84502c', hairD: '#4a2612', shirt: '#5c6bc0', shirtD: '#3f4da0', shirtL: '#8090d8', pants: '#2e2e3a', boots: '#1e1410', hat: 'beanie', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020' },
   };
+  // зимние вратари городской хоккейной команды: белые маски
+  PALS.cit7 = Object.assign({}, PALS.cit5, { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#b83030', shirtD: '#861c1c', shirtL: '#d85050', hat: 'hockey', hatC: '#f4f4f4', hatL: '#ffffff', hatD: '#c9d0da' });
+  PALS.cit8 = Object.assign({}, PALS.cit6, { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: '#1b72b8', shirtD: '#13568c', shirtL: '#3f92d8', hat: 'hockey', hatC: '#f4f4f4', hatL: '#ffffff', hatD: '#c9d0da' });
   for (const k in PALS) { CV.PALS[k] = PALS[k]; CV.chars[k] = CV.makeCharacter(PALS[k]); }
+  // зимой футболисты играют в хоккей — в шлемах цвета команды
+  CV.chars.cit5_hk = CV.makeCharacter(Object.assign({}, PALS.cit5, { hat: 'hockey', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020' }));
+  CV.chars.cit6_hk = CV.makeCharacter(Object.assign({}, PALS.cit6, { hat: 'hockey', hatC: '#2496ed', hatL: '#5ab4f5', hatD: '#1b72b8' }));
 
   /* ---------- здания города ---------- */
   CV.spr.reviewHouse = makeHouse({ roof: '#9b5de5', roofL: '#b98af0', roofD: '#7a3fc4', sign: CV.icons.chat });
@@ -301,4 +307,21 @@
     return outline(c);
   })();
   CV.spr.hoopR = CV.gfx.mirror(CV.spr.hoop);
+  // хоккейные ворота (стоят у левого края, смотрят вправо; правые — зеркальные).
+  // Нижний край спрайта — дальняя от зрителя штанга на льду, линия ворот — правый край
+  CV.spr.hgoal = (function () {
+    const [c, x] = mk(12, 30), RED = '#d9483b', RD = '#a8352b';
+    // силуэт сетки: от перекладины (высота 9) к низкой задней раме
+    const inNet = (px, py) => (py >= 1 + Math.max(0, (9 - px)) * 0.6 && py <= 28 && px >= 0 && px <= 10 && (px >= 2 || py >= 6));
+    for (let py = 0; py < 30; py++) for (let px = 0; px < 11; px++) if (inNet(px, py)) {
+      const roof = py < 19 && py < 10 + (10 - px) * 0.5;
+      R(x, px, py, 1, 1, (px + py) % 2 ? (roof ? '#e8f0f6' : '#cfdbe4') : (roof ? '#ffffffcc' : '#9aaebe'));
+    }
+    R(x, 0, 27, 11, 2, '#f4f4f4'); R(x, 0, 10, 1, 18, '#f4f4f4');                  // рама на льду
+    for (let k = 0; k <= 8; k++) R(x, 10 - k, 1 + Math.round(k * 0.6), 1, 1, RED);   // верхняя дуга рамы
+    for (let k = 0; k <= 8; k++) R(x, 10 - k, 19 + Math.round(k * 0.6), 1, 1, RD);
+    R(x, 10, 1, 2, 28, RED); R(x, 11, 1, 1, 28, RD);                                  // штанги и перекладина
+    return outline(c);
+  })();
+  CV.spr.hgoalR = CV.gfx.mirror(CV.spr.hgoal);
 })();
