@@ -730,3 +730,70 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
   #hud .slot { width: 32px; height: 32px; } #hud .slot .ico { width: 21px; height: 21px; }
   #hud .hud-buttons { bottom: auto; top: 84px; right: 8px; }
 }
+
+/* ---------- HUD ещё компактнее и по разным углам: время и энергия — слева, деньги и задания — справа,
+   предметы — снизу по центру, кнопки — в правом углу; на телефоне ничего не складывается в столбик слева ---------- */
+#hud .panel { box-shadow: 0 0 0 2px var(--wood), 0 0 0 4px var(--ol), 0 4px 0 3px rgba(0, 0, 0, .2); }
+#hud .hud-time { left: 10px; top: 10px; padding: 5px 8px 6px; min-width: 184px; }
+.hud-top { gap: 6px; }
+.hud-day { font-size: 12px; }
+.hud-clock { font-size: 9px; }
+.season-chip { font-size: 8px; padding: 2px 4px 1px; }
+.season-chip small { font-size: 5.5px; }
+#hud .energy { margin-top: 5px; gap: 4px; }
+#hud .energy .ico { width: 14px; height: 14px; }
+#hud .bar { height: 12px; }
+#hud .bar b { font-size: 7px; }
+#hud .hud-right { right: 10px; top: 10px; gap: 10px; }
+#hud .hud-money { padding: 4px 8px; gap: 10px; font-size: 10px; }
+#hud .hud-money .ico { width: 16px; height: 16px; }
+#hud .hud-quests { width: 196px; padding: 5px 8px 6px; }
+#hud .hud-quests h4 { margin-bottom: 3px; font-size: 8px; }
+#hud .hud-quests ul { font-size: 10.5px; }
+#hud .hud-quests li { margin: 2px 0; }
+#hud .hud-quests li.daily { padding-bottom: 3px; }
+#hud .hud-quests li.count { margin-top: 3px; font-size: 9px; }
+#hud .hud-bottom { bottom: 8px; }
+#hud .hotbar { gap: 3px; padding: 4px; }
+#hud .slot { width: 38px; height: 38px; }
+#hud .slot .ico { width: 25px; height: 25px; }
+#hud .hud-buttons { right: 10px; bottom: 10px; gap: 6px; }
+#hud .hbtn { width: 36px; height: 36px; font-size: 10px; border-width: 2px; box-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
+#hud .hbtn .ico { width: 22px; height: 22px; }
+@media (max-width: 900px), (max-height: 560px) {
+  #hud .hud-time { left: 8px; top: 8px; min-width: 160px; padding: 4px 6px 5px; }
+  .hud-day { font-size: 11px; } .hud-clock { font-size: 8px; } .season-chip { font-size: 7px; }
+  #hud .bar { height: 10px; } #hud .bar b { font-size: 6px; }
+  #hud .hud-right { right: 8px; top: 8px; gap: 8px; }
+  #hud .hud-money { font-size: 9px; padding: 3px 7px; }
+  #hud .hud-quests { width: 176px; }
+  #hud .hud-quests ul { font-size: 10px; }
+  #hud .slot { width: 34px; height: 34px; } #hud .slot .ico { width: 22px; height: 22px; }
+  #hud .hbtn { width: 32px; height: 32px; }
+  #hud .hbtn .ico { width: 20px; height: 20px; }
+}
+/* телефон: время слева, деньги справа в две строки, под ними кнопки столбиком; управление тоже меньше */
+@media (max-width: 640px) {
+  #hud .hud-time { min-width: 0; }
+  #hud .hud-money { flex-direction: column; gap: 2px; align-items: flex-start; padding: 3px 6px; font-size: 8px; }
+  #hud .hud-money .ico { width: 13px; height: 13px; }
+  #hud .hud-buttons { top: 54px; bottom: auto; right: 8px; flex-direction: column; gap: 5px; }
+  #hud .hbtn { width: 30px; height: 30px; font-size: 9px; }
+  #hud .slot { width: 30px; height: 30px; } #hud .slot .ico { width: 20px; height: 20px; }
+  #hud .hotbar { gap: 2px; padding: 3px; }
+  body.touch #hud .hud-bottom { bottom: 6px; }
+  #joy { width: 100px; height: 100px; bottom: 58px; left: 12px; }
+  #joy i { width: 42px; height: 42px; margin: -21px; }
+  #t-act { width: 62px; height: 62px; font-size: 17px; bottom: 66px; right: 14px; }
+  #t-bag { width: 44px; height: 44px; font-size: 11px; bottom: 54px; right: 86px; }
+  #toasts { top: 62px; }
+}
+/* низкий экран (телефон боком): в задании — только поручение дня и ближайшая цель, управление меньше */
+@media (max-height: 560px) {
+  #hud .hud-quests { width: 168px; }
+  #hud .hud-quests li:nth-child(n+3) { display: none; }
+  #joy { width: 96px; height: 96px; bottom: 64px; left: 14px; }
+  #joy i { width: 40px; height: 40px; margin: -20px; }
+  #t-act { width: 60px; height: 60px; font-size: 16px; bottom: 70px; right: 16px; }
+  #t-bag { width: 42px; height: 42px; font-size: 11px; bottom: 58px; right: 88px; }
+}

@@ -112,8 +112,8 @@
       this.layout();
       const q = CV.quests(), todo = q.filter(x => !x.d), done = q.length - todo.length;
       const dl = CV.daily && CV.daily.line(); // поручение дня — первой строкой
-      $('#h-quests').innerHTML = (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, 3).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
-        + (todo.length > 3 ? `<li class="more">и ещё ${todo.length - 3}…</li>` : '')
+      $('#h-quests').innerHTML = (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
+        + (todo.length > 2 ? `<li class="more">и ещё ${todo.length - 2}…</li>` : '')
         + `<li class="count">Выполнено: ${done} из ${q.length}</li>`;
       const hb = $('#hotbar');
       let html = '';
