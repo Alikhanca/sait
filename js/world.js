@@ -359,7 +359,7 @@
     for (let ty = Math.floor(y0 / T); ty <= Math.floor(y1 / T); ty++)
       for (let tx = Math.floor(x0 / T); tx <= Math.floor(x1 / T); tx++)
         // кромка берега (3px песка) проходима
-        if (get(tx, ty) === WATER) {
+        if (get(tx, ty) === WATER && !(SEA[ty * MW + tx] === 0 && CV.frozen())) { // зимой пруды замерзают — по льду можно ходить, море не замерзает
           const l = tx * T + (get(tx - 1, ty) === WATER ? 0 : 3), rr = tx * T + (get(tx + 1, ty) === WATER ? 16 : 13);
           const t = ty * T + (get(tx, ty - 1) === WATER ? 0 : 3), b = ty * T + (get(tx, ty + 1) === WATER ? 16 : 13);
           if (x1 > l && x0 < rr && y1 > t && y0 < b) return true;
@@ -371,8 +371,10 @@
     return false;
   };
   W.isWater = (tx, ty) => get(tx, ty) === WATER;
+  W.isIce = (tx, ty) => get(tx, ty) === WATER && SEA[ty * MW + tx] === 0 && CV.frozen();
   W.waterTiles = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) W.waterTiles.push([tx, ty]);
+  W.pondTiles = W.waterTiles.filter(([tx, ty]) => !SEA[ty * MW + tx]);
   // полоса прибоя: клетки моря, у которых слева или снизу суша
   W.surf = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (SEA[ty * MW + tx]) {

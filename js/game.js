@@ -719,9 +719,45 @@
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
   const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
-  CV.game = { get mode() { return mode; }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
+  // двое ребят катаются на пруду у площади зимой днём (просто для красоты: не мешают и не разговаривают)
+  const SKATERS = [
+    { id: 'skater1', ph: 0, sp: 0.55, r: 0.62, pal: { hair: '#2a1a10', hairL: '#44301f', hairD: '#140c06', shirt: '#d9483b', shirtD: '#a8352b', shirtL: '#f07060', pants: '#3a3f5a', boots: '#f4f4f4', long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
+    { id: 'skater2', ph: 3.1, sp: -0.42, r: 0.42, pal: { hair: '#3a2416', hairL: '#583a24', hairD: '#1e120a', shirt: '#2f6fd6', shirtD: '#2353a8', shirtL: '#5a90ea', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#f2c94c', hatL: '#ffe57a', hatD: '#c99a1a' } },
+  ];
+  const POND = { x: 20 * T, y: 28 * T + 2, rx: 2.9 * T, ry: 1.5 * T }; // середина льда пруда у площади
+  function skaters() {
+    const s = CV.state, m = s.minutes / 60;
+    if (!CV.frozen() || m < 10 || m > 18.5 || CV.life.rain()) return [];
+    return SKATERS.map(k => {
+      if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
+      const t = time * k.sp * 0.5 + k.ph, x = POND.x + Math.cos(t) * POND.rx * k.r, y = POND.y + Math.sin(t) * POND.ry * k.r;
+      const vx = -Math.sin(t) * k.sp, vy = Math.cos(t) * k.sp;
+      return { id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim: Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0 };
+    });
+  }
+  function onIce() {
+    if (cave || home) return false;
+    const tx = Math.floor(pl.x / T), ty = Math.floor((pl.y - 2) / T);
+    return area ? !!(area.isIce && area.isIce(tx, ty)) : W.isIce(tx, ty);
+  }
+  function shavings() { // ледяная крошка из-под коньков
+    for (let i = 0; i < 3; i++) particles.push({ x: pl.x + (Math.random() - 0.5) * 6, y: pl.y, vx: (Math.random() - 0.5) * 22 - (pl.vx || 0) * 0.15, vy: -8 - Math.random() * 8, l: 0.3, c: i ? '#ffffff' : '#cfe8f7' });
+  }
+  // покатался на катке — раз в день +10 энергии
+  let skateD = 0;
+  function skated(d) {
+    const s = CV.state;
+    if (s.skateDay === s.day) return;
+    skateD += d;
+    if (skateD < 350) return;
+    skateD = 0; s.skateDay = s.day; s.skates = (s.skates || 0) + 1;
+    s.energy = Math.min(100, s.energy + 10);
+    ui.toast('Покатался на катке! +10 энергии', '#5ac8ff'); CV.sfx('ok');
+    CV.hud.update(); CV.save();
+  }
   function dust() { // облачко пыли из-под ног: на улице — земля или снег, дома — опилки, в шахте — каменная крошка
     const c = home ? '#e9c39a' : cave ? '#9a8e80' : CV.season().id === 'winter' ? '#ffffff' : '#d8c49a';
     for (let i = 0; i < 2; i++) particles.push({ x: pl.x + (Math.random() - 0.5) * 6, y: pl.y, vx: (Math.random() - 0.5) * 16 - DIRV[pl.dir][0] * 10, vy: -12 - Math.random() * 10, l: 0.28, c });
@@ -769,20 +805,31 @@
       if (pl.act) tickAct(dt);
       pl.cheer = Math.max(0, pl.cheer - dt);
       const L = Math.hypot(dx, dy);
-      pl.moving = L > 0.05;
+      // каток: на льду скорость набирается и гасится медленно — герой скользит
+      const ice = onIce();
+      if (ice) {
+        const tvx = L > 0.05 ? dx / Math.max(1, L) * 96 : 0, tvy = L > 0.05 ? dy / Math.max(1, L) * 96 : 0;
+        const k = 1 - Math.exp(-dt * (L > 0.05 ? 2.2 : 0.6));
+        pl.vx = (pl.vx || 0) + (tvx - (pl.vx || 0)) * k; pl.vy = (pl.vy || 0) + (tvy - (pl.vy || 0)) * k;
+        if (L < 0.05 && Math.hypot(pl.vx, pl.vy) < 4) pl.vx = pl.vy = 0;
+        if (!s.iceHint) { s.iceHint = 1; ui.toast('Каток! На льду скользишь — тормози заранее', '#5ac8ff'); }
+      } else pl.vx = pl.vy = 0;
+      pl.moving = L > 0.05 || (ice && (pl.vx || pl.vy));
       if (pl.moving) {
-        const sp = 74 * Math.min(1, L) / L;
-        const mx = dx * sp * dt, my = dy * sp * dt;
+        const sp = 74 * Math.min(1, L) / (L || 1);
+        const mx = ice ? pl.vx * dt : dx * sp * dt, my = ice ? pl.vy * dt : dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
         const bl = cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present), CV.holiday() ? [CV.fest.spot()] : []);
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
-        if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
-        if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
-        pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+        if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx; else if (ice) pl.vx *= -0.25; // о бортик — отскок
+        if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my; else if (ice) pl.vy *= -0.25;
+        const fx = L > 0.05 ? dx : pl.vx, fy = L > 0.05 ? dy : pl.vy;
+        pl.dir = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
         const step = Math.floor(pl.anim) % 2;
-        pl.anim += dt * 7;
-        if (Math.floor(pl.anim) % 2 !== step && step === 0) dust();
+        pl.anim += dt * (ice ? (L > 0.05 ? 4 : 0) : 7); // катится без шагов, когда не отталкивается
+        if (Math.floor(pl.anim) % 2 !== step && step === 0) ice ? shavings() : dust();
+        if (ice) skated(Math.hypot(mx, my));
       } else pl.anim = 0;
       // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
       if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 23 * T && pl.x < 27 * T) enterArea('city');
@@ -965,12 +1012,13 @@
     cam.x = Math.round(cam.x); cam.y = Math.round(cam.y);
     lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const seNow = CV.season().id;
-    lx.drawImage(seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
-    // блики на воде
+    lx.drawImage(seNow === 'winter' ? icy(seasonal(W.groundCanvas, seNow, true), W.pondTiles) : seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
+    // блики на воде (на льду — редкие искры)
     const vx0 = cam.x / T - 1, vx1 = (cam.x + VW) / T + 1, vy0 = cam.y / T - 1, vy1 = (cam.y + VH) / T + 1;
     for (const [tx, ty] of W.waterTiles) {
       if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue;
       const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
+      if (seNow === 'winter' && !W.sea[ty * CV.MW + tx]) { iceGlint(tx, ty); continue; }
       if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
     }
     // прибой: пена набегает на пляж и откатывается
@@ -1002,6 +1050,7 @@
     const fh = CV.holiday(); if (fh) list.push({ sy: CV.fest.spot().y, fest: fh });
     for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
     if (W.orePile && W.orePile.n > 0) list.push({ sy: W.orePile.y, ore: true });
+    for (const k of skaters()) list.push({ sy: k.y, skater: k });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
@@ -1010,6 +1059,7 @@
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
       else if (o.ore) drawOre();
+      else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.anim > 0, k.anim); }
       else if (o.fest) CV.fest.prop(lx, cam, time, o.fest);
       else if (o.npc) {
         const n = o.npc;
@@ -1250,8 +1300,10 @@
     cam.y = Math.round(VH >= A.h ? (A.h - VH) / 2 : Math.max(0, Math.min(A.h - VH, pl.y - 10 - VH / 2)));
     const seNow = CV.season().id;
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
-    lx.drawImage(seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
+    const iced = A.ice && seNow === 'winter';
+    lx.drawImage(iced ? icy(seasonal(A.groundCanvas, seNow, true), A.waterTiles) : seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
     for (const [tx, ty] of A.waterTiles) {
+      if (iced) { iceGlint(tx, ty); continue; }
       const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
       if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
     }
@@ -1261,7 +1313,7 @@
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
       lampPools(A.objects);
     }
-    if (A.pond) drawDucks(A.pond);
+    if (A.pond && !iced) drawDucks(A.pond); // зимой утки улетели, пруд — каток
     const list = [];
     for (const o of A.objects) {
       if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue; // зимняя ёлка выше фонтана
@@ -1800,6 +1852,34 @@
   }
 
   /* ---------- твой дом изнутри ---------- */
+  // лёд: копия земли, где вода прудов перекрашена в лёд с царапинами от коньков (считается один раз)
+  const iceCache = new WeakMap();
+  function icy(img, tiles) {
+    let c = iceCache.get(img);
+    if (c) return c;
+    c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    for (const [tx, ty] of tiles) {
+      const d = x.getImageData(tx * T, ty * T, T, T), a = d.data;
+      for (let i = 0; i < a.length; i += 4) {
+        const r = a[i], g = a[i + 1], b = a[i + 2];
+        if (!(b > r + 40 && b >= g)) continue; // только синие пиксели воды, берег не трогаем
+        const L = (r + g + b) / 3, X = tx * T + (i / 4) % T, Y = ty * T + Math.floor(i / 4 / T);
+        let v = L > 150 ? [196, 228, 246] : L > 120 ? [170, 211, 238] : [146, 191, 226];
+        if ((X + Y * 2) % 37 === 0 || (X * 2 - Y + 400) % 53 === 0) v = [226, 243, 253]; // царапины от коньков
+        a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2];
+      }
+      x.putImageData(d, tx * T, ty * T);
+    }
+    iceCache.set(img, c);
+    return c;
+  }
+  function iceGlint(tx, ty) {
+    const ph = Math.sin(time * 1.3 + tx * 2.1 + ty * 3.7);
+    if (ph < 0.93) return;
+    const x = tx * T + 4 + (tx * 7 + ty * 3) % 8 - cam.x, y = ty * T + 5 + (tx + ty * 5) % 6 - cam.y;
+    lx.fillStyle = '#ffffff'; lx.fillRect(x, y, 1, 1); if (ph > 0.97) { lx.fillRect(x - 1, y, 3, 1); lx.fillRect(x, y - 1, 1, 3); }
+  }
   // тёплые круги света под фонарями: рисуются в слой свечения до объектов, поэтому всё, что стоит перед фонарём, закрывает свет
   function lampPools(objs) {
     gx.save(); gx.globalCompositeOperation = 'source-over';

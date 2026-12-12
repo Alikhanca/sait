@@ -130,6 +130,7 @@
     { id: 'rain', n: 'Дождливый день', t: g => rain() && !g.home && !g.cave },
     { id: 'night', n: 'Ночные фонари', t: g => CV.state.minutes >= 20 * 60 && !g.home && !g.cave },
     { id: 'winter', n: 'Зимняя долина', t: g => CV.season().id === 'winter' && !g.area && !g.home && !g.cave },
+    { id: 'skate', n: 'На катке', t: g => g.onIce },
     { id: 'island', n: 'Остров хакатона', t: g => !!g.area && g.area.id === 'island' },
     { id: 'cave', n: 'В глубине шахты', t: g => !!g.cave },
     { id: 'cozy', n: 'Уютный дом', t: g => g.home && CV.furniture && CV.furniture.ITEMS.filter(i => CV.furniture.has(i.id)).length >= 3 },

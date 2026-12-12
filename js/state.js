@@ -287,6 +287,7 @@
   ];
   CV.season = (day) => CV.SEASONS[Math.floor(((day || CV.state.day) - 1) / 7) % 4];
   CV.seasonLeft = () => 7 - (CV.state.day - 1) % 7;
+  CV.frozen = () => !!CV.state && CV.season().id === 'winter'; // зимой пруды покрываются льдом
 
   /* ---------- лидеры (локальные) ---------- */
   const BOTS = [{ n: 'Игрок А', s: 2100 }, { n: 'Игрок Б', s: 1840 }, { n: 'Игрок В', s: 1620 }, { n: 'Игрок Г', s: 1190 }, { n: 'Игрок Д', s: 980 }];

@@ -29,11 +29,12 @@
     A.groundCanvas = gc;
     if (A.paint) A.paint(gc.getContext('2d'));
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) A.waterTiles.push([tx, ty]);
+    A.isIce = (tx, ty) => !!A.ice && get(tx, ty) === WATER && CV.frozen();
     A.blocked = function (x0, y0, x1, y1) {
       if (x0 < 2 || y0 < 2 || x1 > A.w - 2 || y1 > A.h - 2) return !(A.openEdge && A.openEdge(x0, y0, x1, y1));
       for (let ty = Math.floor(y0 / T); ty <= Math.floor(y1 / T); ty++)
         for (let tx = Math.floor(x0 / T); tx <= Math.floor(x1 / T); tx++)
-          if (get(tx, ty) === WATER) {
+          if (get(tx, ty) === WATER && !(A.ice && CV.frozen())) { // пруд в парке зимой — каток
             const l = tx * T + (get(tx - 1, ty) === WATER ? 0 : 3), rr = tx * T + (get(tx + 1, ty) === WATER ? 16 : 13);
             const t = ty * T + (get(tx, ty - 1) === WATER ? 0 : 3), b = ty * T + (get(tx, ty + 1) === WATER ? 16 : 13);
             if (x1 > l && x0 < rr && y1 > t && y0 < b) return true;
@@ -67,6 +68,7 @@
       for (const [x, y] of [[50, 39], [60, 39], [50, 44], [60, 44]]) set(x, y, GRASS);
       fill(54, 25, 56, 34, PATH);
       A.pond = { x: PX * T, y: PY * T, rx: 5.5 * T, ry: 3 * T };
+      A.ice = true; // зимой пруд замерзает
       A.edge = PATH;
       // дорога на юг открыта: туда можно уйти в долину
       A.openEdge = (x0, y0, x1, y1) => y1 > A.h - 2 && x0 > 34 * T && x1 < 38 * T;
