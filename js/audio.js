@@ -34,6 +34,8 @@
     sleep: () => [523, 392, 330, 262].forEach((f, i) => tone(f, i * 0.18, 0.25, 'triangle', 0.06)),
     boom: () => tone(200 + Math.random() * 200, 0, 0.3, 'triangle', 0.03, 60),
   };
+  // общий контекст для звуков окружения; без create — только если игрок уже что-то нажал
+  CV.audioCtx = create => (ac || create ? ctx() : null);
   CV.sfx = function (name) {
     if (!CV.settings || !CV.settings.sound) return;
     try { SFX[name] && SFX[name](); } catch (e) { /* ignore */ }
