@@ -47,18 +47,19 @@
   ];
   // менторы не стоят столбом: у каждого своё дело, и он переходит между 2–3 местами у своего дома
   const JOBS = {
-    aidar: { act: 'read', face: 0 },      // CS50 — читает конспект и листает страницы
+    // until — во сколько кончается смена; тогда ментор уходит с работы и в его здании гаснет свет
+    aidar: { act: 'read', face: 0, until: 19.5 * 60 },      // CS50 — читает конспект и листает страницы
     madina: { act: 'paint', face: 2 },    // Frontend — собирает макет сайта на мольберте
-    erlan: { act: 'laptop', face: 0 },    // Backend — пишет код на ноутбуке, сервер отвечает «200»
-    asel: { act: 'phone', face: 0 },      // Mobile — тестирует приложение на телефоне
-    daniyar: { act: 'bug', face: 0 },     // QA — ловит жука с лупой
-    aigerim: { act: 'chart', face: 0 },   // Data — рисует график на планшете
+    erlan: { act: 'laptop', face: 0, until: 20 * 60 },    // Backend — пишет код на ноутбуке, сервер отвечает «200»
+    asel: { act: 'phone', face: 0, until: 19 * 60 + 40 },      // Mobile — тестирует приложение на телефоне
+    daniyar: { act: 'bug', face: 0, until: 19 * 60 + 50 },     // QA — ловит жука с лупой
+    aigerim: { act: 'chart', face: 0, until: 19 * 60 + 20 },   // Data — рисует график на планшете
     timur: { act: 'scope', face: 2, night: true }, // Git-капитан — смотрит на море в подзорную трубу, ночью на звёзды
     // город и остров
-    aliya: { act: 'review', face: 0 },    // тимлид — читает распечатку кода и правит красной ручкой
-    dana: { act: 'coffee', face: 0 },     // бариста — несёт горячий кофе, от чашки идёт пар
-    ruslan: { act: 'crate', face: 0 },    // DevOps — таскает контейнеры на склад
-    akim: { act: 'stamp', face: 0 },      // аким — подписывает и штампует указы
+    aliya: { act: 'review', face: 0, until: 19.5 * 60 },    // тимлид — читает распечатку кода и правит красной ручкой
+    dana: { act: 'coffee', face: 0, until: 21 * 60 }, // бариста — кафе открыто до девяти вечера
+    ruslan: { act: 'crate', face: 0, until: 19 * 60 + 40 },    // DevOps — таскает контейнеры на склад
+    akim: { act: 'stamp', face: 0, until: 19 * 60 },      // аким — подписывает и штампует указы
     kamila: { act: 'mic', face: 0 },      // организатор хакатона — объявляет в микрофон
     guest: { act: 'camera', face: 0 },    // гость недели — фотографирует город
   };
@@ -85,8 +86,22 @@
   // кто мешает пройти NPC на текущей карте
   const villageBodies = () => [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS];
   const areaBodies = A => [pl, ...(A.walkers || []), ...A.npcs];
-  function mentorTick(n, dt, night, others, here) {
+  // рабочие здания: вечером свет горит, пока там идёт смена; после смены в окнах темно — там никто не живёт
+  const WORKPLACE = { library: 'aidar', mine: 'erlan', workshop: 'asel', qalab: 'daniyar', office: 'aigerim', bakery: 'bake', review: 'aliya', cafe: 'dana', docker: 'ruslan', townhall: 'akim' };
+  function workLit(key) {
+    const w = WORKPLACE[key];
+    if (!w) return true; // твой дом и прочее — как раньше
+    if (w === 'bake') { const v = CV.village.list.find(v => v.work === 'bake'), m = CV.state.minutes; return !!v && m >= v.wake && m < v.off; } // пекарня — по смене пекаря
+    const m = CV.state.minutes;
+    return m >= 7 * 60 && m < (jobFor(w).until || 19.5 * 60); // у каждого своя смена — окна гаснут по очереди
+  }
+  // смена кончилась (или ещё не началась): идёт к своему месту и просто стоит; капитан со звёздами — исключение
+  const offWork = n => { const m = CV.state.minutes; return !n.job.night && (m >= (n.job.until || 19.5 * 60) || m < 7 * 60); };
+  CV.workLit = workLit;
+  function mentorTick(n, dt, others, here) {
     n.moving = false;
+    const night = offWork(n);
+    if (night !== n.wasOff) { n.wasOff = night; n.t = 0; } // смена началась или кончилась — сразу идёт куда нужно
     const d = here ? Math.hypot(pl.x - n.x, pl.y - n.y) : 999; // игрок на другой карте — не отвлекает
     if (d < 40) { // подошёл игрок — отвлекается и смотрит на него
       n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
@@ -96,7 +111,7 @@
     if (n.busy) return;
     if (n.goal) {
       const dx = n.goal.x - n.x, dy = n.goal.y - n.y, L = Math.hypot(dx, dy);
-      if (L < 1) { n.x = n.goal.x; n.y = n.goal.y; n.goal = null; n.act = night && !n.job.night ? '' : n.job.act; n.dir = n.act ? n.job.face : 0; n.t = 6 + Math.random() * 7; return; }
+      if (L < 1) { n.x = n.goal.x; n.y = n.goal.y; n.goal = null; n.act = night ? '' : n.job.act; n.dir = n.act ? n.job.face : 0; n.t = 6 + Math.random() * 7; return; }
       const sp = Math.min(L, 24 * dt), nx = n.x + dx / L * sp, ny = n.y + dy / L * sp;
       if (others.some(o => o !== n && (o !== pl || here) && CV.bodyBlocks(n.x, n.y, nx, ny, o)) || !n.free(nx, ny)) { n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); return; } // подождём, пока пройдут
       n.x = nx; n.y = ny; n.moving = true; n.anim += dt * 6;
@@ -108,7 +123,7 @@
     if (n.t > 0) return;
     // вечером все, кроме капитана со звёздами, возвращаются к своему дому
     const next = night ? 0 : n.pts.length > 1 ? (n.pi + 1 + Math.floor(Math.random() * (n.pts.length - 1))) % n.pts.length : 0;
-    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) { n.t = 5; n.act = night && !n.job.night ? '' : n.job.act; return; }
+    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) { n.t = 5; n.act = night ? '' : n.job.act; return; }
     n.pi = next; n.goal = n.pts[next]; n.act = '';
   }
 
@@ -769,13 +784,12 @@
       }
       CV.village.update(dt, s.minutes, !cave && !home && !area ? pl : null);
       target = findTarget();
-      const night = s.minutes >= 19.5 * 60 || s.minutes < 7 * 60;
       const vb = villageBodies();
-      for (const n of NPCS) mentorTick(n, dt, night, vb, !cave && !home && !area);
+      for (const n of NPCS) mentorTick(n, dt, vb, !cave && !home && !area);
       if (area) {
         if (!area.workersReady) { setupWorkers(area.npcs, area.blocked); area.workersReady = true; }
         const ab = areaBodies(area);
-        for (const n of area.npcs) mentorTick(n, dt, night, ab, true);
+        for (const n of area.npcs) mentorTick(n, dt, ab, true);
       }
     }
     if (mode === 'menu') updateMenu(dt);
@@ -995,7 +1009,7 @@
         if (glowOn && owner && owner.inside === 'home') {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           for (const [wx, wy, ww, wh] of o.hut.win) gx.fillRect(Math.round(wx - cam.x), Math.round(wy - cam.y), ww, wh);
-        } else if (glowOn && bld && bld.x === o.x && bld.y === o.y) {
+        } else if (glowOn && bld && bld.x === o.x && bld.y === o.y && workLit(o.kind)) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
         } else occlude(oimg, o.x - cam.x, o.y - cam.y);
@@ -1184,7 +1198,7 @@
         const oimg = o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
         const bob = o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0;
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
-        if (glowOn && o.kind === 'bld') {
+        if (glowOn && o.kind === 'bld' && (o.hut || workLit(o.bld && o.bld.key))) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           // у домиков горожан окна свои (как у домиков на улице долины), у больших зданий — свои
           const WIN = o.hut ? [[11, 42, 10, 8], [43, 42, 10, 8]] : [[19, 57, 12, 10], [65, 57, 12, 10]];
