@@ -313,6 +313,7 @@
     R(x, 37, 17, 22, 22, P.ol); R(x, 38, 18, 20, 20, P.paper); R(x, 39, 19, 18, 18, P.cream);
     if (o.sign) x.drawImage(o.sign, 40, 20);
     outline(c);
+    c.roofKind = 'house'; // зимой на крышу ложится снег и вырастают сосульки (game.js)
     return c;
   }
   CV.gfx.makeHouse = makeHouse;
@@ -366,6 +367,7 @@
     R(x, 24, 12, 16, 16, P.ol); R(x, 25, 13, 14, 14, P.paper); R(x, 26, 14, 12, 12, P.cream);
     if (o.sign) x.drawImage(o.sign, 24, 12);
     outline(c);
+    c.roofKind = 'hut';
     return c;
   }
   CV.gfx.makeHut = makeHut;

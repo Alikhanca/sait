@@ -1436,12 +1436,13 @@
           const fr = near && Math.floor(time * 3) % 6 < 3 ? dress(CV.chars.trader).wave[Math.floor(time * 6) % 2] : dress(CV.chars.trader)[0][0];
           lx.drawImage(fr, Math.round(o.x + 19 - cam.x), Math.round(o.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
         }
-        const oimg = o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
-        if (o.kind === 'tree') { if (!drawTree(o, oimg, tg)) continue; }
+        const rv = o.img.roofKind ? roofVar(o.img, seNow) : null;
+        const oimg = rv ? rv.img : o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
+        if (o.kind === 'tree') { if (!drawTree(o, oimg, tg)) continue; if (seNow === 'autumn' && tg < 0 && !o.fall) leafFall(o); }
         else if (o.bed) { drawBed(o); continue; }
         else if (o.crop != null) { drawCrop(o); continue; }
         else if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
-        else lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0));
+        else { lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0)); roofDrips(rv, o); }
         const bld = W.buildings[o.kind];
         const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
         if (glowOn && owner && owner.inside === 'home') {
@@ -1768,9 +1769,12 @@
       } else {
         if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
         if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
-        const oimg = o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
+        const rv = o.img.roofKind ? roofVar(o.img, seNow) : null;
+        const oimg = rv ? rv.img : o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
         const bob = o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0;
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
+        roofDrips(rv, o);
+        if (o.kind === 'tree' && seNow === 'autumn') leafFall(o);
         if (glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) : workLit(o.bld && o.bld.key))) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           // у домиков горожан окна свои (как у домиков на улице долины), у больших зданий — свои
@@ -2476,6 +2480,105 @@
     const out = { img: c, puddles };
     roadCache.set(key, { ck, out });
     return out;
+  }
+  /* ---------- крыши: зимой снег и сосульки, весной сосульки тают и капают ---------- */
+  // форма крыш из sprites.js: трапеция от top до карниза, труба и вывеска на скате
+  const ROOF = {
+    house: { top: 10, h: 36, l0: 15, dl: 12, eave: 47, ex: [3, 93], chim: [67, 3, 14, 7], sign: [37, 17, 22, 22], depth: 12 },
+    hut: { top: 8, h: 26, l0: 13, dl: 11, eave: 35, ex: [2, 62], chim: [44, 1, 9, 7], sign: [24, 12, 16, 16], depth: 9 },
+  };
+  // насколько остались сосульки: зима — целиком, весной тают за неделю, к концу весны их нет
+  function icicleLeft(se) {
+    if (se === 'winter') return 1;
+    if (se !== 'spring') return 0;
+    return Math.round(Math.max(0, (CV.seasonLeft() - 1) / 6) * 0.85 * 5) / 5;
+  }
+  function roofVar(img, se) {
+    const f = icicleLeft(se);
+    if (!f) return null;
+    const key = se === 'winter' ? 'w' : 's' + f;
+    const cache = img._roof || (img._roof = {});
+    if (cache[key]) return cache[key];
+    const g = ROOF[img.roofKind], Wd = img.width, Hd = img.height;
+    const c = document.createElement('canvas'); c.width = Wd; c.height = Hd;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const im = x.getImageData(0, 0, Wd, Hd), d = im.data, mask = new Uint8Array(Wd * Hd);
+    const put = (X, Y, col) => { if (X < 0 || Y < 0 || X >= Wd || Y >= Hd) return; const i = (Y * Wd + X) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; mask[Y * Wd + X] = 1; };
+    const inR = (X, Y, r) => X >= r[0] && X < r[0] + r[2] && Y >= r[1] && Y < r[1] + r[3];
+    const SN = [238, 244, 251], SNW = [255, 255, 255], SND = [196, 213, 232], ICE = [223, 240, 253], ICED = [150, 192, 226];
+    if (se === 'winter') {
+      const lAt = Y => Math.round(g.l0 - (Y - g.top) / g.h * g.dl);
+      const cov = new Uint8Array(Wd * Hd);
+      for (let X = 0; X < Wd; X++) {
+        const bump = Math.floor(hsh(X >> 2, 3, 61) * 4) - (hsh(X >> 3, 4, 60) < 0.35 ? 3 : 0), mound = 1 + Math.floor(hsh(X >> 1, 5, 62) * 2);
+        for (let Y = g.top - 3; Y <= g.top + g.depth + bump; Y++) {
+          const l = Y < g.top ? g.l0 + (g.top - Y) + 1 : lAt(Y);
+          if (X < l - (Y >= g.top ? 1 : 0) || X >= Wd - l + (Y >= g.top ? 1 : 0)) continue;
+          if (Y < g.top - mound) continue;
+          if (inR(X, Y, g.chim) || inR(X, Y, [g.sign[0] - 1, g.sign[1] - 1, g.sign[2] + 2, g.sign[3] + 2])) continue;
+          cov[Y * Wd + X] = 1;
+        }
+      }
+      // шапки на трубе и на вывеске
+      for (const [r, hgt] of [[g.chim, 2], [g.sign, 2]]) for (let X = r[0]; X < r[0] + r[2]; X++) for (let k = 1; k <= hgt + (hsh(X, r[1], 63) < 0.4 ? 1 : 0); k++) cov[(r[1] - 2 + k) * Wd + X] = 1;
+      for (let Y = 0; Y < Hd; Y++) for (let X = 0; X < Wd; X++) {
+        if (!cov[Y * Wd + X]) continue;
+        const up = Y > 0 && cov[(Y - 1) * Wd + X], dn = Y + 1 < Hd && cov[(Y + 1) * Wd + X];
+        put(X, Y, !dn ? SND : !up ? SNW : hsh(X, Y, 64) < 0.04 ? SNW : SN);
+      }
+      // снег на карнизе
+      for (let X = g.ex[0]; X <= g.ex[1]; X++) if (hsh(X >> 1, 7, 65) > 0.2) put(X, g.eave - 2, hsh(X, 1, 66) < 0.5 ? SN : SNW);
+    }
+    // сосульки под карнизом
+    const tips = [];
+    for (let X = g.ex[0] + 2; X < g.ex[1] - 2; X += 3 + Math.floor(hsh(X, 9, 67) * 4)) {
+      const L = Math.round((2 + Math.floor(hsh(X, 9, 68) * 6)) * f);
+      if (L < 1) continue;
+      for (let k = 0; k < L; k++) {
+        put(X, g.eave + k, k === L - 1 ? SNW : ICE);
+        if (k < L - 2 || (L <= 2 && k === 0)) put(X + 1, g.eave + k, ICED);
+      }
+      tips.push({ x: X, y: g.eave + L, h: hsh(X, 11, 69) });
+    }
+    // контур вокруг новых пикселей там, где они торчат над пустотой
+    const OL = [43, 26, 16];
+    for (let Y = 0; Y < Hd; Y++) for (let X = 0; X < Wd; X++) {
+      if (!mask[Y * Wd + X]) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = X + dx, ny = Y + dy; if (nx < 0 || ny < 0 || nx >= Wd || ny >= Hd) continue;
+        const i = (ny * Wd + nx) * 4; if (d[i + 3] === 0) { d[i] = OL[0]; d[i + 1] = OL[1]; d[i + 2] = OL[2]; d[i + 3] = 255; }
+      }
+    }
+    x.putImageData(im, 0, 0);
+    return (cache[key] = { img: c, tips, spring: se === 'spring' });
+  }
+  // весной с сосулек капает: капля набухает на кончике и падает к земле
+  function roofDrips(rv, o) {
+    if (!rv || !rv.spring) return;
+    const fall = o.sy - o.y - 2;
+    for (let i = 0; i < rv.tips.length; i += 2) {
+      const tp = rv.tips[i], ph = (time * 0.55 + tp.h * 7 + o.x * 0.013) % 1.4;
+      const X = Math.round(o.x + tp.x - cam.x);
+      if (ph < 0.35) { lx.fillStyle = 'rgba(140,196,236,.9)'; lx.fillRect(X, Math.round(o.y + tp.y - cam.y), 1, 1); continue; }
+      if (ph > 1) continue;
+      const Y = o.y + tp.y + ((ph - 0.35) / 0.65) ** 2 * (fall - tp.y);
+      lx.fillStyle = '#8cc4ec'; lx.fillRect(X, Math.round(Y - cam.y), 1, 2);
+    }
+  }
+  // осенью с деревьев слетают листья: кружатся и падают у ствола
+  function leafFall(o) {
+    for (let i = 0; i < 3; i++) {
+      const h = hsh(Math.round(o.x), Math.round(o.y) + i, 70), ph = (time * (0.14 + h * 0.07) + h * 5 + i * 0.33) % 1;
+      const sx = o.x + 1 + hsh(Math.round(o.x), i, 71) * 32, sy = o.y + 16 + h * 12; // слетают с краёв кроны
+      const X = sx + Math.sin(time * 2 + h * 9 + i) * 5 * Math.min(1, ph * 3) + (sx < o.x + 17 ? -1 : 1) * ph * 8, Y = sy + ph * (o.sy - sy + 4);
+      const col = LEAVES[Math.floor(h * LEAVES.length)], flip = Math.floor(time * 3 + h * 8) % 2;
+      lx.globalAlpha = ph > 0.85 ? (1 - ph) / 0.15 : 1;
+      const x0 = Math.round(X - cam.x), y0 = Math.round(Y - cam.y);
+      lx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; lx.fillRect(x0, y0, 2, 2);
+      lx.fillStyle = `rgb(${col[0] * 0.7 | 0},${col[1] * 0.65 | 0},${col[2] * 0.6 | 0})`; lx.fillRect(x0 + (flip ? 1 : 0), y0 + 1, 1, 1);
+      lx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`; lx.fillRect(x0 + (flip ? -1 : 2), y0 - 1 + flip, 1, 1);
+    }
+    lx.globalAlpha = 1;
   }
   // пляж у моря — песок, а не дорога: на нём ни снега, ни луж
   function beachTile(tx, ty) {
