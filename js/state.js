@@ -181,7 +181,7 @@
   CV.useEnergy = function (n) {
     const s = CV.state;
     if (s.energy < n) {
-      CV.ui.toast('Не хватает энергии. Отдохни: Esc → «Лечь спать»', '#c24470');
+      CV.ui.toast('Не хватает энергии. Поспи дома в кровати, посиди на лавочке или перекуси', '#c24470');
       CV.sfx('bad');
       return false;
     }

@@ -658,19 +658,38 @@
     for (let k = 0; k < 14; k++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 50, vy: -20 - Math.random() * 40, l: 0.7, c: k % 3 ? col : '#fff' });
   }
 
+  // герой дома, у кровати: так начинается каждый день и каждый заход в игру
+  function putHome() {
+    cave = null; area = null; tr = null; home = true;
+    pl.sit = null; pl.shot = null; pl.act = null; pl.vx = pl.vy = 0;
+    pl.x = 50; pl.y = 92; pl.dir = 0; pl.moving = false; pl.anim = 0;
+    placePet();
+  }
+  // кнопка «Лечь спать» в меню: герой сначала идёт домой (короткая пауза), потом спит у себя
+  function goSleep() {
+    if (sleeping) return;
+    ui.closeAll(); CV.paused = true; sleeping = true;
+    const scr = $('#sleep');
+    scr.querySelector('b').textContent = home ? 'Ложишься в кровать…' : 'Идёшь домой спать…';
+    scr.classList.remove('hidden');
+    requestAnimationFrame(() => scr.classList.add('on'));
+    setTimeout(() => { sleeping = false; sleep(); }, home ? 900 : 2200);
+  }
+  let sleeping = false;
   function sleep(forced) {
     const s = CV.state;
+    if (sleeping) return;
+    sleeping = true;
     ui.closeAll();
     CV.paused = true;
     fade = 0.001;
-    if (cave) leaveCave(); // спать идём домой — просыпаемся у входа в шахту
-    if (area) { const b = AREA_BACK[area.id](); area = null; Object.assign(pl, b); placePet(); }
     CV.sfx('sleep');
     const scr = $('#sleep');
-    scr.querySelector('b').textContent = forced ? 'Уже поздно — пора спать…' : 'Спокойной ночи…';
+    scr.querySelector('b').textContent = forced ? 'Уже поздно — пора домой, спать…' : 'Спокойной ночи…';
     scr.classList.remove('hidden');
     requestAnimationFrame(() => scr.classList.add('on'));
     setTimeout(() => {
+      putHome(); // где бы ни уснул — просыпаешься дома
       s.day++; s.minutes = 7 * 60; s.energy = 100;
       if (s.onSkates && !CV.frozen()) s.onSkates = false; // зима кончилась — коньки на полку
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
@@ -699,7 +718,8 @@
     }, 1300);
     setTimeout(() => {
       scr.classList.remove('on');
-      setTimeout(() => { scr.classList.add('hidden'); CV.paused = !!ui.top(); }, 600);
+      setTimeout(() => { scr.classList.add('hidden'); CV.paused = !!ui.top(); sleeping = false; }, 600);
+      if (!s.wakeHint) { s.wakeHint = 1; setTimeout(() => ui.toast('Доброе утро! Ты дома. Выход — дверь внизу', P.orange), 700); }
     }, 2600);
   }
 
@@ -711,17 +731,19 @@
     CV.mineState();
     CV.village.reset();
     W.rocks.forEach(rk => { rk.broken = state.rocks.includes(rk.id); rk.solid.off = rk.broken; });
-    Object.assign(pl, state.player);
     if (!state.pet && CV.totalProjects() > 0) state.pet = true;
-    placePet();
+    putHome(); // каждый заход в игру начинается дома
     mode = 'game';
     $('#menu').classList.add('hidden');
     $('#hud').classList.remove('hidden');
     CV.hud.build();
     updateTouch();
     CV.save();
-    if (!state.talked.aidar) setTimeout(() => ui.toast('Найди ментора Айдара у библиотеки с фиолетовой крышей', P.purple), 600);
-    else if (!(state.daily && state.daily.day === state.day && state.daily.done)) CV.daily.announce();
+    if (!state.talked.aidar) setTimeout(() => ui.toast('Ты у себя дома. Выйди через дверь внизу и найди ментора Айдара у библиотеки с фиолетовой крышей', P.purple), 600);
+    else {
+      setTimeout(() => ui.toast('Ты дома. Выход — дверь внизу', P.orange), 600);
+      if (!(state.daily && state.daily.day === state.day && state.daily.done)) CV.daily.announce();
+    }
   }
   function toMenu() {
     if (CV.state && CV.hasSave()) { CV.state.player = savePos(); CV.save(); }
@@ -735,7 +757,7 @@
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
   const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
-  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, goSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   // зимой ребята катаются на «Медеу» днём и вечером при прожекторах, в другие сезоны играют там в стритбол (просто для красоты: не мешают и не разговаривают)
@@ -756,35 +778,93 @@
   // катающиеся едут по кругу; герой для них препятствие: объезжают сбоку, а если некуда — тормозят
   const skatersOn = () => { const m = CV.state.minutes / 60; return CV.frozen() && m >= 10 && m <= 21 && !CV.life.rain(); };
   const skPos = (k, R, t, off) => ({ x: R.x + Math.cos(t) * R.rx * (k.r + off), y: R.y + Math.sin(t) * R.ry * (k.r + off) });
+  /* ребята не появляются из воздуха: приходят по дороге из-за края экрана через вход, вечером уходят тем же путём.
+     Если вход и каток не видны — просто оказываются на месте (или исчезают) */
+  const crewSeen = (x, y) => x > cam.x - 14 && x < cam.x + VW + 14 && y > cam.y - 30 && y < cam.y + VH + 12;
+  function crewSpawn(R0) { // точка на дороге за краем экрана
+    if (!crewSeen(R0.x, R0.y)) return { x: R0.x, y: R0.y };
+    const mw = area ? area.w : CV.MW * T, L = cam.x - 16, Rr = cam.x + VW + 16;
+    const x = (L > 8 && (R0.x - L < Rr - R0.x || Rr > mw - 8)) ? L : Rr;
+    return { x: Math.max(8, Math.min(mw - 8, x)), y: R0.y };
+  }
+  function crewWalk(k, dt, sp) { // шаг к следующей точке пути; герой на пути — ждёт
+    const p = k.path[0];
+    if (!p) return true;
+    const dx = p.x - k.x, dy = p.y - k.y, d = Math.hypot(dx, dy);
+    if (d < 1.5) { k.path.shift(); k.moving = false; return !k.path.length; }
+    const st = Math.min(d, sp * dt), nx = k.x + dx / d * st, ny = k.y + dy / d * st;
+    k.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+    let mx = nx, my = ny;
+    if (CV.bodyBlocks(k.x, k.y, nx, ny, pl)) { // обходит героя сбоку
+      const side = [1, -1].map(g => [k.x - dy / d * st * g, k.y + dx / d * st * g]).find(([sx, sy]) => !CV.bodyBlocks(k.x, k.y, sx, sy, pl));
+      if (!side) { k.moving = false; return false; }
+      [mx, my] = side;
+    }
+    k.x = mx; k.y = my; k.moving = true; k.anim = (k.anim || 0) + dt * 7;
+    return false;
+  }
+  function crewLeave(k) { // ушёл за край экрана — пропал; ещё виден — идёт дальше по дороге
+    if (!crewSeen(k.x, k.y)) return true;
+    const mw = area ? area.w : CV.MW * T;
+    if (k.x <= 10 || k.x >= mw - 10) return true;
+    k.path = [{ x: k.x + (k.x < cam.x + VW / 2 ? -120 : 120), y: k.y }];
+    return false;
+  }
+  // вход на каток: точка на дороге и точка сразу за бортиком
+  const crewGate = () => area ? { R0: { x: 286, y: 22 * T }, G: { x: 286, y: area.skate.y + area.skate.h - 12 } }
+    : { R0: { x: 56.5 * T, y: 16.6 * T }, G: { x: 56.5 * T, y: W.medeu.y + 14 } };
   function skaters(list, R) {
     list = list || SKATERS; R = R || RINK;
-    if (!skatersOn()) return [];
-    return list.map(k => {
+    const out = [];
+    for (const k of list) {
       if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
-      if (k.t === undefined) { k.t = k.ph; k.off = 0; }
+      if (k.t === undefined) { k.t = k.ph; k.off = 0; k.mode = 'away'; }
+      if (k.mode === 'away') continue;
+      if (k.mode !== 'on') { // идёт по земле — в ботинках, коньки в руках
+        const wid = k.id + '_walk';
+        if (!CV.chars[wid]) CV.chars[wid] = CV.makeCharacter(Object.assign({}, k.pal, { skates: false, boots: '#3a2a20' }));
+        out.push({ id: wid, x: k.x, y: k.y, dir: k.dir || 0, anim: k.anim || 0, moving: !!k.moving });
+        continue;
+      }
       const t = k.t, { x, y } = skPos(k, R, t, k.off);
-      const vx = -Math.sin(t) * k.sp, vy = Math.cos(t) * k.sp;
-      return { id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim: k.stop ? 0 : Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0 };
-    });
+      const vx = -Math.sin(t) * k.sp, vy = Math.cos(t) * k.sp, anim = k.stop ? 0 : Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0;
+      out.push({ id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim, moving: anim > 0 });
+    }
+    return out;
   }
   function tickSkaters(dt) {
-    if (!skatersOn() || cave || home || (area && !area.skate)) return;
+    if (cave || home || (area && !area.skate)) return;
     const list = area ? CITY_SKATERS : SKATERS, R = area ? (area.skateOval || (area.skateOval = ovalOf(area.skate))) : RINK;
-    for (const k of list) {
-      if (k.t === undefined) { k.t = k.ph; k.off = 0; }
+    const want = skatersOn(), gate = crewGate();
+    list.forEach((k, i) => {
+      if (k.t === undefined) { k.t = k.ph; k.off = 0; k.mode = 'away'; }
+      if (want && k.mode === 'away') { // пора кататься: идут с дороги
+        const tg = skPos(k, R, k.t, k.off);
+        if (!crewSeen(gate.G.x, gate.G.y) && !crewSeen(tg.x, tg.y) && !crewSeen(gate.R0.x, gate.R0.y)) k.mode = 'on';
+        else { const sp = crewSpawn(gate.R0); Object.assign(k, { mode: 'in', x: sp.x, y: sp.y, path: [gate.R0, gate.G, tg], wait: i * 1.6, dir: 0, anim: 0, moving: false }); }
+      } else if (!want && (k.mode === 'on' || k.mode === 'in')) { // вечер: уходят домой
+        if (k.mode === 'on') { const p = skPos(k, R, k.t, k.off); k.x = p.x; k.y = p.y; k.dir = 3; k.anim = 0; k.moving = false; }
+        Object.assign(k, { mode: 'out', path: [gate.G, gate.R0, crewSpawn(gate.R0)], wait: i * 0.8 });
+      }
+      if (k.mode === 'in' || k.mode === 'out') {
+        if (k.wait > 0) { k.wait -= dt; return; }
+        if (crewWalk(k, dt, 40)) { if (k.mode === 'in') k.mode = 'on'; else if (crewLeave(k)) k.mode = 'away'; }
+        return;
+      }
+      if (k.mode !== 'on') return;
       const cur = skPos(k, R, k.t, k.off), nt = k.t + k.sp * 0.5 * dt;
       const ok = off => k.r + off > 0.4 && k.r + off < 1.08 && (() => { const n = skPos(k, R, nt, off); return !CV.bodyBlocks(cur.x, cur.y, n.x, n.y, pl); })();
       const back = k.off * Math.max(0, 1 - dt * 0.6), side = 1.4 * dt * (k.r > 0.75 ? -1 : 1);
       const off = [back, k.off, k.off + side, k.off - side].find(ok);
-      if (off === undefined) { k.stop = true; continue; } // упёрся в героя — ждёт
+      if (off === undefined) { k.stop = true; return; } // упёрся в героя — ждёт
       k.stop = false; k.t = nt; k.off = off;
-    }
+    });
   }
   // тела катающихся и ребят на площадке: сквозь них не пройти
   function rinkBodies() {
     if (cave || home) return [];
     if (area) return area.skate ? skaters(CITY_SKATERS, area.skateOval || (area.skateOval = ovalOf(area.skate))) : [];
-    return skaters().concat(courtOn() && court.kids ? court.kids : []);
+    return skaters().concat(court.kids ? court.kids.filter(k => k.mode !== 'away') : []);
   }
   function onIce() {
     if (cave || home) return false;
@@ -862,12 +942,28 @@
   const court = { kids: null, ball: { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0 }, holder: 0, hoop: 0, phase: 'loose', t: 0 };
   const courtOn = () => { const m = CV.state.minutes / 60; return !CV.frozen() && m >= 10 && m <= 21 && !CV.life.rain(); };
   function courtTick(dt) {
-    if (!courtOn()) return;
-    const r = W.medeu, C = court, b = C.ball, H = W.hoops, cx = r.x + r.w / 2;
-    if (!C.kids) {
-      C.kids = BALLERS.map((k, i) => { if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal); return { id: k.id, x: r.x + 52 + i * 36, y: r.y + 44 + (i % 2) * 40, dir: 0, anim: 0, moving: false }; });
-      b.x = cx; b.y = r.y + r.h / 2 + 10;
+    const r = W.medeu, C = court, b = C.ball, H = W.hoops, cx = r.x + r.w / 2, on = courtOn();
+    if (area || cave || home) { if (!on) C.kids = null; return; } // пока героя нет в долине, вечером ребята просто расходятся
+    const gate = crewGate();
+    if (on && !C.kids) { // пришли поиграть: с дороги через северный вход (или уже на месте, если никто не видит)
+      const unseen = !crewSeen(gate.G.x, gate.G.y) && !crewSeen(gate.R0.x, gate.R0.y) && !crewSeen(cx, r.y + r.h / 2);
+      C.kids = BALLERS.map((k, i) => {
+        if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
+        const tg = { x: r.x + 52 + i * 36, y: r.y + 44 + (i % 2) * 40 }, sp = crewSpawn(gate.R0);
+        return unseen ? { id: k.id, x: tg.x, y: tg.y, dir: 0, anim: 0, moving: false, mode: 'play' }
+          : { id: k.id, x: sp.x, y: sp.y, dir: 0, anim: 0, moving: false, mode: 'in', path: [gate.R0, gate.G, tg], wait: i * 1.4 };
+      });
+      b.x = cx; b.y = r.y + r.h / 2 + 10; b.vx = b.vy = b.h = b.vh = 0; C.phase = 'loose'; C.t = 0;
     }
+    if (!C.kids) return;
+    const walkers = C.kids.filter(k => k.mode === 'in' || k.mode === 'out');
+    if (!on) for (const k of C.kids) if (k.mode === 'play' || k.mode === 'in') { k.mode = 'out'; k.path = [gate.G, gate.R0, crewSpawn(gate.R0)]; k.wait = C.kids.indexOf(k) * 0.8; walkers.push(k); }
+    for (const k of new Set(walkers)) {
+      if (k.wait > 0) { k.wait -= dt; continue; }
+      if (crewWalk(k, dt, 40)) { if (k.mode === 'in') k.mode = 'play'; else if (crewLeave(k)) k.mode = 'away'; }
+    }
+    if (!on) { if (C.kids.every(k => k.mode === 'away')) C.kids = null; return; }
+    if (C.kids.some(k => k.mode !== 'play')) return; // играть начинают, когда все в сборе
     const go = (k, tx, ty, sp) => {
       tx = Math.max(r.x + 8, Math.min(r.x + r.w - 8, tx)); ty = Math.max(r.y + 10, Math.min(r.y + r.h - 6, ty));
       const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
@@ -1300,7 +1396,8 @@
     for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
     if (W.orePile && W.orePile.n > 0) list.push({ sy: W.orePile.y, ore: true });
     for (const k of skaters()) list.push({ sy: k.y, skater: k });
-    if (courtOn() && court.kids) { for (const k of court.kids) list.push({ sy: k.y, skater: k }); list.push({ sy: court.ball.y + 0.5, bball: court.ball }); }
+    if (court.kids) for (const k of court.kids) if (k.mode !== 'away') list.push({ sy: k.y, skater: k });
+    if (courtOn() && court.kids) list.push({ sy: court.ball.y + 0.5, bball: court.ball });
     if (pl.shot) { const b = shotPos(pl.shot); list.push({ sy: b.y + 0.5, bball: b }); }
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
@@ -1643,7 +1740,7 @@
         if (hk && w.dir !== 3) drawStick(w.x, w.y, w.dir);
         umbrella(w);
       }
-      else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.anim > 0, k.anim); }
+      else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.moving !== undefined ? k.moving : k.anim > 0, k.anim); }
       else if (o.ball && rinkOn) { // шайба
         const X = Math.round(o.ball.x - cam.x), Y = Math.round(o.ball.y - cam.y);
         lx.fillStyle = P.ol; lx.fillRect(X - 3, Y - 3, 7, 4); lx.fillStyle = '#3a3346'; lx.fillRect(X - 2, Y - 3, 5, 1); lx.fillStyle = '#5c5670'; lx.fillRect(X - 1, Y - 3, 2, 1);

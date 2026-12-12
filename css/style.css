@@ -688,3 +688,45 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .al-tasks summary { cursor: pointer; font-size: 11px; padding: 4px 0; }
 .al-tasks ul { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; }
 .al-tasks li { font-size: 14px; opacity: .75; } .al-tasks li.ok { opacity: 1; color: #2f8a4a; font-weight: bold; }
+
+/* ---------- компактный HUD: день, сезон и энергия — главное, занимают мало места ---------- */
+#hud .panel { box-shadow: 0 0 0 3px var(--wood), 0 0 0 5px var(--ol), 0 6px 0 4px rgba(0, 0, 0, .22); }
+#hud .hud-time { left: 12px; top: 12px; padding: 7px 9px 8px; width: auto; min-width: 212px; }
+.hud-top { display: flex; align-items: center; gap: 7px; }
+.season-chip { display: inline-flex; flex-direction: column; align-items: center; padding: 3px 5px 2px; border: 2px solid var(--ol); color: var(--ol); font-size: 9px; line-height: 1.15; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); white-space: nowrap; cursor: default; }
+.season-chip small { font-size: 6px; opacity: .8; }
+.hud-day { flex: 1; font-size: 13px; white-space: nowrap; }
+.hud-clock { font-size: 10px; opacity: .8; white-space: nowrap; }
+#hud .energy { margin-top: 7px; gap: 5px; }
+#hud .bar { height: 15px; position: relative; }
+#hud .bar b { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); font-size: 8px; color: #fff; text-shadow: 1px 0 var(--ol), -1px 0 var(--ol), 0 1px var(--ol), 0 -1px var(--ol); }
+#hud .bar i.low { animation: lowEnergy 1s steps(2) infinite; }
+@keyframes lowEnergy { 50% { filter: brightness(1.35); } }
+#hud .hud-right { right: 12px; top: 12px; gap: 14px; }
+#hud .hud-money { padding: 6px 10px; gap: 12px; font-size: 11px; }
+#hud .hud-quests { width: 226px; padding: 7px 10px; }
+#hud .hud-quests h4 { margin-bottom: 5px; font-size: 9px; }
+#hud .hud-quests ul { font-size: 11.5px; }
+#hud .hud-quests li { margin: 3px 0; gap: 6px; }
+#hud .hud-quests li i { width: 10px; height: 10px; }
+#hud .hud-quests li.count { margin-top: 5px; font-size: 10px; }
+#hud .hud-bottom { bottom: 10px; }
+#hud .hotbar { gap: 4px; padding: 5px; }
+#hud .slot { width: 42px; height: 42px; }
+#hud .slot .ico { width: 28px; height: 28px; }
+#hud .hud-buttons { right: 12px; bottom: 12px; gap: 8px; }
+#hud .hbtn { width: 42px; height: 42px; font-size: 11px; }
+@media (max-width: 900px), (max-height: 560px) {
+  #hud .hud-time { left: 8px; top: 8px; width: auto; min-width: 170px; padding: 5px 7px 6px; }
+  .hud-day { font-size: 11px; } .hud-clock { font-size: 8px; } .season-chip { font-size: 7px; }
+  #hud .bar { height: 12px; }
+  #hud .hud-right { right: 8px; top: 8px; }
+  #hud .hud-quests { width: 196px; }
+  #hud .hud-quests ul { font-size: 10.5px; }
+  #hud .slot { width: 36px; height: 36px; } #hud .slot .ico { width: 24px; height: 24px; }
+  #hud .hbtn { width: 36px; height: 36px; }
+}
+@media (max-width: 640px) {
+  #hud .slot { width: 32px; height: 32px; } #hud .slot .ico { width: 21px; height: 21px; }
+  #hud .hud-buttons { bottom: auto; top: 84px; right: 8px; }
+}

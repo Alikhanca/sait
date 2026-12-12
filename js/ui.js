@@ -61,9 +61,8 @@
       const el = $('#hud');
       el.innerHTML = `
         <div class="panel hud-time">
-          <div class="hud-row"><span class="px" id="h-day"></span><span class="px" id="h-clock"></span></div>
-          <div class="energy"><img class="ico sm" src="${CV.iconURL.bolt}" alt=""><div class="bar"><i id="h-energy"></i></div></div>
-          <div class="hud-season px" id="h-season"></div>
+          <div class="hud-top"><span class="season-chip px" id="h-season"></span><span class="hud-day px" id="h-day"></span><span class="hud-clock px" id="h-clock"></span></div>
+          <div class="energy" title="Энергия"><img class="ico sm" src="${CV.iconURL.bolt}" alt=""><div class="bar"><i id="h-energy"></i><b class="px" id="h-en"></b></div></div>
         </div>
         <div class="hud-right">
           <div class="panel hud-money"><span>${icon('coin', 'sm')}<b class="px" id="h-coins"></b></span><span>${icon('star', 'sm')}<b class="px" id="h-stars"></b></span></div>
@@ -98,19 +97,23 @@
       const s = CV.state; if (!s || !$('#h-day')) return;
       $('#h-day').textContent = 'День ' + s.day;
       const se = CV.season(), left = CV.seasonLeft();
-      $('#h-season').innerHTML = `<i style="background:${se.c}"></i>${se.n} · ${left === 1 ? 'последний день' : 'ещё ' + left + ' дн.'}`;
+      const chip = $('#h-season');
+      chip.style.background = se.c;
+      chip.innerHTML = `${se.n}<small>${left === 1 ? 'посл. день' : 'ещё ' + left + ' дн.'}</small>`;
+      chip.title = se.n + ': ' + (left === 1 ? 'последний день сезона' : 'до конца сезона ' + left + ' дн.');
       const hh = Math.floor(s.minutes / 60), mm = Math.floor(s.minutes % 60 / 10) * 10;
       $('#h-clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
       const e = $('#h-energy');
       e.style.width = s.energy + '%';
       e.className = s.energy < 25 ? 'low' : '';
+      $('#h-en').textContent = Math.round(s.energy);
       $('#h-coins').textContent = fmt(s.coins);
       $('#h-stars').textContent = fmt(s.stars);
       this.layout();
       const q = CV.quests(), todo = q.filter(x => !x.d), done = q.length - todo.length;
       const dl = CV.daily && CV.daily.line(); // поручение дня — первой строкой
-      $('#h-quests').innerHTML = (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, 5).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
-        + (todo.length > 5 ? `<li class="more">и ещё ${todo.length - 5}…</li>` : '')
+      $('#h-quests').innerHTML = (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, 3).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
+        + (todo.length > 3 ? `<li class="more">и ещё ${todo.length - 3}…</li>` : '')
         + `<li class="count">Выполнено: ${done} из ${q.length}</li>`;
       const hb = $('#hotbar');
       let html = '';
@@ -219,7 +222,7 @@
       if (a === 'album') { ui.close(m); CV.life.album(); }
       if (a === 'friends') { ui.close(m); CV.friends.list(); }
       if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
-      if (a === 'sleep') { ui.close(m); CV.game.sleep(); }
+      if (a === 'sleep') { ui.close(m); CV.game.goSleep(); }
       if (a === 'set') ui.settings();
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
     });
