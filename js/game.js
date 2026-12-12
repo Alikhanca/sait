@@ -656,6 +656,7 @@
       s.plots.forEach(p => { p.wet = false; });
       CV.life.morning();
       CV.fest.announce();
+      CV.daily.announce();
       CV.village.reset();
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
@@ -698,6 +699,7 @@
     updateTouch();
     CV.save();
     if (!state.talked.aidar) setTimeout(() => ui.toast('Найди ментора Айдара у библиотеки с фиолетовой крышей', P.purple), 600);
+    else if (!(state.daily && state.daily.day === state.day && state.daily.done)) CV.daily.announce();
   }
   function toMenu() {
     if (CV.state && CV.hasSave()) { CV.state.player = savePos(); CV.save(); }

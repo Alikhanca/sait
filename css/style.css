@@ -91,6 +91,8 @@ kbd { font-family: 'Press Start 2P', monospace; font-size: 9px; background: var(
 .hud-quests li.lock { opacity: .55; }
 .hud-quests li.extra i { border-style: dashed; }
 .hud-quests li.more { opacity: .6; padding-left: 19px; }
+.hud-quests li.daily { color: #2f5fb0; font-weight: 700; padding-bottom: 5px; border-bottom: 2px dashed rgba(0,0,0,.15); }
+.hud-quests li.daily.ok { color: #3d8a2a; }
 .hud-quests li.count { opacity: .6; font-size: 11px; margin-top: 8px; }
 .hud-quests.collapsed ul { display: none; }
 .hud-quests.collapsed h4 { margin: 0; }
