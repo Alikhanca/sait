@@ -719,7 +719,7 @@
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
   const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
-  CV.game = { people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { get mode() { return mode; }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   function dust() { // облачко пыли из-под ног: на улице — земля или снег, дома — опилки, в шахте — каменная крошка
@@ -996,6 +996,7 @@
     if (glowOn) {
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
+      lampPools(W.objects);
     }
     for (const n of NPCS) if (n.vis !== 0) list.push({ sy: n.y, npc: n });
     const fh = CV.holiday(); if (fh) list.push({ sy: CV.fest.spot().y, fest: fh });
@@ -1046,6 +1047,9 @@
         } else if (glowOn && bld && bld.x === o.x && bld.y === o.y && workLit(o.kind)) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
+        } else if (glowOn && o.kind === 'lamp') {
+          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffe9a0';
+          gx.fillRect(Math.round(o.x + 2 - cam.x), Math.round(o.y + 3 - cam.y), 6, 5);
         } else occlude(oimg, o.x - cam.x, o.y - cam.y);
         if (glowOn && o.kind === 'cave') { gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e'; gx.fillRect(Math.round(o.x + 56 - cam.x), Math.round(o.y + 33 - cam.y), 7, 8); }
         if (o.kind === 'mine') drawMineLights(o);
@@ -1254,6 +1258,7 @@
     if (glowOn) {
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
+      lampPools(A.objects);
     }
     if (A.pond) drawDucks(A.pond);
     const list = [];
@@ -1793,6 +1798,20 @@
   }
 
   /* ---------- твой дом изнутри ---------- */
+  // тёплые круги света под фонарями: рисуются в слой свечения до объектов, поэтому всё, что стоит перед фонарём, закрывает свет
+  function lampPools(objs) {
+    gx.save(); gx.globalCompositeOperation = 'source-over';
+    for (const o of objs) {
+      if (o.kind !== 'lamp') continue;
+      const fx = o.x + 5 - cam.x, fy = o.sy + 1 - cam.y;
+      if (fx < -60 || fx > VW + 60 || fy < -40 || fy > VH + 40) continue;
+      gx.setTransform(1, 0, 0, 0.5, fx, fy);
+      const g = gx.createRadialGradient(0, 0, 3, 0, 0, 44);
+      g.addColorStop(0, 'rgba(255,214,120,.7)'); g.addColorStop(0.55, 'rgba(255,200,100,.28)'); g.addColorStop(1, 'rgba(255,200,100,0)');
+      gx.fillStyle = g; gx.fillRect(-44, -44, 88, 88);
+    }
+    gx.restore();
+  }
   function renderHome() {
     const s = CV.state, R = CV.homeRoom, m = s.minutes / 60;
     glowOn = false;

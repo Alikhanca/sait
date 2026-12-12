@@ -324,6 +324,22 @@
     addObj({ img: CV.spr.bushes[i % 2], x: tx * T - 1, y: ty * T, sy: ty * T + 14, kind: 'bush', shadow: 8 });
     solid(tx * T + 2, ty * T + 8, 12, 6);
   });
+  // фонари вдоль дорог и на площади: ставятся только на свободную траву
+  const lampAt = (px, py) => {
+    const tx = Math.floor(px / T), ty = Math.floor(py / T), b = { x: px - 6, y: py - 8, w: 12, h: 10 };
+    if (get(tx, ty) !== GRASS && Math.hypot(px - PLAZA.x, py - PLAZA.y) > PLAZA.r - 6) return;
+    if (inHut(px, py) || W.solids.some(s => b.x < s.x + s.w + 4 && b.x + b.w + 4 > s.x && b.y < s.y + s.h + 4 && b.y + b.h + 4 > s.y)) return;
+    if (W.objects.some(o => o.kind === 'lamp' && Math.hypot(o.lx - px, o.ly - py) < 60)) return;
+    addObj({ img: CV.spr.lamp, x: px - 5, y: py - 33, sy: py - 1, kind: 'lamp', shadow: 4, lx: px, ly: py });
+    solid(px - 3, py - 5, 6, 4);
+  };
+  for (const [dx, dy] of [[-66, -26], [66, -26], [-62, 40]]) lampAt(PLAZA.x + dx, PLAZA.y + dy);
+  for (const tx of [6, 14, 34, 44, 52, 62]) lampAt(tx * T + 8, 14 * T + 12);
+  for (const tx of [18, 32, 40, 56]) lampAt(tx * T + 8, 18 * T + 12);
+  for (const ty of [6, 10, 22, 30, 36, 40, 50, 54]) { lampAt(22 * T + 8, ty * T + 12); lampAt(27 * T + 8, ty * T + 12); }
+  for (const tx of [8, 22, 30, 56]) lampAt(tx * T + 8, 43 * T + 12);
+  for (const tx of [20, 40]) lampAt(tx * T + 8, 47 * T + 12);
+  for (const tx of [20, 30, 40, 52, 62, 72, 82]) lampAt(tx * T + 8, (SR + 3) * T + 12);
   // камни (можно разбить киркой)
   const rocks = [[12, 14], [33, 16], [42, 18], [19, 19], [29, 28], [45, 23], [17, 7], [27, 6], [6, 15], [35, 29],
     [54, 19], [61, 24], [51, 9], [30, 39], [9, 38], [38, 48], [20, 53], [57, 41], [64, 49], [3, 30],
