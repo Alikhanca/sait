@@ -208,6 +208,9 @@
     const s = CV.state, out = [];
     const se = CV.season();
     out.push(`<b>${se.n}.</b> ` + se.msg + '. До смены сезона: ' + CV.seasonLeft() + ' дн.');
+    const hol = CV.holiday && CV.holiday(), nx = CV.holiday && !hol && CV.holiday(s.day + 1);
+    if (hol) out.push('<b>Праздник!</b> ' + hol.news);
+    else if (nx) out.push('<b>Завтра праздник:</b> ' + nx.name + '. Приходи на площадь к фонтану!');
     const w = weatherNow();
     if (w === 'rain') out.push('<b>Погода:</b> дождь. Грядки поливаются сами, а в Код-саде можно не тратить воду.');
     if (w === 'rainbow') out.push('<b>Погода:</b> радуга над долиной — так долина радуется твоим успехам.');

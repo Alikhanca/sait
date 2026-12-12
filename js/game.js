@@ -94,10 +94,11 @@
     if (!w) return true; // твой дом и прочее — как раньше
     if (w === 'bake') { const v = CV.village.list.find(v => v.work === 'bake'), m = CV.state.minutes; return !!v && m >= v.wake && m < v.off; } // пекарня — по смене пекаря
     const m = CV.state.minutes;
-    return m >= 7 * 60 && m < (jobFor(w).until || 19.5 * 60); // у каждого своя смена — окна гаснут по очереди
+    return m >= 7 * 60 && m < shiftEnd(jobFor(w)); // у каждого своя смена — окна гаснут по очереди
   }
   // смена кончилась (или ещё не началась): идёт к своему месту и просто стоит; капитан со звёздами — исключение
-  const offWork = n => { const m = CV.state.minutes; return !n.job.night && (m >= (n.job.until || 19.5 * 60) || m < 7 * 60); };
+  const shiftEnd = job => { const h = CV.holiday(); return h && h.late ? 22 * 60 : (job.until || 19.5 * 60); }; // в Ночь кода все работают до 22:00
+  const offWork = n => { const m = CV.state.minutes; return !n.job.night && (m >= shiftEnd(n.job) || m < 7 * 60); };
   CV.workLit = workLit;
   function mentorTick(n, dt, others, here) {
     n.moving = false;
@@ -237,6 +238,7 @@
       return L;
     }
     L.push({ x: W.cave.x, y: W.cave.y - 10, r: 16, label: 'Войти в шахту', act: enterCave });
+    { const fh = CV.holiday(); if (fh) { const p = CV.fest.spot(); L.push({ x: p.x, y: p.y - 6, r: 18, label: fh.label, act: CV.fest.visit }); } } // праздник на площади
     if (s.git) L.push({ x: W.boat.x, y: W.boat.y - 18, r: 16, label: 'Плыть на остров хакатона', act: () => enterArea('island') });
     L.push({ x: W.pierSign.x, y: W.pierSign.y, r: 14, label: 'Git-причал', act: () => CV.git.talk() });
     L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
@@ -653,6 +655,7 @@
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
       s.plots.forEach(p => { p.wet = false; });
       CV.life.morning();
+      CV.fest.announce();
       CV.village.reset();
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
@@ -762,7 +765,7 @@
         const mx = dx * sp * dt, my = dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
-        const bl = cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present));
+        const bl = cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present), CV.holiday() ? [CV.fest.spot()] : []);
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
@@ -984,6 +987,7 @@
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
     }
     for (const n of NPCS) if (n.vis !== 0) list.push({ sy: n.y, npc: n });
+    const fh = CV.holiday(); if (fh) list.push({ sy: CV.fest.spot().y, fest: fh });
     for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
     if (W.orePile && W.orePile.n > 0) list.push({ sy: W.orePile.y, ore: true });
     list.push({ sy: pl.y, player: true });
@@ -994,6 +998,7 @@
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
       else if (o.ore) drawOre();
+      else if (o.fest) CV.fest.prop(lx, cam, time, o.fest);
       else if (o.npc) {
         const n = o.npc;
         lx.globalAlpha = n.vis == null ? 1 : n.vis;
@@ -1037,6 +1042,7 @@
         if (o.kind === 'terminal') drawTerminal(o, s);
       }
     }
+    if (fh) CV.fest.overlay(lx, cam, time, fh, VW, VH); // флажки над фонтаном и салют
     for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
     // сезон: оттенок и погода
     const se = CV.season().id, m = s.minutes / 60;
@@ -1054,6 +1060,7 @@
       lx.drawImage(glowC, 0, 0);
       lx.globalAlpha = 1;
     }
+    if (fh) CV.fest.fireworks(lx, cam, time, fh); // салют — поверх вечерней темноты, он светится
   }
   /* ---------- город: прохожие, футбол, утки ---------- */
   function cityTick(A, dt) {
