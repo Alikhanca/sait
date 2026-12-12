@@ -653,7 +653,7 @@
     door: { x: 88, y: 112 }, bed: { x: 26, y: 76 }, laptop: { x: 104, y: 58 }, shelf: { x: 146, y: 58 }, catBed: { x: 24, y: 108 },
     blocked(x0, y0, x1, y1) {
       if (y1 > HH - 2) return true;
-      for (const s of HSOLID) if (x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h) return true;
+      for (const s of HSOLID.concat(CV.furniture ? CV.furniture.solids() : [])) if (x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h) return true;
       return false;
     },
   };

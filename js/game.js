@@ -220,6 +220,7 @@
       L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: 'Лечь спать', act: () => { animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
       L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: Код-сад', act: () => CV.codeGarden.open() });
       L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
+      L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: 'Каталог мебели', act: () => CV.furniture.shop() });
       if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
       return L;
     }
@@ -660,6 +661,7 @@
       CV.life.morning();
       CV.fest.announce();
       CV.daily.announce();
+      CV.furniture.morning();
       CV.village.reset();
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
@@ -1811,15 +1813,23 @@
       lx.fillStyle = P.yellow; lx.fillRect(cx, cy, 3, 3); lx.fillStyle = P.yellowD; lx.fillRect(cx + 1, cy + 3, 1, 2); lx.fillRect(cx, cy + 5, 3, 1);
       lx.fillStyle = P.yellowL; lx.fillRect(cx, cy, 1, 1);
     }
-    const list = [{ sy: pl.y, player: true }];
+    const F = CV.furniture, ft = performance.now() / 1000;
+    F.drawWall(lx, cam, ft);
+    const list = [{ sy: pl.y, player: true }, ...F.floorItems()];
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
-      if (o.pet) drawPet();
+      if (o.f) F.drawFloor(lx, cam, ft, o.f);
+      else if (o.pet) drawPet();
       else drawPlayer();
     }
     for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
     if (m > 19) { lx.fillStyle = 'rgba(30,25,80,.22)'; lx.fillRect(0, 0, VW, VH); }
+    if (m >= 17.5 && F.has('lamp')) { // тёплый круг от торшера
+      const g = lx.createRadialGradient(46 - cam.x, 92 - cam.y, 2, 46 - cam.x, 100 - cam.y, 34);
+      g.addColorStop(0, 'rgba(255,214,120,.38)'); g.addColorStop(1, 'rgba(255,214,120,0)');
+      lx.fillStyle = g; lx.fillRect(10 - cam.x, 60 - cam.y, 72, 60);
+    }
   }
   // реплика жителя — облачко над головой
   function bubble(text, x, y, fs, alpha) {
