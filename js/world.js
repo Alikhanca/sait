@@ -59,7 +59,7 @@
   // «Медеу» к востоку от мастерской: зимой каток, в остальные сезоны — стритбольная площадка; вокруг дорожка, входы с главной дороги и с нижней тропы
   const MEDEU = (W.medeu = { x: 51 * T, y: 22 * T, w: 11 * T, h: 8 * T });
   const MEDEU_GAPS = { n: [55 * T, 58 * T], w: [25 * T, 28 * T] };
-  for (let y = 21; y <= 30; y++) for (let x = 50; x <= 62; x++) set(x, y, PATH);
+  for (let y = 21; y <= 33; y++) for (let x = 50; x <= 62; x++) set(x, y, PATH); // снизу — площадка у лавочек для зрителей, лес отступает
   for (let y = 18; y < 21; y++) for (let x = 55; x < 58; x++) set(x, y, PATH);
   for (let y = 25; y < 28; y++) set(49, y, PATH);
 
@@ -248,7 +248,7 @@
       addObj({ img: CV.spr.lamp, x: px - 5, y: py - 33, sy: py - 1, kind: 'lamp', shadow: 4, lx: px, ly: py });
       solid(px - 3, py - 5, 6, 4);
     }
-    for (const bx of [r.x + 22, r.x + r.w - 52]) { addObj({ img: CV.spr.bench, x: bx, y: r.y + r.h + 6, sy: r.y + r.h + 20, kind: 'deco' }); solid(bx + 1, r.y + r.h + 10, 28, 8); }
+    for (const bx of [r.x + 22, r.x + r.w - 52]) { addObj({ img: CV.spr.bench, x: bx, y: r.y + r.h + 12, sy: r.y + r.h + 26, kind: 'deco' }); solid(bx + 1, r.y + r.h + 16, 28, 8); } // за лавочками остаётся проход вдоль бортика
     W.medeuLabel = { text: 'Каток «Медеу»', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6' }; // надпись меняется по сезону (game.js)
     W.labels.push(W.medeuLabel);
   }
