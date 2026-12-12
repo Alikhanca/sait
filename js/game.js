@@ -735,7 +735,7 @@
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
   const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
-  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   // зимой ребята катаются на «Медеу» днём и вечером при прожекторах, в другие сезоны играют там в стритбол (просто для красоты: не мешают и не разговаривают)
@@ -753,16 +753,38 @@
     { id: 'skater6', ph: 2.2, sp: 0.38, r: 1, pal: { hair: '#8a8a8a', hairL: '#b0b0b0', hairD: '#5a5a5a', shirt: '#7a5ac8', shirtD: '#5a3ea0', shirtL: '#9a7ae0', pants: '#33334f', boots: '#f4f4f4', skates: true, beard: '#9a9a9a', hat: 'beanie', hatC: '#4caf50', hatL: '#72c776', hatD: '#3a8a3e' } },
   ];
   const ovalOf = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 + 2, rx: r.w / 2 - 17, ry: r.h / 2 - 16 });
+  // катающиеся едут по кругу; герой для них препятствие: объезжают сбоку, а если некуда — тормозят
+  const skatersOn = () => { const m = CV.state.minutes / 60; return CV.frozen() && m >= 10 && m <= 21 && !CV.life.rain(); };
+  const skPos = (k, R, t, off) => ({ x: R.x + Math.cos(t) * R.rx * (k.r + off), y: R.y + Math.sin(t) * R.ry * (k.r + off) });
   function skaters(list, R) {
-    const s = CV.state, m = s.minutes / 60;
     list = list || SKATERS; R = R || RINK;
-    if (!CV.frozen() || m < 10 || m > 21 || CV.life.rain()) return [];
+    if (!skatersOn()) return [];
     return list.map(k => {
       if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
-      const t = time * k.sp * 0.5 + k.ph, x = R.x + Math.cos(t) * R.rx * k.r, y = R.y + Math.sin(t) * R.ry * k.r;
+      if (k.t === undefined) { k.t = k.ph; k.off = 0; }
+      const t = k.t, { x, y } = skPos(k, R, t, k.off);
       const vx = -Math.sin(t) * k.sp, vy = Math.cos(t) * k.sp;
-      return { id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim: Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0 };
+      return { id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim: k.stop ? 0 : Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0 };
     });
+  }
+  function tickSkaters(dt) {
+    if (!skatersOn() || cave || home || (area && !area.skate)) return;
+    const list = area ? CITY_SKATERS : SKATERS, R = area ? (area.skateOval || (area.skateOval = ovalOf(area.skate))) : RINK;
+    for (const k of list) {
+      if (k.t === undefined) { k.t = k.ph; k.off = 0; }
+      const cur = skPos(k, R, k.t, k.off), nt = k.t + k.sp * 0.5 * dt;
+      const ok = off => k.r + off > 0.4 && k.r + off < 1.08 && (() => { const n = skPos(k, R, nt, off); return !CV.bodyBlocks(cur.x, cur.y, n.x, n.y, pl); })();
+      const back = k.off * Math.max(0, 1 - dt * 0.6), side = 1.4 * dt * (k.r > 0.75 ? -1 : 1);
+      const off = [back, k.off, k.off + side, k.off - side].find(ok);
+      if (off === undefined) { k.stop = true; continue; } // упёрся в героя — ждёт
+      k.stop = false; k.t = nt; k.off = off;
+    }
+  }
+  // тела катающихся и ребят на площадке: сквозь них не пройти
+  function rinkBodies() {
+    if (cave || home) return [];
+    if (area) return area.skate ? skaters(CITY_SKATERS, area.skateOval || (area.skateOval = ovalOf(area.skate))) : [];
+    return skaters().concat(courtOn() && court.kids ? court.kids : []);
   }
   function onIce() {
     if (cave || home) return false;
@@ -850,7 +872,9 @@
       tx = Math.max(r.x + 8, Math.min(r.x + r.w - 8, tx)); ty = Math.max(r.y + 10, Math.min(r.y + r.h - 6, ty));
       const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
       if (d < 2) { k.moving = false; return true; }
-      const st = Math.min(d, sp * dt); k.x += dx / d * st; k.y += dy / d * st; k.moving = true; k.anim += dt * 8;
+      const st = Math.min(d, sp * dt);
+      if (CV.bodyBlocks(k.x, k.y, k.x + dx / d * Math.max(st, 2), k.y + dy / d * Math.max(st, 2), pl)) { k.moving = false; k.bt = (k.bt || 0) + dt; k.dir = Math.abs(pl.x - k.x) > Math.abs(pl.y - k.y) ? (pl.x < k.x ? 1 : 2) : (pl.y < k.y ? 3 : 0); return false; } // герой мешает — ждёт
+      k.x += dx / d * st; k.y += dy / d * st; k.moving = true; k.anim += dt * 8; k.bt = 0;
       k.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
       return false;
     };
@@ -863,7 +887,7 @@
         if (i === (C.holder + 1) % 3) go(k, (h.x + hp.x) / 2, (h.y + hp.y) / 2 + 6, 40); // защитник между игроком и кольцом
         else go(k, hp.x + hp.dir * 44, hp.y + (h.y < hp.y ? 30 : -30), 34);             // третий ждёт подбора
       });
-      if (go(h, C.spot.x, C.spot.y, 44)) {
+      if (go(h, C.spot.x, C.spot.y, 44) || h.bt > 0.8 || C.t > 5) { // не дошёл до точки (мешают) — бросает издалека
         h.dir = hp.x < h.x ? 1 : 2; h.moving = false;
         C.phase = 'shot'; C.t = 0; C.from = { x: h.x, y: h.y, h: 16 }; C.made = Math.random() < 0.6;
       } else { b.x = h.x + (h.dir === 1 ? -6 : h.dir === 2 ? 6 : 5); b.y = h.y + 1; b.h = Math.abs(Math.sin(C.t * 9)) * 9; }
@@ -881,6 +905,11 @@
       b.vh -= 220 * dt; b.h += b.vh * dt; if (b.h < 0) { b.h = 0; b.vh = Math.abs(b.vh) > 20 ? -b.vh * 0.55 : 0; }
       if (b.x < r.x + 4 || b.x > r.x + r.w - 4) { b.x = Math.max(r.x + 4, Math.min(r.x + r.w - 4, b.x)); b.vx = -b.vx * 0.5; }
       if (b.y < r.y + 6 || b.y > r.y + r.h - 3) { b.y = Math.max(r.y + 6, Math.min(r.y + r.h - 3, b.y)); b.vy = -b.vy * 0.5; }
+      const hd = Math.hypot(b.x - pl.x, b.y - pl.y);
+      if (C.t > 1.5 && hd < 14 && b.h < 2 && Math.hypot(b.vx, b.vy) < 10) { // мяч под ногами у героя — выкатывается к ребятам
+        const ax = (b.x - pl.x) || (cx - pl.x) || 1, ay = (b.y - pl.y) || 1, al = Math.hypot(ax, ay);
+        b.vx = ax / al * 60; b.vy = ay / al * 60; C.t = 0.4;
+      }
       let best = -1, bd = 1e9;
       C.kids.forEach((k, i) => { const d = Math.hypot(k.x - b.x, k.y - b.y); if (d < bd) { bd = d; best = i; } go(k, b.x, b.y + 2, i === best ? 46 : 30); });
       if (C.t > 0.4 && bd < 7 && b.h < 8) { // подобрал — атакует дальнее кольцо
@@ -970,7 +999,7 @@
       if (pl.act) tickAct(dt);
       if (pl.sit) { tickSit(dt, dx || dy ? (Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 3 : 0) : (dx < 0 ? 1 : 2)) : -1); dx = 0; dy = 0; } // шаг с лавочки — встать
       if (pl.shot) tickShot(dt);
-      courtTick(dt);
+      courtTick(dt); tickSkaters(dt);
       pl.cheer = Math.max(0, pl.cheer - dt);
       const L = Math.hypot(dx, dy);
       // каток: на льду скорость набирается и гасится медленно — герой скользит
@@ -991,7 +1020,7 @@
         const box0 = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         const box = (x, y) => box0(x, y) || (!s.onSkates && rinkAt(x, y) && !rinkAt(pl.x, pl.y) && rinkGate());
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
-        const bl = cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present), CV.holiday() ? [CV.fest.spot()] : []);
+        const bl = (cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present), CV.holiday() ? [CV.fest.spot()] : [])).concat(rinkBodies());
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx; else if (ice) pl.vx *= -0.25; // о бортик — отскок
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my; else if (ice) pl.vy *= -0.25;
@@ -1375,7 +1404,10 @@
       if (w.goalie !== undefined) { // вратарь ходит по площади ворот вслед за шайбой
         const left = w.goalie === 0, gy = f.y + f.h / 2, hx = left ? f.x + 8 : f.x + f.w - 8;
         const ty = Math.max(gy - 7, Math.min(gy + 9, b.y + 2)), dx = hx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
-        if (d > 0.5) { const sp = Math.min(d, w.speed * dt); w.x += dx / d * sp; w.y += dy / d * sp; w.moving = d > 2; w.anim += dt * 4; }
+        if (d > 0.5) {
+          const sp = Math.min(d, w.speed * dt), la = Math.max(sp, 2) / d;
+          if (!blockW(w, w.x + dx * la, w.y + dy * la)) { w.x += dx / d * sp; w.y += dy / d * sp; w.moving = d > 2; w.anim += dt * 4; }
+        }
         w.dir = near && !w.moving ? (pl.x < w.x ? 1 : 2) : left ? 2 : 1;
         w.save = Math.max(0, (w.save || 0) - dt);
         if (A.goalT > 0 || w.save) continue;
