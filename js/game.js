@@ -86,7 +86,7 @@
   // кто мешает пройти NPC на текущей карте
   const present = n => !n.inside; // ушёл домой — его не видно, сквозь него можно пройти
   const villageBodies = () => [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS.filter(present)];
-  const areaBodies = A => [pl, ...(A.walkers || []), ...A.npcs.filter(present)];
+  const areaBodies = A => [pl, ...(A.walkers || []).filter(present), ...A.npcs.filter(present)];
   // рабочие здания: вечером свет горит, пока там идёт смена; после смены в окнах темно — там никто не живёт
   const WORKPLACE = { library: 'aidar', mine: 'erlan', workshop: 'asel', qalab: 'daniyar', office: 'aigerim', bakery: 'bake', review: 'aliya', cafe: 'dana', docker: 'ruslan', townhall: 'akim' };
   function workLit(key) {
@@ -610,7 +610,7 @@
     for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
     const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
     for (const n of A.npcs) if (!n.inside) dot(n.x, n.y - 8, CV.PALS[n.id].shirt, 3);
-    if (A.walkers) for (const w of A.walkers) dot(w.x, w.y - 8, CV.PALS[w.id].shirt, 2);
+    if (A.walkers) for (const w of A.walkers) if (!w.inside) dot(w.x, w.y - 8, CV.PALS[w.id].shirt, 2);
     let blink = true;
     const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 4); blink = !blink; };
     drawMe(); const iv = setInterval(drawMe, 400);
@@ -762,7 +762,7 @@
         const mx = dx * sp * dt, my = dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
-        const bl = cave || home ? [] : area ? (area.walkers || []).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present));
+        const bl = cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present));
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
@@ -777,6 +777,10 @@
       if (area && area.walkers) cityTick(area, dt);
       s.minutes += dt * 2;
       CV.life.tick();
+      // ясный вечер: капитан зовёт смотреть на звёзды (раз за вечер)
+      if (s.minutes >= 20 * 60 && s.minutes < 21.9 * 60 && !CV.life.rain() && s.starCall !== s.day && !cave && !home && s.talked.timur) {
+        s.starCall = s.day; ui.toast('Ясное небо! Капитан Тимур зовёт на причал посмотреть на звёзды', '#5f8ad6');
+      }
       if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
@@ -866,6 +870,7 @@
     // лейку держим в руке сбоку, поэтому когда смотрим вверх — рисуем её до героя
     if (a && a.k === 'water' && pl.dir === 3) drawActTool(a, p);
     drawChar(CV.chars.player, pl.x, pl.y, dir, pl.moving, pl.anim, yo);
+    if (!a && !pl.swing && yo === 0) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving });
     if (a && !(a.k === 'water' && pl.dir === 3)) drawActTool(a, p, yo);
     if (pl.swing > 0) drawSwing();
     if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
@@ -994,6 +999,7 @@
         lx.globalAlpha = n.vis == null ? 1 : n.vis;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
         if (!n.moving && !n.busy) drawMentorJob(n);
+        umbrella(n);
         const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
         if (need) {
           const by = Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5), bx = Math.round(n.x - cam.x);
@@ -1054,11 +1060,14 @@
     const b = A.ball, f = A.field;
     // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
     const blockW = (w, nx, ny) => {
-      for (const o of [pl, ...A.walkers, ...A.npcs.filter(present)]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
+      for (const o of [pl, ...A.walkers.filter(present), ...A.npcs.filter(present)]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
       return null;
     };
     const freeAt = (w, nx, ny) => !A.blocked(nx - 5, ny - 4, nx + 5, ny + 1) && !blockW(w, nx, ny);
+    const wet = CV.life.rain();
     for (const w of A.walkers) {
+      w.inside = wet && !RAIN_OUT[w.id]; // в дождь почти все сидят дома, футбол отменяется
+      if (w.inside) continue;
       const near = Math.hypot(pl.x - w.x, pl.y - w.y) < 22;
       w.moving = false;
       if (w.side !== undefined) { // футболисты бегут за мячом и бьют по чужим воротам
@@ -1135,6 +1144,7 @@
       } else { b.x = side === 0 ? f.x + f.w : f.x; b.vx = -b.vx * 0.6; }
     }
   }
+  const RAIN_OUT = { cit2: 1, cit4: 1 }; // курьеру надо развозить заказы, а дедушка гуляет в любую погоду
   function faceTo(w) { w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); }
   function drawDucks(pd) {
     for (let k = 0; k < 3; k++) {
@@ -1176,7 +1186,7 @@
     }
     for (const st of A.stalls) list.push({ sy: st.sy, stall: st });
     for (const n of A.npcs) if (n.vis !== 0) list.push({ sy: n.y, anpc: n });
-    if (A.walkers) for (const w of A.walkers) list.push({ sy: w.y, walker: w });
+    if (A.walkers) for (const w of A.walkers) if (!w.inside) list.push({ sy: w.y, walker: w });
     if (A.ball) list.push({ sy: A.ball.y, ball: A.ball });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
@@ -1189,9 +1199,10 @@
         lx.globalAlpha = n.vis == null ? 1 : n.vis;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
         if (!n.moving && !n.busy) drawMentorJob(n);
+        umbrella(n);
         lx.globalAlpha = 1;
       }
-      else if (o.walker) drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim);
+      else if (o.walker) { drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim); umbrella(o.walker); }
       else if (o.ball) { // мяч: тень на земле, сам мяч подпрыгивает
         const b = o.ball, X = Math.round(b.x - cam.x), Y = Math.round(b.y - cam.y);
         shadowAt(X, Y, 3);
@@ -1462,9 +1473,24 @@
     const bob = v.moving ? Math.floor(v.anim) % 2 : v.act === 'dump' ? Math.floor(time * 10) % 2 : 0;
     lx.drawImage(img, Math.round(v.x + ox - 13 - cam.x), Math.round(v.y + oy - 18 - bob - cam.y));
   }
+  /* ---------- зонт в дождь: у каждого своего цвета, держат в левой руке ---------- */
+  const rainHere = () => CV.life.rain() && !cave && !home && (!area || area.id === 'city');
+  function umbrella(o) {
+    if (!rainHere()) return;
+    let h = 0; for (const ch of String(o.id || 'me')) h = (h * 31 + ch.charCodeAt(0)) % 997;
+    const C = [['#e05a5a', '#a83a3a'], ['#4a7fd0', '#355fa8'], ['#f2c94c', '#c99a1a'], ['#2fa89a', '#1f7f74'], ['#c0478a', '#8f2f66'], ['#7a5ad6', '#5a3fb0']][h % 6];
+    const X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y) + (o.moving ? Math.floor(time * 6) % 2 : 0);
+    const px = (x, y, w, hh, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, hh); };
+    px(-6, -29, 1, 20, P.ol); px(-7, -10, 2, 1, P.ol);                     // ручка
+    px(-7, -37, 12, 1, P.ol); px(-10, -36, 18, 1, P.ol); px(-11, -35, 20, 4, P.ol); // купол: контур
+    px(-6, -36, 8, 1, C[0]); px(-9, -35, 16, 1, C[0]); px(-10, -34, 18, 2, C[0]);
+    for (let i = 0; i < 5; i++) px(-10 + i * 4, -32, 2, 1, C[1]);        // зубчики по краю
+    px(-8, -35, 3, 1, '#ffffff55'); px(-2, -38, 1, 1, P.ol);                // блик и наконечник
+  }
   function drawVillager(v) {
     if (v.cart) drawCart(v, false);
     drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim);
+    umbrella(v);
     if (v.cart) drawCart(v, true);
     if (v.moving) return;
     const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);

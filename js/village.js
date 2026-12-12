@@ -184,7 +184,7 @@
   function mode(v, m) {
     if (m < v.wake || m >= v.bed) return 'home';
     if (m < v.off) return 'work';
-    return 'free';
+    return CV.life.rain() ? 'home' : 'free'; // в дождь после работы — сразу домой
   }
   function goTo(v, spot, then, tail) {
     const [sx, sy] = tileOf(v.x, v.y), [gx, gy] = tileOf(spot.x, spot.y);

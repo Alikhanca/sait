@@ -291,7 +291,7 @@
         L.push({ x: A.fair.x, y: A.fair.y + 2, r: 18, label: 'Ярмарка кристаллов', act: fair });
         L.push({ x: A.market.fruit.x, y: A.market.fruit.y + 2, r: 18, label: 'Рынок: фрукты', act: () => market('fruit') });
         L.push({ x: A.market.samsa.x, y: A.market.samsa.y + 2, r: 18, label: 'Рынок: самса', act: () => market('samsa') });
-        for (const w of A.walkers) L.push({ x: w.x, y: w.y - 4, r: 16, label: 'Говорить: ' + w.name.split(' ').pop(), act: () => {
+        for (const w of A.walkers) if (!w.inside) L.push({ x: w.x, y: w.y - 4, r: 16, label: 'Говорить: ' + w.name.split(' ').pop(), act: () => {
           w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); w.wait = Math.max(w.wait, 3);
           ui.dialog({ who: w.id, name: w.name, bg: w.bg, text: w.lines[Math.floor(Math.random() * w.lines.length)], options: [{ t: 'Хорошего дня!' }] });
         } });
