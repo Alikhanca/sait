@@ -146,9 +146,12 @@
         const r = await call('login', { p_nick: net.normNick(nick), p_pass: String(pass) });
         if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
         S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick });
-        if (r.save && r.save.v === 1) { r.save.acc = r.id; r.save.name = r.nick; CV.putSave(r.save); }
-        else { const l = CV.load(); if (l && l.acc && l.acc !== r.id) CV.clearSave(); }
-        return { ok: true, nick: r.nick, hasSave: !!(r.save && r.save.v === 1) };
+        const rs = r.save && r.save.v === 1 ? Object.assign(r.save, { acc: r.id, name: r.nick }) : null, l = CV.load();
+        // на устройстве игра без аккаунта, а в аккаунте своя: молча не затираем — пусть игрок выберет
+        if (rs && l && !l.acc) return { ok: true, nick: r.nick, hasSave: true, conflict: { local: l, remote: rs } };
+        if (rs) { if (!(l && l.acc === r.id && (l.saved || 0) >= (rs.saved || 0))) CV.putSave(rs); } // своё более свежее — оставляем
+        else if (l && l.acc && l.acc !== r.id) CV.clearSave();
+        return { ok: true, nick: r.nick, hasSave: !!rs };
       } catch (e) { return { err: ERR.net }; }
     };
     net.logout = async function () {

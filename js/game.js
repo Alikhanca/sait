@@ -2218,8 +2218,21 @@
   }
   // прогресс на устройстве, ещё не привязанный к аккаунту, можно забрать в аккаунт
   function adopt(s) { s.acc = net.uid; s.name = net.acc.nick; startGame(s); }
+  // коротко о сохранении: день, очки, монеты и когда играли
+  const saveInfo = s => `день ${s.day}, ${s.stars} очков, ${s.coins} монет` + (s.saved ? ` · ${new Date(s.saved).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}` : '');
   function afterAuth(r) {
     refreshMenu();
+    if (r.conflict) { // и на устройстве, и в аккаунте есть игра — выбирает игрок
+      const { local, remote } = r.conflict;
+      const m = ui.open('ask', `<h3 class="px">Какую игру оставить?</h3>
+        <p><b>В аккаунте ${CV.esc(net.acc.nick)}:</b> ${CV.esc(saveInfo(remote))}</p>
+        <p><b>На этом устройстве:</b> ${CV.esc(saveInfo(local))}</p>
+        <p class="hint">Вторая игра будет удалена.</p>
+        <div class="row2"><button class="btn px" data-d>С устройства</button><button class="btn orange px" data-a>Из аккаунта</button></div>`, { closable: false });
+      m.el.querySelector('[data-a]').onclick = () => { ui.close(m); CV.putSave(remote); startGame(CV.load()); };
+      m.el.querySelector('[data-d]').onclick = () => { ui.close(m); adopt(local); };
+      return;
+    }
     if (r.hasSave) { const s = CV.load(); if (s) return startGame(s); }
     const local = CV.load();
     if (local && !local.acc) {
