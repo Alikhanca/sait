@@ -279,7 +279,13 @@
       L.push({ x: o.x + 15, y: o.y + 6, r: 16, label: 'Сесть на лавочку', act: () => sitOn(o) });
   }
   function findTarget() {
-    if (pl.sit) return { label: 'Встать', act: () => standUp(0) };
+    if (pl.sit) { // на лавочке у катка можно переобуться: E — коньки, шаг — встать
+      const st = pl.sit, s = CV.state;
+      if (st.shoe) return { label: st.shoe.on ? 'Надеваю коньки…' : 'Переобуваюсь…', act: () => {} };
+      if (s.onSkates) return { label: 'Снять коньки', act: () => startShoe(false) };
+      if (nearRink(st.b)) return { label: 'Надеть коньки', act: () => startShoe(true) };
+      return { label: 'Встать', act: () => standUp(0) };
+    }
     const d = DIRV[pl.dir];
     const fx = pl.x + d[0] * 11, fy = pl.y - 3 + d[1] * 11;
     let best = null, bd = 1e9;
@@ -666,6 +672,7 @@
     requestAnimationFrame(() => scr.classList.add('on'));
     setTimeout(() => {
       s.day++; s.minutes = 7 * 60; s.energy = 100;
+      if (s.onSkates && !CV.frozen()) s.onSkates = false; // зима кончилась — коньки на полку
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
       s.plots.forEach(p => { p.wet = false; });
       CV.life.morning();
@@ -733,17 +740,17 @@
   /* ---------- шаги и действия героя ---------- */
   // зимой ребята катаются на «Медеу» днём и вечером при прожекторах, в другие сезоны играют там в стритбол (просто для красоты: не мешают и не разговаривают)
   const SKATERS = [
-    { id: 'skater1', ph: 0, sp: 0.55, r: 0.62, pal: { hair: '#2a1a10', hairL: '#44301f', hairD: '#140c06', shirt: '#d9483b', shirtD: '#a8352b', shirtL: '#f07060', pants: '#3a3f5a', boots: '#f4f4f4', long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
-    { id: 'skater2', ph: 3.1, sp: -0.42, r: 0.55, pal: { hair: '#3a2416', hairL: '#583a24', hairD: '#1e120a', shirt: '#2f6fd6', shirtD: '#2353a8', shirtL: '#5a90ea', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#f2c94c', hatL: '#ffe57a', hatD: '#c99a1a' } },
-    { id: 'skater3', ph: 3.3, sp: 0.62, r: 1, pal: { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#4caf50', shirtD: '#3a8a3e', shirtL: '#72c776', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#d9483b', hatL: '#f07060', hatD: '#a8352b' } },
+    { id: 'skater1', ph: 0, sp: 0.55, r: 0.62, pal: { hair: '#2a1a10', hairL: '#44301f', hairD: '#140c06', shirt: '#d9483b', shirtD: '#a8352b', shirtL: '#f07060', pants: '#3a3f5a', boots: '#f4f4f4', skates: true, long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
+    { id: 'skater2', ph: 3.1, sp: -0.42, r: 0.55, pal: { hair: '#3a2416', hairL: '#583a24', hairD: '#1e120a', shirt: '#2f6fd6', shirtD: '#2353a8', shirtL: '#5a90ea', pants: '#2e3442', boots: '#f4f4f4', skates: true, hat: 'beanie', hatC: '#f2c94c', hatL: '#ffe57a', hatD: '#c99a1a' } },
+    { id: 'skater3', ph: 3.3, sp: 0.62, r: 1, pal: { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#4caf50', shirtD: '#3a8a3e', shirtL: '#72c776', pants: '#2e3442', boots: '#f4f4f4', skates: true, hat: 'beanie', hatC: '#d9483b', hatL: '#f07060', hatD: '#a8352b' } },
   ];
   // середина дорожки «Медеу» — между двумя красными линиями
   const RINK = { x: W.medeu.x + W.medeu.w / 2, y: W.medeu.y + W.medeu.h / 2 + 2, rx: W.medeu.w / 2 - 17, ry: W.medeu.h / 2 - 16 };
   // на городском катке свои ребята
   const CITY_SKATERS = [
-    { id: 'skater4', ph: 1.2, sp: 0.5, r: 0.9, pal: { hair: '#5a3a22', hairL: '#74502e', hairD: '#3e2614', shirt: '#e8628f', shirtD: '#c94473', shirtL: '#f28fb0', pants: '#3a3f5a', boots: '#f4f4f4', long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
-    { id: 'skater5', ph: 4.0, sp: -0.6, r: 0.6, pal: { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#f08a3a', shirtD: '#c96a1e', shirtL: '#ffb070', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#2f6fd6', hatL: '#5a90ea', hatD: '#2353a8' } },
-    { id: 'skater6', ph: 2.2, sp: 0.38, r: 1, pal: { hair: '#8a8a8a', hairL: '#b0b0b0', hairD: '#5a5a5a', shirt: '#7a5ac8', shirtD: '#5a3ea0', shirtL: '#9a7ae0', pants: '#33334f', boots: '#f4f4f4', beard: '#9a9a9a', hat: 'beanie', hatC: '#4caf50', hatL: '#72c776', hatD: '#3a8a3e' } },
+    { id: 'skater4', ph: 1.2, sp: 0.5, r: 0.9, pal: { hair: '#5a3a22', hairL: '#74502e', hairD: '#3e2614', shirt: '#e8628f', shirtD: '#c94473', shirtL: '#f28fb0', pants: '#3a3f5a', boots: '#f4f4f4', skates: true, long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
+    { id: 'skater5', ph: 4.0, sp: -0.6, r: 0.6, pal: { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#f08a3a', shirtD: '#c96a1e', shirtL: '#ffb070', pants: '#2e3442', boots: '#f4f4f4', skates: true, hat: 'beanie', hatC: '#2f6fd6', hatL: '#5a90ea', hatD: '#2353a8' } },
+    { id: 'skater6', ph: 2.2, sp: 0.38, r: 1, pal: { hair: '#8a8a8a', hairL: '#b0b0b0', hairD: '#5a5a5a', shirt: '#7a5ac8', shirtD: '#5a3ea0', shirtL: '#9a7ae0', pants: '#33334f', boots: '#f4f4f4', skates: true, beard: '#9a9a9a', hat: 'beanie', hatC: '#4caf50', hatL: '#72c776', hatD: '#3a8a3e' } },
   ];
   const ovalOf = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 + 2, rx: r.w / 2 - 17, ry: r.h / 2 - 16 });
   function skaters(list, R) {
@@ -793,10 +800,33 @@
     const p = opts.find(([x, y]) => free(x, y)) || [st.back.x, st.back.y];
     pl.x = p[0]; pl.y = p[1]; pl.dir = dir;
   }
+  // катки, открытые сейчас на этой карте (только зимой): без коньков на лёд не пускают
+  function rinks() {
+    if (!CV.frozen() || cave || home) return [];
+    return area ? [area.rink, area.skate].filter(Boolean) : [W.medeu];
+  }
+  const rinkAt = (x, y) => rinks().some(r => CV.rink.inside(r, x, y));
+  function nearRink(b) {
+    const cx = b.x + 15, cy = b.sy - 6;
+    return rinks().some(r => cx > r.x - 40 && cx < r.x + r.w + 40 && cy > r.y - 40 && cy < r.y + r.h + 40);
+  }
+  const SHOE_T = 10; // переобуться — 10 секунд
+  function startShoe(on) {
+    pl.sit.shoe = { on, t: 0 }; CV.sfx('click');
+    ui.toast(on ? 'Шнуруешь коньки… (10 секунд)' : 'Снимаешь коньки… (10 секунд)', '#5ac8ff');
+  }
   function tickSit(dt, moved) {
     const st = pl.sit;
     if (st.area !== area || cave || home || tr) { pl.sit = null; return; }
-    if (moved >= 0) return standUp(moved);
+    if (moved >= 0) { if (st.shoe) ui.toast('Переобуться не успел', '#c24470'); return standUp(moved); }
+    if (st.shoe) {
+      st.shoe.t += dt;
+      if (Math.floor(st.shoe.t * 3) !== Math.floor((st.shoe.t - dt) * 3)) CV.sfx('click'); // шнурки
+      if (st.shoe.t >= SHOE_T) {
+        const s = CV.state; s.onSkates = st.shoe.on; st.shoe = null; CV.save(); CV.sfx('ok');
+        ui.toast(s.onSkates ? 'Коньки надеты! Можно выходить на лёд' : 'Снова в ботинках', '#5ac8ff');
+      }
+    }
     st.t += dt;
     if (st.t >= 4) { // отдых: +1 энергии каждые 4 секунды, пока энергии меньше 60
       st.t = 0; const s = CV.state;
@@ -806,7 +836,7 @@
 
   /* ---------- «Медеу» вне зимы: стритбол ---------- */
   // те же ребята, только без зимних шапок и в кроссовках; у одного кепка
-  const BALLERS = SKATERS.map((k, i) => ({ id: 'baller' + (i + 1), pal: Object.assign({}, k.pal, i === 1 ? { hat: 'cap', hatC: '#2f6fd6', hatL: '#5a90ea', hatD: '#2353a8' } : { hat: undefined }) }));
+  const BALLERS = SKATERS.map((k, i) => ({ id: 'baller' + (i + 1), pal: Object.assign({}, k.pal, i === 1 ? { hat: 'cap', hatC: '#2f6fd6', hatL: '#5a90ea', hatD: '#2353a8', skates: false } : { hat: undefined, skates: false }) }));
   const court = { kids: null, ball: { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0 }, holder: 0, hoop: 0, phase: 'loose', t: 0 };
   const courtOn = () => { const m = CV.state.minutes / 60; return !CV.frozen() && m >= 10 && m <= 21 && !CV.life.rain(); };
   function courtTick(dt) {
@@ -954,9 +984,12 @@
       } else pl.vx = pl.vy = 0;
       pl.moving = L > 0.05 || (ice && (pl.vx || pl.vy));
       if (pl.moving) {
-        const sp = 74 * Math.min(1, L) / (L || 1);
+        const slow = s.onSkates && !ice && !cave && !home; // в коньках по земле — медленно
+        if (slow && L > 0.05 && !s.skateWalkHint) { s.skateWalkHint = 1; ui.toast('В коньках по земле идёшь медленно. Переобуться можно на лавочке', '#5ac8ff'); }
+        const sp = 74 * (slow ? 0.55 : 1) * Math.min(1, L) / (L || 1);
         const mx = ice ? pl.vx * dt : dx * sp * dt, my = ice ? pl.vy * dt : dy * sp * dt;
-        const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+        const box0 = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+        const box = (x, y) => box0(x, y) || (!s.onSkates && rinkAt(x, y) && !rinkAt(pl.x, pl.y) && rinkGate());
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
         const bl = cave || home ? [] : area ? (area.walkers || []).filter(present).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present), CV.holiday() ? [CV.fest.spot()] : []);
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
@@ -1046,7 +1079,21 @@
   /* ---------- отрисовка мира ---------- */
   const shadow = (x, y, w) => { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(Math.round(x), Math.round(y), w, w * 0.38, 0, 0, 7); lx.fill(); };
   // yo — подпрыгнул (отрицательное) или присел (положительное): при приседании спрайт сжимается, ноги остаются на земле
+  // одежда по сезону (дома — домашняя): готовые наряды кешируются прямо на наборе кадров
+  function dress(fr, skates) {
+    if (!fr || !fr.pal || fr.pal.dressed || home) return fr;
+    const se = CV.season().id;
+    if (se === 'spring' && !skates) return fr;
+    const key = '_w' + se + (skates ? 'S' : '');
+    return fr[key] || (fr[key] = CV.makeCharacter(CV.wardrobe(fr.pal, se, skates)));
+  }
+  const heroFrames = () => dress(CV.chars.player, !!CV.state.onSkates);
+  function rinkGate() { // без коньков на каток не пускают
+    if (!(pl.gateT > time)) { pl.gateT = time + 3; ui.toast('На лёд — только в коньках. Переобуйся на лавочке у катка', '#5ac8ff'); }
+    return true;
+  }
   function drawChar(frames, x, y, dir, moving, anim, yo) {
+    frames = dress(frames);
     const f = moving ? [1, 0, 2, 0][Math.floor(anim) % 4] : 0, img = frames[dir][f];
     yo = Math.round(yo || 0);
     shadow(x - cam.x, y - cam.y, yo < 0 ? 6 + yo / 3 : 6);
@@ -1072,8 +1119,16 @@
     const a = pl.act, dz = pl.dizzy > 0;
     if (a && a.k === 'sleep') return drawSleep(a);
     if (pl.sit) { // сидит на лавочке
-      const img = CV.chars.player.sit, X = Math.round(pl.x - 9 - cam.x), Y = Math.round(pl.y - 26 - cam.y); // таз на сиденье, ноги свисают
+      const img = heroFrames().sit, X = Math.round(pl.x - 9 - cam.x), Y = Math.round(pl.y - 26 - cam.y); // таз на сиденье, ноги свисают
       lx.drawImage(img, X, Y); occlude(img, X, Y);
+      const sh = pl.sit.shoe;
+      if (sh) { // переобувается: полоска над головой и руки к ботинкам
+        const k = Math.min(1, sh.t / SHOE_T), bx = X - 1, by = Y - 6;
+        lx.fillStyle = P.ol; lx.fillRect(bx, by, 20, 4);
+        lx.fillStyle = '#3a3346'; lx.fillRect(bx + 1, by + 1, 18, 2);
+        lx.fillStyle = '#5ac8ff'; lx.fillRect(bx + 1, by + 1, Math.round(18 * k), 2);
+        if (Math.floor(time * 4) % 2) { lx.fillStyle = '#f4f4f4'; lx.fillRect(X + 6, Y + 23, 2, 1); lx.fillRect(X + 11, Y + 23, 2, 1); } // шнурки мелькают
+      }
       return;
     }
     let dir = dz && pl.dizzy > 0.7 ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : pl.dir, yo = 0;
@@ -1088,7 +1143,7 @@
     if (a && a.k === 'water' && pl.dir === 3) drawActTool(a, p);
     const stick = !a && area && area.rink && CV.frozen() && CV.rink.inside(area.rink, pl.x, pl.y); // на хоккейной площадке у героя клюшка
     if (stick && dir === 3) drawStick(pl.x, pl.y + yo, 3);
-    drawChar(CV.chars.player, pl.x, pl.y, dir, pl.moving, pl.anim, yo);
+    drawChar(heroFrames(), pl.x, pl.y, dir, pl.moving, pl.anim, yo);
     if (stick && dir !== 3) drawStick(pl.x, pl.y + Math.min(0, yo), dir);
     if (!a && !pl.swing && yo === 0 && !stick) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving });
     if (a && !(a.k === 'water' && pl.dir === 3)) drawActTool(a, p, yo);
@@ -1146,7 +1201,7 @@
       lx.drawImage(img, 0, 0, img.width, 11, 17 - cam.x, 30 - cam.y, img.width, 11);
       lx.fillStyle = P.orange; lx.fillRect(11 - cam.x, 41 - cam.y, 30, 3); lx.fillStyle = P.orangeL; lx.fillRect(11 - cam.x, 41 - cam.y, 30, 1);
       lx.fillStyle = P.ol; lx.fillRect(11 - cam.x, 40 - cam.y, 30, 1);
-    } else drawChar(CV.chars.player, pl.x, pl.y, 0, false, 0);
+    } else drawChar(heroFrames(), pl.x, pl.y, 0, false, 0);
     const bx = home ? 34 : pl.x + 4, by = home ? 28 : pl.y - 26;
     for (let i = 0; i < 3; i++) {
       const t = p * 1.6 - i * 0.35;
@@ -1249,7 +1304,7 @@
           lx.drawImage(CV.spr.kioskBack, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
           occlude(CV.spr.kioskBack, o.x - cam.x, o.y - cam.y);
           const near = Math.hypot(pl.x - W.kiosk.x, pl.y - W.kiosk.y) < 50;
-          const fr = near && Math.floor(time * 3) % 6 < 3 ? CV.chars.trader.wave[Math.floor(time * 6) % 2] : CV.chars.trader[0][0];
+          const fr = near && Math.floor(time * 3) % 6 < 3 ? dress(CV.chars.trader).wave[Math.floor(time * 6) % 2] : dress(CV.chars.trader)[0][0];
           lx.drawImage(fr, Math.round(o.x + 19 - cam.x), Math.round(o.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
         }
         const oimg = o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
@@ -1572,7 +1627,7 @@
       else if (o.stall) { // прилавок: задняя стенка, продавец, передняя часть
         const st = o.stall;
         lx.drawImage(st.back, Math.round(st.x - cam.x), Math.round(st.y - cam.y));
-        const fr = CV.chars[st.seller][Math.floor(time * 0.7) % 5 === 0 ? 1 : 0][0];
+        const fr = dress(CV.chars[st.seller])[Math.floor(time * 0.7) % 5 === 0 ? 1 : 0][0];
         lx.drawImage(fr, Math.round(st.x + 19 - cam.x), Math.round(st.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
         lx.drawImage(st.front, Math.round(st.x - cam.x), Math.round(st.y - cam.y));
         occlude(st.front, st.x - cam.x, st.y - cam.y);

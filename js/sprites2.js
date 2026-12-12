@@ -42,12 +42,12 @@
     guest3: { hair: '#6a3a1e', hairL: '#84502c', hairD: '#4a2612', shirt: '#5c6bc0', shirtD: '#3f4da0', shirtL: '#8090d8', pants: '#2e2e3a', boots: '#1e1410', hat: 'beanie', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020' },
   };
   // зимние вратари городской хоккейной команды: белые маски
-  PALS.cit7 = Object.assign({}, PALS.cit5, { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#b83030', shirtD: '#861c1c', shirtL: '#d85050', hat: 'hockey', hatC: '#f4f4f4', hatL: '#ffffff', hatD: '#c9d0da' });
-  PALS.cit8 = Object.assign({}, PALS.cit6, { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: '#1b72b8', shirtD: '#13568c', shirtL: '#3f92d8', hat: 'hockey', hatC: '#f4f4f4', hatL: '#ffffff', hatD: '#c9d0da' });
+  PALS.cit7 = Object.assign({}, PALS.cit5, { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#b83030', shirtD: '#861c1c', shirtL: '#d85050', hat: 'hockey', hatC: '#f4f4f4', hatL: '#ffffff', hatD: '#c9d0da', skates: true, boots: '#f4f4f4' });
+  PALS.cit8 = Object.assign({}, PALS.cit6, { hair: '#3a2416', hairL: '#53351f', hairD: '#24150b', shirt: '#1b72b8', shirtD: '#13568c', shirtL: '#3f92d8', hat: 'hockey', hatC: '#f4f4f4', hatL: '#ffffff', hatD: '#c9d0da', skates: true, boots: '#f4f4f4' });
   for (const k in PALS) { CV.PALS[k] = PALS[k]; CV.chars[k] = CV.makeCharacter(PALS[k]); }
   // зимой футболисты играют в хоккей — в шлемах цвета команды
-  CV.chars.cit5_hk = CV.makeCharacter(Object.assign({}, PALS.cit5, { hat: 'hockey', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020' }));
-  CV.chars.cit6_hk = CV.makeCharacter(Object.assign({}, PALS.cit6, { hat: 'hockey', hatC: '#2496ed', hatL: '#5ab4f5', hatD: '#1b72b8' }));
+  CV.chars.cit5_hk = CV.makeCharacter(Object.assign({}, PALS.cit5, { hat: 'hockey', hatC: '#e04040', hatL: '#f06060', hatD: '#a02020', skates: true, boots: '#f4f4f4' }));
+  CV.chars.cit6_hk = CV.makeCharacter(Object.assign({}, PALS.cit6, { hat: 'hockey', hatC: '#2496ed', hatL: '#5ab4f5', hatD: '#1b72b8', skates: true, boots: '#f4f4f4' }));
 
   /* ---------- здания города ---------- */
   CV.spr.reviewHouse = makeHouse({ roof: '#9b5de5', roofL: '#b98af0', roofD: '#7a3fc4', sign: CV.icons.chat });

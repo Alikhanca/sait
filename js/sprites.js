@@ -667,18 +667,20 @@
     if (dir === 0 || dir === 3) {
       // ноги
       r(4, 18, 8, 2, p.pants);
-      const lL = step === 1 ? 1 : 2, lR = step === -1 ? 1 : 2;
-      r(4, 20, 3, lL, p.pants); r(9, 20, 3, lR, p.pants);
+      const lL = step === 1 ? 1 : 2, lR = step === -1 ? 1 : 2, leg = p.shorts ? P.skin : p.pants; // летом шорты
+      r(4, 20, 3, lL, leg); r(9, 20, 3, lR, leg);
       r(4, 20 + lL, 3, 2, p.boots); r(9, 20 + lR, 3, 2, p.boots);
+      if (p.skates) { r(4, 22 + lL, 3, 1, BLADE); r(9, 22 + lR, 3, 1, BLADE); }
       // тело
       r(4, 13, 8, 6, p.shirt); r(4, 17, 8, 1, p.shirtD); r(4, 13, 1, 5, p.shirtL || p.shirt);
       const aL = step === 1 ? -1 : step === -1 ? 1 : 0;
-      r(2, 14 + aL, 2, 2, p.shirt); r(2, 16 + aL, 2, 2, P.skin);
+      const sl = p.short ? 1 : 2, hand = p.mitts || P.skin; // короткий рукав летом, варежки зимой
+      r(2, 14 + aL, 2, sl, p.shirt); r(2, 14 + sl + aL, 2, 4 - sl, P.skin); r(2, 16 + aL, 2, 2, hand);
       if (wave) { // рука поднята и машет
         r(12, 13, 3, 2, p.shirt); r(14, 10, 2, 3, p.shirt);
         if (wave === 1) { r(14, 7, 2, 3, P.skin); r(13, 7, 1, 1, P.skin); }
         else { r(15, 7, 2, 3, P.skin); r(17, 8, 1, 1, P.skin); }
-      } else { r(12, 14 - aL, 2, 2, p.shirt); r(12, 16 - aL, 2, 2, P.skin); }
+      } else { r(12, 14 - aL, 2, sl, p.shirt); r(12, 14 + sl - aL, 2, 4 - sl, P.skin); r(12, 16 - aL, 2, 2, hand); }
       // голова
       if (dir === 0) {
         r(3, 4, 10, 9, P.skin);
@@ -695,17 +697,20 @@
         r(5, 12, 6, 1, P.skinD);
       }
     } else { // в профиль, смотрит влево
+      const leg = p.shorts ? P.skin : p.pants;
       if (step === 0) {
-        r(5, 18, 6, 2, p.pants); r(6, 20, 4, 2, p.pants); r(5, 22, 5, 2, p.boots);
+        r(5, 18, 6, 2, p.pants); r(6, 20, 4, 2, leg); r(5, 22, 5, 2, p.boots);
+        if (p.skates) r(4, 24, 7, 1, BLADE);
       } else {
         r(5, 18, 6, 2, p.pants);
         const a = step === 1;
-        r(a ? 4 : 5, 20, 2, 2, p.pants); r(a ? 9 : 8, 20, 2, 2, p.pants);
+        r(a ? 4 : 5, 20, 2, 2, leg); r(a ? 9 : 8, 20, 2, 2, leg);
         r(a ? 3 : 4, 22, 3, 2, p.boots); r(a ? 9 : 8, 22, 3, 2, p.boots);
+        if (p.skates) { r(a ? 2 : 3, 24, 4, 1, BLADE); r(a ? 9 : 8, 24, 4, 1, BLADE); }
       }
       r(5, 13, 6, 6, p.shirt); r(5, 17, 6, 1, p.shirtD);
       const ax = step === 1 ? 6 : step === -1 ? 8 : 7;
-      r(ax, 14, 2, 2, p.shirtD); r(ax, 16, 2, 2, P.skin);
+      r(ax, 14, 2, p.short ? 1 : 2, p.shirtD); if (p.short) r(ax, 15, 2, 1, P.skin); r(ax, 16, 2, 2, p.mitts || P.skin);
       r(3, 3, 10, 10, P.skin);
       r(3, 1, 11, 4, p.hair); r(8, 4, 6, p.long ? 10 : 6, p.hair); r(4, 1, 9, 1, p.hairL || p.hair);
       r(3, 5, 2, 1, p.hair);
@@ -716,8 +721,15 @@
       if (dir === 0) { r(3, 10, 10, 3, p.beard); r(6, 10, 4, 1, '#c47a5a'); }
       else if (dir !== 3) { r(3, 9, 6, 4, p.beard); r(3, 10, 2, 1, '#c47a5a'); }
     }
+    if (p.scarf) { // шарф: осенью и зимой
+      const S = p.scarf, SD = p.scarfD || S;
+      if (dir === 0) { r(3, 12, 10, 2, S); r(3, 13, 10, 1, SD); r(9, 14, 2, 3, S); r(9, 16, 2, 1, SD); }
+      else if (dir === 3) { r(3, 12, 10, 2, S); r(3, 13, 10, 1, SD); }
+      else { r(4, 12, 8, 2, S); r(4, 13, 8, 1, SD); r(9, 14, 2, 3, S); r(9, 16, 2, 1, SD); }
+    }
     if (p.hat) hat(r, dir === 3 ? 3 : dir === 0 ? 0 : 1, p);
   }
+  const BLADE = '#b8c4d0'; // лезвие конька
   /* головные уборы жителей: по ним сразу видно профессию */
   function hat(r, v, p) {
     const side = v === 1;
@@ -788,11 +800,32 @@
       const [c, x] = mk(18, 26); drawChar(x, 0, 0, p);
       x.clearRect(0, 20, 18, 6);
       R(x, 5, 20, 8, 1, p.pants); R(x, 5, 20, 3, 1, p.pantsL || p.pants);
-      R(x, 5, 21, 3, 1, p.pants); R(x, 10, 21, 3, 1, p.pants); R(x, 5, 22, 3, 1, p.boots); R(x, 10, 22, 3, 1, p.boots);
-      R(x, 4, 18, 2, 2, P.skin); R(x, 12, 18, 2, 2, P.skin);
+      const leg = p.shorts ? P.skin : p.pants;
+      R(x, 5, 21, 3, 1, leg); R(x, 10, 21, 3, 1, leg); R(x, 5, 22, 3, 1, p.boots); R(x, 10, 22, 3, 1, p.boots);
+      if (p.skates) { R(x, 5, 23, 3, 1, BLADE); R(x, 10, 23, 3, 1, BLADE); }
+      R(x, 4, 18, 2, 2, p.mitts || P.skin); R(x, 12, 18, 2, 2, p.mitts || P.skin);
       frames.sit = outline(c);
     }
+    frames.pal = p;
     return frames;
+  };
+  /* одежда по сезону: весной — обычная, летом — футболка и шорты, осенью — шарф, зимой — шапка, шарф, варежки и тёплые ботинки.
+     skates — вместо обуви коньки. Профессиональные головные уборы (каска, колпак, кепка…) остаются */
+  const SCARVES = [['#d9483b', '#a8352b'], ['#f2c94c', '#c99a1a'], ['#2f6fd6', '#2353a8'], ['#4caf50', '#3a8a3e'], ['#e8628f', '#c94473'], ['#7a5ac8', '#5a3ea0'], ['#f4f4f4', '#c9d0da']];
+  CV.wardrobe = function (p, se, skates) {
+    const q = Object.assign({}, p, { dressed: true });
+    let h = 0; for (const ch of (p.hair || '') + (p.shirt || '') + (p.pants || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    let k = h % SCARVES.length; if (SCARVES[k][0] === p.shirt || SCARVES[k][0] === p.hatC) k = (k + 1) % SCARVES.length;
+    const [sc, scD] = SCARVES[k];
+    if (se === 'summer') { q.short = true; q.shorts = true; q.boots = '#e8e2d6'; } // футболка, шорты и светлые кеды
+    if (se === 'autumn' || se === 'winter') { q.scarf = sc; q.scarfD = scD; }
+    if (se === 'winter') {
+      q.mitts = sc;
+      if (!p.hat || p.hat === 'straw') { const [hc, hd] = SCARVES[(k + 3) % SCARVES.length]; Object.assign(q, { hat: 'beanie', hatC: hc, hatL: hc, hatD: hd }); }
+      if (!p.skates) q.boots = '#4a3a34'; // валенки-ботинки
+    }
+    if (skates) { q.skates = true; q.boots = '#f4f4f4'; }
+    return q;
   };
   CV.PALS = {
     player: { hair: '#7a4521', hairL: '#93582c', hairD: '#5a3016', shirt: P.orange, shirtD: P.orangeD, shirtL: P.orangeL, pants: '#3f63b8', boots: '#5a3319' },
