@@ -644,3 +644,26 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .furn li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
 .furn .owned { color: #2f8a4a; font-size: 10px; white-space: nowrap; }
 .furn button { white-space: nowrap; }
+/* мини-игры третьего этапа */
+.g3-work .btn.right { background: #9fe07a; }
+.g3-work .btn.wrong { background: #f2a3a3; }
+.g3-code { padding: 8px 0; }
+.g3-l { padding: 3px 14px; color: #e6edf3; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 15px; white-space: pre; }
+.g3-l.mk { color: #ff8f8f; } .g3-l.us { background: rgba(80,140,255,.22); } .g3-l.them { background: rgba(255,180,60,.22); } .g3-l.ok { background: rgba(80,200,110,.25); }
+.g3-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.g3-two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
+.g3-cap { font-size: 10px; margin: 0 0 6px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g3-empty { display: flex; align-items: center; justify-content: center; color: #b9a98a; font-size: 28px; }
+.g3-page { height: 96px; background: #fff; border: 3px solid #3b2a1a; border-radius: 8px; padding: 6px; gap: 6px; box-sizing: border-box; }
+.g3-page i { display: block; width: 46px; height: 20px; border-radius: 4px; border: 2px solid rgba(0,0,0,.25); box-sizing: border-box; }
+.g3-css { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
+.g3-c { display: block; text-align: left; white-space: normal; font-size: 13px; line-height: 1.4; padding: 8px 10px; }
+.g3-c code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.g3-chart { display: flex; align-items: flex-end; gap: 6px; height: 200px; padding: 8px; background: #fffaf0; border: 3px solid #3b2a1a; border-radius: 10px; }
+.g3-bar { all: unset; flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: pointer; gap: 3px; border-radius: 6px; }
+.g3-bar i { display: block; width: 70%; background: #4a8fd8; border-radius: 4px 4px 0 0; border: 2px solid #2b4f7a; box-sizing: border-box; }
+.g3-bar b { font-size: 11px; opacity: .6; } .g3-v { font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.g3-bar:hover i, .g3-bar:focus-visible i { background: #6fb0f0; }
+.g3-bar.wrong i { background: #e88; border-color: #a33; } .g3-bar.right i { background: #50c86e; border-color: #2d7536; }
+.g3-bar:disabled { cursor: default; }
+@media (max-width: 640px) { .g3-css { grid-template-columns: 1fr; } .g3-v { font-size: 9px; } .g3-chart { gap: 3px; } }
