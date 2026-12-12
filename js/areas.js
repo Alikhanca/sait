@@ -79,9 +79,11 @@
       add({ img: CV.spr.containers, x: 53 * T + 4, y: 16 * T + 12, sy: 18 * T + 14, kind: 'deco' }); solid(53 * T + 6, 17 * T + 14, 48, 16);
       add({ img: CV.spr.containers, x: 57 * T, y: 17 * T + 6, sy: 19 * T + 8, kind: 'deco' }); solid(57 * T + 2, 18 * T + 8, 48, 16);
       // жилые дома горожан
+      // в первых четырёх живут Алия, Дана, Руслан и аким: свет там горит, когда хозяин вернулся с работы
+      const OWNERS = ['aliya', 'dana', 'ruslan', 'akim'];
       const hut = (hx, hy, i) => {
         const x = hx * T, y = hy * T;
-        add({ img: CV.spr.cityHuts[i % CV.spr.cityHuts.length], x, y, sy: y + 60, kind: 'bld', hut: true });
+        add({ img: CV.spr.cityHuts[i % CV.spr.cityHuts.length], x, y, sy: y + 60, kind: 'bld', hut: true, owner: OWNERS[i] });
         solid(x + 4, y + 34, 56, 25);
       };
       [[19, 16], [24, 16], [62, 16], [66, 16]].forEach(([x, y], i) => hut(x, y, i));
@@ -272,16 +274,20 @@
     // точки интереса текущей карты (для подсказки «E — …»)
     targets(A, pl) {
       const L = [];
-      for (const n of A.npcs) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить: ' + n.name.split(' ').pop(), npc: n, act: () => {
+      for (const n of A.npcs) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить: ' + n.name.split(' ').pop(), npc: n, act: () => {
         n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
         CV.state.talked[n.id] = true; n.talk(n);
       } });
       if (A.id === 'city') {
         const B = A.buildings;
-        L.push({ x: B.review.door.x, y: B.review.door.y, r: 18, label: 'Ревью-офис: читать PR', act: () => CV.mini.review() });
-        L.push({ x: B.cafe.door.x, y: B.cafe.door.y, r: 18, label: 'Кафе: угадай вывод', act: () => CV.mini.guess() });
-        L.push({ x: B.docker.door.x, y: B.docker.door.y, r: 18, label: 'Склад: собрать Dockerfile', act: () => CV.mini.docker() });
-        L.push({ x: B.townhall.door.x, y: B.townhall.door.y, r: 18, label: 'Ратуша: к акиму', act: () => akim(A.npcs.find(n => n.id === 'akim')) });
+        // после смены двери закрыты: свет погас — внутри никого
+        const door = (key, label, fn, name) => CV.workLit(key)
+          ? L.push({ x: B[key].door.x, y: B[key].door.y, r: 18, label, act: fn })
+          : L.push({ x: B[key].door.x, y: B[key].door.y, r: 18, label: name + ': закрыто до утра', act: () => ui.toast(name + ' открывается в 7:00. Приходи завтра!', P.yellowD) });
+        door('review', 'Ревью-офис: читать PR', () => CV.mini.review(), 'Ревью-офис');
+        door('cafe', 'Кафе: угадай вывод', () => CV.mini.guess(), 'Кафе');
+        door('docker', 'Склад: собрать Dockerfile', () => CV.mini.docker(), 'Склад');
+        door('townhall', 'Ратуша: к акиму', () => akim(A.npcs.find(n => n.id === 'akim')), 'Ратуша');
         L.push({ x: A.fair.x, y: A.fair.y + 2, r: 18, label: 'Ярмарка кристаллов', act: fair });
         L.push({ x: A.market.fruit.x, y: A.market.fruit.y + 2, r: 18, label: 'Рынок: фрукты', act: () => market('fruit') });
         L.push({ x: A.market.samsa.x, y: A.market.samsa.y + 2, r: 18, label: 'Рынок: самса', act: () => market('samsa') });

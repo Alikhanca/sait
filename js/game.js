@@ -84,8 +84,9 @@
   setupWorkers(NPCS, W.blocked);
   CV.village.bodies = NPCS;
   // кто мешает пройти NPC на текущей карте
-  const villageBodies = () => [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS];
-  const areaBodies = A => [pl, ...(A.walkers || []), ...A.npcs];
+  const present = n => !n.inside; // ушёл домой — его не видно, сквозь него можно пройти
+  const villageBodies = () => [pl, ...CV.village.list.filter(v => !v.inside), ...NPCS.filter(present)];
+  const areaBodies = A => [pl, ...(A.walkers || []), ...A.npcs.filter(present)];
   // рабочие здания: вечером свет горит, пока там идёт смена; после смены в окнах темно — там никто не живёт
   const WORKPLACE = { library: 'aidar', mine: 'erlan', workshop: 'asel', qalab: 'daniyar', office: 'aigerim', bakery: 'bake', review: 'aliya', cafe: 'dana', docker: 'ruslan', townhall: 'akim' };
   function workLit(key) {
@@ -102,6 +103,12 @@
     n.moving = false;
     const night = offWork(n);
     if (night !== n.wasOff) { n.wasOff = night; n.t = 0; } // смена началась или кончилась — сразу идёт куда нужно
+    n.vis = Math.max(0, Math.min(1, (n.vis == null ? 1 : n.vis) + (n.inside ? -2 : 2) * dt)); // плавно уходит и появляется
+    if (n.inside) { // дома; утром выходит на своё место
+      if (night) return;
+      n.inside = false; n.vis = 0; n.x = n.pts[0].x; n.y = n.pts[0].y; n.pi = 0; n.goal = null; n.act = n.job.act; n.dir = n.job.face; n.t = 4 + Math.random() * 4;
+      return;
+    }
     const d = here ? Math.hypot(pl.x - n.x, pl.y - n.y) : 999; // игрок на другой карте — не отвлекает
     if (d < 40) { // подошёл игрок — отвлекается и смотрит на него
       n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
@@ -123,7 +130,10 @@
     if (n.t > 0) return;
     // вечером все, кроме капитана со звёздами, возвращаются к своему дому
     const next = night ? 0 : n.pts.length > 1 ? (n.pi + 1 + Math.floor(Math.random() * (n.pts.length - 1))) % n.pts.length : 0;
-    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) { n.t = 5; n.act = night ? '' : n.job.act; return; }
+    if (next === n.pi && Math.hypot(n.x - n.pts[next].x, n.y - n.pts[next].y) < 1) {
+      if (night && !n.busy) { n.inside = true; n.act = ''; return; } // постоял у работы после смены — и домой
+      n.t = 5; n.act = night ? '' : n.job.act; return;
+    }
     n.pi = next; n.goal = n.pts[next]; n.act = '';
   }
 
@@ -230,7 +240,7 @@
     if (s.git) L.push({ x: W.boat.x, y: W.boat.y - 18, r: 16, label: 'Плыть на остров хакатона', act: () => enterArea('island') });
     L.push({ x: W.pierSign.x, y: W.pierSign.y, r: 14, label: 'Git-причал', act: () => CV.git.talk() });
     L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
-    for (const n of NPCS) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
+    for (const n of NPCS) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
     for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: 'Говорить: ' + v.name, act: () => CV.village.talk(v), npc: v });
     for (const h of Object.values(W.huts)) L.push({ x: h.door.x, y: h.door.y - 2, r: 13, label: 'Постучать', act: () => CV.village.knock(h.id) });
     const B = W.buildings;
@@ -575,7 +585,7 @@
     x.strokeStyle = P.orange; x.lineWidth = 2; x.strokeRect(6 * k, 20 * k, 10 * k, 7 * k);
     const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
     if (!s.secret && CV.bonus().qa + CV.bonus().sql > 0) dot(W.secret.x, W.secret.y, '#ffffff', 2);
-    for (const n of NPCS) if (!s.talked[n.id]) dot(n.x, n.y - 8, P.yellow, 2);
+    for (const n of NPCS) if (!s.talked[n.id] && !n.inside) dot(n.x, n.y - 8, P.yellow, 2);
     dot(W.cave.x, W.cave.y - 16, '#b07a4a', 4); dot(W.kiosk.x, W.kiosk.y - 10, P.yellowD, 3);
     for (const h of Object.values(W.huts)) { x.fillStyle = P.ol; x.fillRect(h.x / T * k + 1, h.y / T * k + 6, 14, 11); x.fillStyle = CV.HUTS[h.id].roof; x.fillRect(h.x / T * k + 2, h.y / T * k + 7, 12, 9); }
     for (const v of CV.village.list) if (!v.inside) dot(v.x, v.y - 6, CV.PALS[v.id].shirt, 2);
@@ -599,7 +609,7 @@
     x.drawImage(A.groundCanvas, 0, 0, c.width, c.height);
     for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
     const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
-    for (const n of A.npcs) dot(n.x, n.y - 8, CV.PALS[n.id].shirt, 3);
+    for (const n of A.npcs) if (!n.inside) dot(n.x, n.y - 8, CV.PALS[n.id].shirt, 3);
     if (A.walkers) for (const w of A.walkers) dot(w.x, w.y - 8, CV.PALS[w.id].shirt, 2);
     let blink = true;
     const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 4); blink = !blink; };
@@ -752,7 +762,7 @@
         const mx = dx * sp * dt, my = dy * sp * dt;
         const box = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
         // хитбоксы прохожих и жителей: сквозь них не пройти, но если уже касаешься — можно отойти
-        const bl = cave || home ? [] : area ? (area.walkers || []).concat(area.npcs) : CV.village.list.filter(v => !v.inside).concat(NPCS);
+        const bl = cave || home ? [] : area ? (area.walkers || []).concat(area.npcs.filter(present)) : CV.village.list.filter(v => !v.inside).concat(NPCS.filter(present));
         const bump = (nx, ny) => bl.some(b => CV.bodyBlocks(pl.x, pl.y, nx, ny, b));
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx;
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my;
@@ -968,7 +978,7 @@
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
     }
-    for (const n of NPCS) list.push({ sy: n.y, npc: n });
+    for (const n of NPCS) if (n.vis !== 0) list.push({ sy: n.y, npc: n });
     for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
     if (W.orePile && W.orePile.n > 0) list.push({ sy: W.orePile.y, ore: true });
     list.push({ sy: pl.y, player: true });
@@ -981,6 +991,7 @@
       else if (o.ore) drawOre();
       else if (o.npc) {
         const n = o.npc;
+        lx.globalAlpha = n.vis == null ? 1 : n.vis;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
         if (!n.moving && !n.busy) drawMentorJob(n);
         const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
@@ -989,6 +1000,7 @@
           lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
           lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
         }
+        lx.globalAlpha = 1;
       } else {
         const tg = o.kind === 'tree' ? CV.village.treeGrow(o) : -1;
         if (o.shadow && tg < 0 && !o.fall) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
@@ -1042,7 +1054,7 @@
     const b = A.ball, f = A.field;
     // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
     const blockW = (w, nx, ny) => {
-      for (const o of [pl, ...A.walkers, ...A.npcs]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
+      for (const o of [pl, ...A.walkers, ...A.npcs.filter(present)]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
       return null;
     };
     const freeAt = (w, nx, ny) => !A.blocked(nx - 5, ny - 4, nx + 5, ny + 1) && !blockW(w, nx, ny);
@@ -1163,7 +1175,7 @@
       list.push(o);
     }
     for (const st of A.stalls) list.push({ sy: st.sy, stall: st });
-    for (const n of A.npcs) list.push({ sy: n.y, anpc: n });
+    for (const n of A.npcs) if (n.vis !== 0) list.push({ sy: n.y, anpc: n });
     if (A.walkers) for (const w of A.walkers) list.push({ sy: w.y, walker: w });
     if (A.ball) list.push({ sy: A.ball.y, ball: A.ball });
     list.push({ sy: pl.y, player: true });
@@ -1174,8 +1186,10 @@
       else if (o.pet) drawPet();
       else if (o.anpc) {
         const n = o.anpc;
+        lx.globalAlpha = n.vis == null ? 1 : n.vis;
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
         if (!n.moving && !n.busy) drawMentorJob(n);
+        lx.globalAlpha = 1;
       }
       else if (o.walker) drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim);
       else if (o.ball) { // мяч: тень на земле, сам мяч подпрыгивает
@@ -1198,7 +1212,7 @@
         const oimg = o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
         const bob = o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0;
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
-        if (glowOn && o.kind === 'bld' && (o.hut || workLit(o.bld && o.bld.key))) {
+        if (glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) : workLit(o.bld && o.bld.key))) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           // у домиков горожан окна свои (как у домиков на улице долины), у больших зданий — свои
           const WIN = o.hut ? [[11, 42, 10, 8], [43, 42, 10, 8]] : [[19, 57, 12, 10], [65, 57, 12, 10]];
