@@ -1353,6 +1353,8 @@
     lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const seNow = CV.season().id;
     lx.drawImage(seNow === 'winter' ? icy(seasonal(W.groundCanvas, seNow, true), W.pondTiles) : seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
+    const rdV = roadDecor('valley', W.tileAt, CV.MW, CV.MH, seNow, CV.life.rain(), beachTile, W.plaza);
+    if (rdV) { lx.drawImage(rdV.img, -cam.x, -cam.y); puddleRipples(rdV); }
     // «Медеу»: зимой каток, в остальные сезоны — стритбольная площадка
     lx.drawImage(W.medeuImg[seNow === 'winter' ? 'winter' : 'warm'], W.medeu.x - 4 - cam.x, W.medeu.y - 4 - cam.y);
     W.medeuLabel.text = seNow === 'winter' ? 'Каток «Медеу»' : '«Медеу» · стритбол';
@@ -1693,6 +1695,8 @@
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
     lx.drawImage(iced ? icy(seasonal(A.groundCanvas, seNow, true), A.waterTiles) : seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
+    const rdA = A.id === 'city' && roadDecor('city', A.get, A.MW, A.MH, seNow, CV.life.rain());
+    if (rdA) { lx.drawImage(rdA.img, -cam.x, -cam.y); puddleRipples(rdA); }
     const rinkOn = A.rink && seNow === 'winter';
     if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит под хоккей
     if (A.skate && seNow === 'winter') lx.drawImage(A.skateImg, A.skate.x - 4 - cam.x, A.skate.y - 4 - cam.y); // городской каток
@@ -2379,6 +2383,116 @@
     if (se === 'summer') return img;
     let m = seasonCache.get(img); if (!m) seasonCache.set(img, m = {});
     return m[se] || (m[se] = CV.gfx.seasonize(img, se, ground));
+  }
+  /* ---------- дороги по сезонам: зимой снег, осенью листва, весной тающий снег и лужи, в дождь — лужи с кругами ---------- */
+  const roadCache = new Map();
+  const hsh = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vnoise = (x, y, c, k) => {
+    const ix = Math.floor(x / c), iy = Math.floor(y / c); let fx = x / c - ix, fy = y / c - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    const a = hsh(ix, iy, k), b = hsh(ix + 1, iy, k), cc = hsh(ix, iy + 1, k), d = hsh(ix + 1, iy + 1, k);
+    return a + (b - a) * fx + (cc - a) * fy + (a - b - cc + d) * fx * fy;
+  };
+  const LEAVES = [[233, 115, 58], [195, 88, 36], [242, 182, 50], [168, 80, 42], [217, 154, 43]];
+  function roadDecor(key, get, MW, MH, se, wet, skip, circ) {
+    if (se === 'summer' && !wet) return null;
+    const ck = key + '|' + se + '|' + (wet ? 1 : 0);
+    const hit = roadCache.get(key); // храним по одному слою на карту: сезон или дождь сменились — рисуем заново
+    if (hit && hit.ck === ck) return hit.out;
+    const { PATH, COBBLE } = CV.TILE, PW = MW * T, PH = MH * T;
+    const c = document.createElement('canvas'); c.width = PW; c.height = PH;
+    const x = c.getContext('2d'), img = x.createImageData(PW, PH), d = img.data;
+    const road = (tx, ty) => { const t = get(tx, ty); return (t === PATH || t === COBBLE) && !(skip && skip(tx, ty)); };
+    const put = (X, Y, r, g, b, a) => { if (X < 0 || Y < 0 || X >= PW || Y >= PH) return; const i = (Y * PW + X) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a; };
+    // круглая площадь нарисована поверх травы: внутри круга — тоже дорога
+    const inC = (X, Y, m) => !!circ && Math.hypot(X + 0.5 - circ.x, Y + 0.5 - circ.y) <= circ.r - m;
+    const roadT = (tx, ty) => road(tx, ty) || inC(tx * T + 8, ty * T + 8, 8);
+    const roadPx = (X, Y) => road(Math.floor(X / T), Math.floor(Y / T)) || inC(X, Y, 2);
+    const mask = new Uint8Array(PW * PH); // 1 — снег, 2 — мокрый край у тающего снега
+    const tiles = [];
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (road(tx, ty) || inC(tx * T + 8, ty * T + 8, -12)) tiles.push([tx, ty]);
+    // снег наметает у обочин и пятнами по дороге; весной от него остаются серые островки
+    if (se === 'winter' || se === 'spring') for (const [tx, ty] of tiles) {
+      const own = road(tx, ty), nL = !roadT(tx - 1, ty), nR = !roadT(tx + 1, ty), nU = !roadT(tx, ty - 1), nD = !roadT(tx, ty + 1);
+      for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) {
+        const X = tx * T + px, Y = ty * T + py;
+        if (!roadPx(X, Y)) continue;
+        let e = 0;
+        if (!own) e = Math.max(0, 1 - (circ.r - Math.hypot(X + 0.5 - circ.x, Y + 0.5 - circ.y)) / 7);
+        else {
+          if (nL) e = Math.max(e, 1 - px / 7); if (nR) e = Math.max(e, 1 - (15 - px) / 7);
+          if (nU) e = Math.max(e, 1 - py / 7); if (nD) e = Math.max(e, 1 - (15 - py) / 7);
+        }
+        const v = (vnoise(X, Y, 9, 1) * 0.65 + vnoise(X, Y, 3, 2) * 0.35) * 0.85 + e * 0.8;
+        if (se === 'winter') { if (v > 0.6) mask[Y * PW + X] = 1; }
+        else if (v > 1.02) mask[Y * PW + X] = 1; else if (v > 0.9) mask[Y * PW + X] = 2;
+      }
+    }
+    const puddles = [];
+    if (se !== 'winter') for (const [tx, ty] of tiles) { // лужи: весной от талого снега, в дождь — везде
+      const h = hsh(tx, ty, 5);
+      if (h > (wet ? 0.2 : 0) + (se === 'spring' ? 0.1 : 0)) continue;
+      const rx = 3 + Math.floor(hsh(tx, ty, 6) * 3), ry = rx > 4 ? 3 : 2;
+      const cx = tx * T + 3 + rx + Math.floor(hsh(tx, ty, 7) * (10 - 2 * rx)), cy = ty * T + 4 + Math.floor(hsh(tx, ty, 8) * 8);
+      puddles.push({ x: cx, y: cy, rx, ry, h });
+      for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
+        const q = (dx / rx) ** 2 + (dy / ry) ** 2, X = cx + dx, Y = cy + dy;
+        if (q > 1 || !roadPx(X, Y) || mask[Y * PW + X] === 1) continue;
+        if (dy === -ry + 1 && Math.abs(dx) <= rx - 3) put(X, Y, 214, 236, 250, 235);     // блик неба
+        else if (q > 0.66) put(X, Y, 92, 136, 176, 225);
+        else put(X, Y, 128, 178, 218, 225);
+      }
+    }
+    for (const [tx, ty] of tiles) for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) {
+      const X = tx * T + px, Y = ty * T + py, m = mask[Y * PW + X];
+      if (!m && !roadPx(X, Y)) continue;
+      if (m === 1) {
+        const below = Y + 1 < PH && mask[(Y + 1) * PW + X] === 1, above = Y > 0 && mask[(Y - 1) * PW + X] === 1;
+        if (se === 'winter') {
+          if (!below) put(X, Y, 196, 212, 230, 255);
+          else if (!above) put(X, Y, 255, 255, 255, 255);
+          else if (hsh(X, Y, 9) < 0.03) put(X, Y, 255, 255, 255, 255);
+          else put(X, Y, 238, 244, 251, 255);
+        } else {
+          if (!below) put(X, Y, 168, 178, 186, 240); else put(X, Y, 222, 229, 235, 240);
+        }
+      } else if (m === 2) put(X, Y, 70, 52, 34, 60);
+      else if (se === 'winter' && hsh(X, Y, 3) < 0.035) put(X, Y, 250, 252, 255, 210); // позёмка
+      else if (se === 'spring' && hsh(X, Y, 4) < 0.006) put(X, Y, 150, 196, 230, 220);  // капли талой воды
+    }
+    if (se === 'autumn') for (const [tx, ty] of tiles) { // опавшие листья, у обочин гуще
+      const edge = !roadT(tx - 1, ty) || !roadT(tx + 1, ty) || !roadT(tx, ty - 1) || !roadT(tx, ty + 1);
+      const n = Math.floor(hsh(tx, ty, 10) * 3) + (edge ? 2 : 0);
+      for (let k = 0; k < n; k++) {
+        const X = tx * T + 1 + Math.floor(hsh(tx, ty, 11 + k) * 13), Y = ty * T + 1 + Math.floor(hsh(tx, ty, 21 + k) * 13);
+        const [r, g, b] = LEAVES[Math.floor(hsh(tx, ty, 31 + k) * LEAVES.length)];
+        const flip = hsh(tx, ty, 41 + k) < 0.5;
+        if (!roadPx(X, Y) || !roadPx(X + 1, Y + 1)) continue;
+        put(X, Y, r, g, b, 255); put(X + 1, Y, r, g, b, 255); put(flip ? X : X + 1, Y + 1, r * 0.78, g * 0.72, b * 0.7, 255);
+        if (k % 2) put(flip ? X + 2 : X - 1, Y - 1, r, g, b, 255);
+      }
+    }
+    x.putImageData(img, 0, 0);
+    const out = { img: c, puddles };
+    roadCache.set(key, { ck, out });
+    return out;
+  }
+  // пляж у моря — песок, а не дорога: на нём ни снега, ни луж
+  function beachTile(tx, ty) {
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = tx + dx, y = ty + dy; if (x >= 0 && y >= 0 && x < CV.MW && y < CV.MH && W.sea[y * CV.MW + x]) return true; }
+    return false;
+  }
+  // дождь: по лужам расходятся круги
+  function puddleRipples(rd) {
+    if (!rd || !rd.puddles.length || !CV.life.rain()) return;
+    for (const p of rd.puddles) {
+      if (p.x - cam.x < -10 || p.x - cam.x > VW + 10 || p.y - cam.y < -10 || p.y - cam.y > VH + 10) continue;
+      for (let j = 0; j < 2; j++) {
+        const ph = (time * 0.8 + p.h * 17 + j * 0.5) % 1, r = 0.8 + ph * (p.rx - 0.8);
+        lx.fillStyle = `rgba(230,244,255,${((1 - ph) * 0.75).toFixed(2)})`;
+        for (let a = 0; a < 8; a++) lx.fillRect(Math.round(p.x + Math.cos(a * 0.785) * r - cam.x), Math.round(p.y + Math.sin(a * 0.785) * r * p.ry / p.rx - cam.y), 1, 1);
+      }
+    }
   }
   function weather(se) {
     if (se === 'summer') return;
