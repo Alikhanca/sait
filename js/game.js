@@ -777,7 +777,8 @@
       // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
       if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 23 * T && pl.x < 27 * T) enterArea('city');
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
-      if (area && area.walkers) cityTick(area, dt);
+      if (area && area.walkers) { cityTick(area, dt); chatter(dt, area.walkers.filter(w => !w.inside && w.side === undefined), area.npcs.filter(present), true); }
+      else if (!area && !cave && !home) chatter(dt, CV.village.list.filter(v => !v.inside).map(v => (v.vil = true, v)), NPCS.filter(present), false);
       s.minutes += dt * 2;
       CV.life.tick();
       // ясный вечер: капитан зовёт смотреть на звёзды (раз за вечер)
@@ -1149,6 +1150,65 @@
         if (Math.hypot(pl.x - b.x, pl.y - b.y) < 160) CV.sfx('coin');
         b.vx = b.vy = 0;
       } else { b.x = side === 0 ? f.x + f.w : f.x; b.vx = -b.vx * 0.6; }
+    }
+  }
+  /* ---------- разговоры: прохожие болтают между собой и здороваются с теми, кто работает ---------- */
+  const sayTo = (o, text, t) => { o.say = text; o.sayT = t || Math.min(4.5, 1.8 + text.length * 0.05); };
+  const first = o => o.name.split(' ').pop();
+  const TALKS = [
+    ['Привет! Как учёба?', 'Потихоньку. Вчера разобрался с промисами!', 'Круто! Я до них ещё не дошла.'],
+    ['Слышал, в кафе новая головоломка?', 'Да! Угадал вывод с первого раза.', 'Везёт! Я ошибся в цикле.'],
+    ['Куда спешишь?', 'На Docker-склад, посылка горит!', 'Беги, не задерживаю!'],
+    ['Видел счёт на стадионе?', 'Красные опять ведут!', 'Синие отыграются, вот увидишь.'],
+    ['Ты на хакатон пойдёшь?', 'Конечно! Уже собрал команду.', 'Возьмите меня тестировщиком!'],
+    ['Какой у тебя любимый язык?', 'Python. А у тебя?', 'JavaScript — он везде!'],
+    ['Говорят, в долине растут подсолнухи-компоненты.', 'Правда? Надо съездить посмотреть.'],
+  ];
+  const REPLY = {
+    aliya: ['Привет! Код-ревью ждёт!', 'Здравствуй! Не забывай про тесты.'],
+    dana: ['Заходи на капучино!', 'Привет! Сегодня новая головоломка.'],
+    ruslan: ['Привет! Ящик тяжёлый, посторонись!', 'Контейнеры сами себя не отгрузят.'],
+    akim: ['Добрый день! Как вам наш город?', 'Здравствуйте! Заходите в ратушу.'],
+    guest: ['Здравствуйте! Красивый у вас город.', 'Привет! Фото на память?'],
+    aidar: ['Привет! Читаю про алгоритмы.', 'Доброе утро! Заходи в библиотеку.'],
+    madina: ['Привет! Смотри, какой макет!', 'Здравствуй! Цвет кнопки хорош?'],
+    erlan: ['Привет! Сервер отвечает 200.', 'Здорово! Не роняй прод.'],
+    asel: ['Привет! Тестирую новое приложение.', 'Хай! Поставь лайк моему приложению.'],
+    daniyar: ['Привет! Ловлю жука.', 'Тихо, тихо… баг где-то рядом!'],
+    aigerim: ['Привет! График растёт.', 'Здравствуй! Данные не врут.'],
+    timur: ['Йо-хо! Попутного ветра!', 'Привет, юнга!'],
+  };
+  const HI = ['Привет, {n}!', 'Здравствуйте, {n}!', 'Доброго дня, {n}!', 'Как дела, {n}?'];
+  const pickL = a => a[Math.floor(Math.random() * a.length)];
+  const coolUntil = {};
+  const coolOk = (k, ms) => { const now = performance.now(); if ((coolUntil[k] || 0) > now) return false; coolUntil[k] = now + ms; return true; };
+  let talks = [];
+  // folk — кто ходит (прохожие, жители), workers — кто работает на месте; canStop — можно ли остановить прохожих поболтать
+  function chatter(dt, folk, workers, canStop) {
+    for (const o of folk.concat(workers)) if (o.sayT > 0 && !o.vil) o.sayT -= dt;
+    for (const c of talks) {
+      c.t -= dt; if (c.t > 0) continue;
+      if (c.i >= c.lines.length) { c.done = true; continue; }
+      const sp = c.i % 2 ? c.b : c.a; sayTo(sp, c.lines[c.i], 2.4); c.i++; c.t = 2.2;
+    }
+    talks = talks.filter(c => !c.done);
+    const busy = o => talks.some(c => c.a === o || c.b === o) || o.sayT > 0;
+    // двое прохожих встретились — остановятся и поболтают
+    if (canStop) for (let i = 0; i < folk.length; i++) for (let j = i + 1; j < folk.length; j++) {
+      const a = folk[i], b = folk[j];
+      if (busy(a) || busy(b) || Math.hypot(a.x - b.x, a.y - b.y) > 22 || !coolOk(a.id + b.id, 120000)) continue;
+      const lines = pickL(TALKS);
+      a.wait = b.wait = lines.length * 2.2 + 1.2;
+      a.dir = Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? (b.x < a.x ? 1 : 2) : (b.y < a.y ? 3 : 0);
+      b.dir = Math.abs(a.x - b.x) > Math.abs(a.y - b.y) ? (a.x < b.x ? 1 : 2) : (a.y < b.y ? 3 : 0);
+      talks.push({ a, b, lines, i: 0, t: 0.3 });
+    }
+    // проходит мимо работающего — здороваются на ходу
+    for (const a of folk) for (const n of workers) {
+      if (!n.act || n.busy || busy(a) || busy(n) || (a.vil && a.chat) || Math.hypot(a.x - n.x, a.y - n.y) > 26 || !coolOk(a.id + n.id, 90000)) continue;
+      sayTo(a, pickL(HI).replace('{n}', first(n)), 1.8);
+      const r = REPLY[n.id] || REPLY[/^guest/.test(n.id) ? 'guest' : ''];
+      if (r) setTimeout(() => { if (!n.inside) sayTo(n, pickL(r), 2.4); }, 900);
     }
   }
   const RAIN_OUT = { cit2: 1, cit4: 1 }; // курьеру надо развозить заказы, а дедушка гуляет в любую погоду
@@ -1872,6 +1932,13 @@
       const x = (l.x - cam.x) * S, y = (l.y - cam.y) * S;
       if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
       labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);
+    }
+    const talkers = cave || home ? [] : area ? (area.walkers || []).concat(area.npcs) : NPCS;
+    for (const v of talkers) {
+      if (v.inside || !(v.sayT > 0)) continue;
+      const x = (v.x - cam.x) * S, y = (v.y - (v.act === 'paint' || v.act === 'review' ? 30 : 27) - cam.y) * S - (target && target.npc === v && !CV.paused ? fs * 2.6 : 0);
+      if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) continue;
+      bubble(v.say, x, y, Math.round(Math.max(9 * CV.dpr, fs * 0.95)), Math.min(1, v.sayT / 0.3));
     }
     if (!cave && !home && !area) for (const v of CV.village.list) {
       if (v.inside || v.sayT <= 0) continue;
