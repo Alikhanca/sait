@@ -722,18 +722,20 @@
   CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
-  // двое ребят катаются на пруду у площади зимой днём (просто для красоты: не мешают и не разговаривают)
+  // ребята катаются на «Медеу» днём и вечером при прожекторах (просто для красоты: не мешают и не разговаривают)
   const SKATERS = [
     { id: 'skater1', ph: 0, sp: 0.55, r: 0.62, pal: { hair: '#2a1a10', hairL: '#44301f', hairD: '#140c06', shirt: '#d9483b', shirtD: '#a8352b', shirtL: '#f07060', pants: '#3a3f5a', boots: '#f4f4f4', long: true, hat: 'beanie', hatC: '#ffffff', hatL: '#ffffff', hatD: '#d0d8e0' } },
-    { id: 'skater2', ph: 3.1, sp: -0.42, r: 0.42, pal: { hair: '#3a2416', hairL: '#583a24', hairD: '#1e120a', shirt: '#2f6fd6', shirtD: '#2353a8', shirtL: '#5a90ea', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#f2c94c', hatL: '#ffe57a', hatD: '#c99a1a' } },
+    { id: 'skater2', ph: 3.1, sp: -0.42, r: 0.55, pal: { hair: '#3a2416', hairL: '#583a24', hairD: '#1e120a', shirt: '#2f6fd6', shirtD: '#2353a8', shirtL: '#5a90ea', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#f2c94c', hatL: '#ffe57a', hatD: '#c99a1a' } },
+    { id: 'skater3', ph: 3.3, sp: 0.62, r: 1, pal: { hair: '#1a1410', hairL: '#2e241c', hairD: '#0c0806', shirt: '#4caf50', shirtD: '#3a8a3e', shirtL: '#72c776', pants: '#2e3442', boots: '#f4f4f4', hat: 'beanie', hatC: '#d9483b', hatL: '#f07060', hatD: '#a8352b' } },
   ];
-  const POND = { x: 20 * T, y: 28 * T + 2, rx: 2.9 * T, ry: 1.5 * T }; // середина льда пруда у площади
+  // середина дорожки «Медеу» — между двумя красными линиями
+  const RINK = { x: W.medeu.x + W.medeu.w / 2, y: W.medeu.y + W.medeu.h / 2 + 2, rx: W.medeu.w / 2 - 17, ry: W.medeu.h / 2 - 16 };
   function skaters() {
     const s = CV.state, m = s.minutes / 60;
-    if (!CV.frozen() || m < 10 || m > 18.5 || CV.life.rain()) return [];
+    if (m < 10 || m > 21 || CV.life.rain()) return [];
     return SKATERS.map(k => {
       if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
-      const t = time * k.sp * 0.5 + k.ph, x = POND.x + Math.cos(t) * POND.rx * k.r, y = POND.y + Math.sin(t) * POND.ry * k.r;
+      const t = time * k.sp * 0.5 + k.ph, x = RINK.x + Math.cos(t) * RINK.rx * k.r, y = RINK.y + Math.sin(t) * RINK.ry * k.r;
       const vx = -Math.sin(t) * k.sp, vy = Math.cos(t) * k.sp;
       return { id: k.id, x, y, dir: Math.abs(vx) > Math.abs(vy) * 0.8 ? (vx < 0 ? 1 : 2) : (vy < 0 ? 3 : 0), anim: Math.floor(time * 1.5 + k.ph) % 2 ? 0.5 : 0 };
     });
@@ -1021,6 +1023,7 @@
       if (seNow === 'winter' && !W.sea[ty * CV.MW + tx]) { iceGlint(tx, ty); continue; }
       if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
     }
+    for (let ty = W.medeu.y / T; ty < (W.medeu.y + W.medeu.h) / T; ty++) for (let tx = W.medeu.x / T; tx < (W.medeu.x + W.medeu.w) / T; tx++) if (tx > vx0 && tx < vx1 && ty > vy0 && ty < vy1) iceGlint(tx, ty);
     // прибой: пена набегает на пляж и откатывается
     for (const [tx, ty, side] of W.surf) {
       if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue;
@@ -1044,7 +1047,7 @@
     if (glowOn) {
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
-      lampPools(W.objects);
+      lampPools(W.objects); floodlight(W.medeu);
     }
     for (const n of NPCS) if (n.vis !== 0) list.push({ sy: n.y, npc: n });
     const fh = CV.holiday(); if (fh) list.push({ sy: CV.fest.spot().y, fest: fh });
@@ -1130,7 +1133,13 @@
   }
   /* ---------- город: прохожие, футбол, утки ---------- */
   function cityTick(A, dt) {
-    const b = A.ball, f = A.field;
+    const b = A.ball, f = A.field, r = A.rink, ice = CV.frozen();
+    if (A.rinkOn !== ice) { // сезон сменился: футбол ↔ хоккей, счёт заново
+      A.rinkOn = ice; A.score = [0, 0]; b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = b.h = b.vh = 0;
+      for (const w of A.walkers) if (w.ice) { if (!w.summer) w.summer = { name: w.name, lines: w.lines }; Object.assign(w, ice ? w.ice : w.summer); }
+    }
+    A.scoreLabel.text = (ice ? 'Каток · ' : 'Стадион · ') + A.score[0] + ':' + A.score[1];
+    A.scoreLabel.y = ice ? 2.2 * T : 3 * T; // над бортиком
     // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
     const blockW = (w, nx, ny) => {
       for (const o of [pl, ...A.walkers.filter(present), ...A.npcs.filter(present)]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
@@ -1147,20 +1156,20 @@
         const gxp = w.side === 0 ? f.x + f.w + 4 : f.x - 4, gy = f.y + f.h / 2;
         const ax = gxp - b.x, ay = gy - b.y, al = Math.hypot(ax, ay) || 1;
         let tx = b.x - ax / al * 7, ty = b.y - ay / al * 7 + 2;
-        tx = Math.max(f.x + 4, Math.min(f.x + f.w - 4, tx)); ty = Math.max(f.y + 6, Math.min(f.y + f.h + 2, ty));
+        tx = Math.max(f.x + 4, Math.min(f.x + f.w - 4, tx)); ty = ice ? Math.max(r.y + 8, Math.min(r.y + r.h - 5, ty)) : Math.max(f.y + 6, Math.min(f.y + f.h + 2, ty));
         w.cool = Math.max(0, (w.cool || 0) - dt);
         if (A.goalT > 0) continue;
         const dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
         if (d > 2) {
           const sp = Math.min(d, w.speed * dt), la = Math.max(sp, 3) / d;
           if (blockW(w, w.x + dx * la, w.y + dy * la)) { if (near) faceTo(w); continue; }
-          w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * 8;
+          w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * (ice ? 4 : 8);
           w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
         }
         if (Math.hypot(b.x - w.x, b.y - w.y) < 12 && !w.cool && b.h < 3) {
           const sp = 80 + Math.random() * 60, tyg = gy + (Math.random() - 0.5) * 50;
           const kx = gxp - b.x, ky = tyg - b.y, kl = Math.hypot(kx, ky) || 1;
-          b.vx = kx / kl * sp; b.vy = ky / kl * sp; b.vh = 30 + Math.random() * 50; w.cool = 0.7;
+          b.vx = kx / kl * sp; b.vy = ky / kl * sp; b.vh = ice ? 0 : 30 + Math.random() * 50; w.cool = 0.7;
           if (Math.hypot(pl.x - b.x, pl.y - b.y) < 140) CV.sfx('click');
         }
         continue;
@@ -1195,22 +1204,22 @@
     // мяч можно пнуть самому
     if (b.h < 6 && Math.hypot(b.x - pl.x, b.y - pl.y) < 8) {
       const kx = b.x - pl.x, ky = b.y - pl.y, kl = Math.hypot(kx, ky) || 1, sp = pl.moving ? 110 : 40;
-      b.vx = kx / kl * sp; b.vy = ky / kl * sp; if (pl.moving) b.vh = 35;
+      b.vx = kx / kl * sp; b.vy = ky / kl * sp; if (pl.moving && !ice) b.vh = 35;
       b.x = pl.x + kx / kl * 8; b.y = pl.y + ky / kl * 8;
     }
     b.x += b.vx * dt; b.y += b.vy * dt; b.roll = (b.roll || 0) + Math.hypot(b.vx, b.vy) * dt / 4;
-    const fr = Math.max(0, 1 - 1.3 * dt); b.vx *= fr; b.vy *= fr;
+    const fr = Math.max(0, 1 - (ice ? 0.45 : 1.3) * dt); b.vx *= fr; b.vy *= fr; // шайба скользит дольше мяча
     b.vh -= 200 * dt; b.h += b.vh * dt; if (b.h < 0) { b.h = 0; b.vh = Math.abs(b.vh) > 25 ? -b.vh * 0.45 : 0; }
     const gy = f.y + f.h / 2;
-    if (b.y < f.y + 3) { b.y = f.y + 3; b.vy = Math.abs(b.vy); }
-    if (b.y > f.y + f.h - 1) { b.y = f.y + f.h - 1; b.vy = -Math.abs(b.vy); }
+    const top = ice ? r.y + 4 : f.y + 3, bot = ice ? r.y + r.h - 2 : f.y + f.h - 1; // шайба отскакивает от бортиков
+    if (b.y < top) { b.y = top; b.vy = Math.abs(b.vy); }
+    if (b.y > bot) { b.y = bot; b.vy = -Math.abs(b.vy); }
     for (const side of [0, 1]) {
       const out = side === 0 ? b.x > f.x + f.w : b.x < f.x;
       if (!out) continue;
       if (Math.abs(b.y - gy) < 9 && b.h < 8) {
         A.score[side]++; A.goalT = 1.6;
         if (A.score[0] >= 10 || A.score[1] >= 10) A.score = [0, 0];
-        A.scoreLabel.text = 'Стадион · ' + A.score[0] + ':' + A.score[1];
         sparkle(side === 0 ? f.x + f.w + 2 : f.x - 2, gy - 4, [side === 0 ? '#f06060' : '#5ab4f5', '#ffffff', P.yellowL], 14);
         if (Math.hypot(pl.x - b.x, pl.y - b.y) < 160) CV.sfx('coin');
         b.vx = b.vy = 0;
@@ -1302,6 +1311,8 @@
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
     lx.drawImage(iced ? icy(seasonal(A.groundCanvas, seNow, true), A.waterTiles) : seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
+    const rinkOn = A.rink && seNow === 'winter';
+    if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит: каток
     for (const [tx, ty] of A.waterTiles) {
       if (iced) { iceGlint(tx, ty); continue; }
       const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
@@ -1311,11 +1322,12 @@
     if (glowOn) {
       if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
       gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
-      lampPools(A.objects);
+      lampPools(A.objects); if (A.rink && seNow === 'winter') floodlight(A.rink);
     }
     if (A.pond && !iced) drawDucks(A.pond); // зимой утки улетели, пруд — каток
     const list = [];
     for (const o of A.objects) {
+      if (o.winter && !rinkOn) continue;
       if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue; // зимняя ёлка выше фонтана
       list.push(o);
     }
@@ -1338,6 +1350,10 @@
         lx.globalAlpha = 1;
       }
       else if (o.walker) { drawChar(CV.chars[o.walker.id], o.walker.x, o.walker.y, o.walker.dir, o.walker.moving, o.walker.anim); umbrella(o.walker); }
+      else if (o.ball && rinkOn) { // шайба
+        const X = Math.round(o.ball.x - cam.x), Y = Math.round(o.ball.y - cam.y);
+        lx.fillStyle = P.ol; lx.fillRect(X - 3, Y - 3, 7, 4); lx.fillStyle = '#3a3346'; lx.fillRect(X - 2, Y - 3, 5, 1); lx.fillStyle = '#5c5670'; lx.fillRect(X - 1, Y - 3, 2, 1);
+      }
       else if (o.ball) { // мяч: тень на земле, сам мяч подпрыгивает
         const b = o.ball, X = Math.round(b.x - cam.x), Y = Math.round(b.y - cam.y);
         shadowAt(X, Y, 3);
@@ -1879,6 +1895,17 @@
     if (ph < 0.93) return;
     const x = tx * T + 4 + (tx * 7 + ty * 3) % 8 - cam.x, y = ty * T + 5 + (tx + ty * 5) % 6 - cam.y;
     lx.fillStyle = '#ffffff'; lx.fillRect(x, y, 1, 1); if (ph > 0.97) { lx.fillRect(x - 1, y, 3, 1); lx.fillRect(x, y - 1, 1, 3); }
+  }
+  // каток вечером освещён прожекторами: холодный белый свет на весь лёд
+  function floodlight(r) {
+    const fx = r.x + r.w / 2 - cam.x, fy = r.y + r.h / 2 - cam.y;
+    if (fx < -r.w || fx > VW + r.w || fy < -r.h || fy > VH + r.h) return;
+    gx.save(); gx.globalCompositeOperation = 'source-over';
+    gx.setTransform(1, 0, 0, r.h / r.w, fx, fy);
+    const g = gx.createRadialGradient(0, 0, 10, 0, 0, r.w * 0.62);
+    g.addColorStop(0, 'rgba(225,240,255,.5)'); g.addColorStop(0.7, 'rgba(225,240,255,.32)'); g.addColorStop(1, 'rgba(225,240,255,0)');
+    gx.fillStyle = g; gx.fillRect(-r.w, -r.w, r.w * 2, r.w * 2);
+    gx.restore();
   }
   // тёплые круги света под фонарями: рисуются в слой свечения до объектов, поэтому всё, что стоит перед фонарём, закрывает свет
   function lampPools(objs) {

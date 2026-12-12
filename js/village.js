@@ -29,6 +29,7 @@
     free = new Uint8Array(MW * MH); reach = new Uint8Array(MW * MH);
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) { const c = center(tx, ty); free[idx(tx, ty)] = boxFree(c.x, c.y) ? 1 : 0; }
     for (const [tx, ty] of W.pondTiles) free[idx(tx, ty)] = 0; // зимой пруд — лёд, но маршруты жителей его обходят в любой сезон
+    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (W.inMedeu(tx, ty)) free[idx(tx, ty)] = 0; // по катку жители не срезают
     const st = [[25, 23]]; reach[idx(25, 23)] = 1;
     while (st.length) {
       const [x, y] = st.pop();

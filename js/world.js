@@ -56,6 +56,12 @@
   for (let y = 15; y < SR + 3; y++) { set(85, y, PATH); set(86, y, PATH); set(87, y, PATH); }
   for (let x = 81; x < 86; x++) { set(x, 15, PATH); set(x, 16, PATH); set(x, 17, PATH); }
   for (let y = 13; y < 16; y++) { set(29, y, PATH); set(30, y, PATH); }            // к пекарне
+  // каток «Медеу» к востоку от мастерской: лёд круглый год, вокруг дорожка; входы с главной дороги и с нижней тропы
+  const MEDEU = (W.medeu = { x: 51 * T, y: 22 * T, w: 11 * T, h: 8 * T });
+  const MEDEU_GAPS = { n: [55 * T, 58 * T], w: [25 * T, 28 * T] };
+  for (let y = 21; y <= 30; y++) for (let x = 50; x <= 62; x++) set(x, y, PATH);
+  for (let y = 18; y < 21; y++) for (let x = 55; x < 58; x++) set(x, y, PATH);
+  for (let y = 25; y < 28; y++) set(49, y, PATH);
 
   // море на востоке: берег петляет, на юге уходит за край карты; вдоль берега песчаный пляж
   const coast = y => y < 34 ? 67 + Math.round(Math.sin(y * 0.45) * 1.2 + (y < 12 ? (12 - y) * 0.2 : 0)) : 67 + 0.55 * (y - 34) ** 2;
@@ -133,6 +139,7 @@
   };
   const [gc, gx] = CV.paintGround(get, MW, MH, (tx, ty) => tx >= MEADOW.x0 && tx <= MEADOW.x1 && ty >= MEADOW.y0 && ty <= MEADOW.y1);
   W.groundCanvas = gc;
+  CV.rink.paint(gx, MEDEU, 'medeu', MEDEU_GAPS);
 
   (function plaza() {
     const [pc, px] = mk(32, 32);
@@ -224,6 +231,19 @@
   W.fountain = { x: 25 * T, y: 17 * T + 10 };
   addObj({ img: CV.spr.fountain, x: 25 * T - 29, y: 17 * T - 32, sy: 17 * T + 14, kind: 'fountain' });
   solid(25 * T - 24, 17 * T - 2, 48, 18);
+
+  // каток «Медеу»: бортики, прожекторы по углам и скамейки для зрителей
+  {
+    const r = MEDEU, pc = CV.rink.pieces(r, MEDEU_GAPS);
+    for (const o of pc.objs) addObj(o);
+    W.solids.push(...pc.solids);
+    for (const [px, py] of [[r.x - 10, r.y - 6], [r.x + r.w + 10, r.y - 6], [r.x - 10, r.y + r.h + 10], [r.x + r.w + 10, r.y + r.h + 10]]) {
+      addObj({ img: CV.spr.lamp, x: px - 5, y: py - 33, sy: py - 1, kind: 'lamp', shadow: 4, lx: px, ly: py });
+      solid(px - 3, py - 5, 6, 4);
+    }
+    for (const bx of [r.x + 22, r.x + r.w - 52]) { addObj({ img: CV.spr.bench, x: bx, y: r.y + r.h + 6, sy: r.y + r.h + 20, kind: 'deco' }); solid(bx + 1, r.y + r.h + 10, 28, 8); }
+    W.labels.push({ text: 'Каток «Медеу»', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6' });
+  }
 
   // Git-причал: табличка, лодка до острова хакатона (появляется после первого урока)
   W.pierSign = { x: 1046, y: 252 };
@@ -371,7 +391,8 @@
     return false;
   };
   W.isWater = (tx, ty) => get(tx, ty) === WATER;
-  W.isIce = (tx, ty) => get(tx, ty) === WATER && SEA[ty * MW + tx] === 0 && CV.frozen();
+  W.inMedeu = (tx, ty) => CV.rink.inside(MEDEU, tx * T + 8, ty * T + 8);
+  W.isIce = (tx, ty) => W.inMedeu(tx, ty) || (get(tx, ty) === WATER && SEA[ty * MW + tx] === 0 && CV.frozen());
   W.waterTiles = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) W.waterTiles.push([tx, ty]);
   W.pondTiles = W.waterTiles.filter(([tx, ty]) => !SEA[ty * MW + tx]);

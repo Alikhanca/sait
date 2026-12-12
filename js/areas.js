@@ -29,7 +29,8 @@
     A.groundCanvas = gc;
     if (A.paint) A.paint(gc.getContext('2d'));
     for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) A.waterTiles.push([tx, ty]);
-    A.isIce = (tx, ty) => !!A.ice && get(tx, ty) === WATER && CV.frozen();
+    // лёд: зимой — замёрзший пруд и каток на месте стадиона
+    A.isIce = (tx, ty) => CV.frozen() && ((!!A.ice && get(tx, ty) === WATER) || (!!A.rink && CV.rink.inside(A.rink, tx * T + 8, ty * T + 8)));
     A.blocked = function (x0, y0, x1, y1) {
       if (x0 < 2 || y0 < 2 || x1 > A.w - 2 || y1 > A.h - 2) return !(A.openEdge && A.openEdge(x0, y0, x1, y1));
       for (let ty = Math.floor(y0 / T); ty <= Math.floor(y1 / T); ty++)
@@ -39,7 +40,10 @@
             const t = ty * T + (get(tx, ty - 1) === WATER ? 0 : 3), b = ty * T + (get(tx, ty + 1) === WATER ? 16 : 13);
             if (x1 > l && x0 < rr && y1 > t && y0 < b) return true;
           }
-      for (const s of A.solids) if (x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h) return true;
+      for (const s of A.solids) {
+        if (s.winter && !CV.frozen()) continue; // бортики катка стоят только зимой
+        if (x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h) return true;
+      }
       return false;
     };
     return A;
@@ -132,6 +136,22 @@
           gx.fillStyle = 'rgba(255,255,255,.45)'; for (let k = -8; k < 9; k += 2) gx.fillRect(gxp, f.y + f.h / 2 + k, 4, 1); gx.fillStyle = '#ffffff';
         }
       };
+      // зимой (до конца месяца) поле заливают: каток с бортиками, хоккейной разметкой и воротами; мяч становится шайбой
+      A.rink = { x: 47 * T, y: 3 * T, w: 20 * T, h: 9 * T };
+      {
+        const r = A.rink, gaps = { s: [924, 962] };
+        const [c, x] = CV.gfx.mk(r.w + 8, r.h + 8);
+        CV.rink.paint(x, { x: 4, y: 4, w: r.w, h: r.h }, 'hockey', { s: [gaps.s[0] - r.x + 4, gaps.s[1] - r.x + 4] });
+        const cy = 4 + r.h / 2;
+        for (const gl of [4 + 16 - 6, 4 + r.w - 16]) { // ворота: красная рама, белая сетка
+          x.fillStyle = '#d9483b'; x.fillRect(gl, cy - 9, 6, 1); x.fillRect(gl, cy + 9, 6, 1); x.fillRect(gl < r.w / 2 ? gl : gl + 5, cy - 9, 1, 19);
+          x.fillStyle = '#ffffffcc'; for (let k = -8; k < 9; k++) for (let j = 0; j < 5; j++) if ((k + j) % 2 === 0) x.fillRect(gl + (gl < r.w / 2 ? j : j), cy + k, 1, 1);
+        }
+        A.rinkImg = c;
+        const pc = CV.rink.pieces(r, gaps);
+        for (const o of pc.objs) add(Object.assign(o, { winter: true }));
+        for (const so of pc.solids) A.solids.push(Object.assign(so, { winter: true }));
+      }
       A.ball = { x: A.field.x + A.field.w / 2, y: A.field.y + A.field.h / 2, vx: 0, vy: 0, h: 0, vh: 0 };
       A.score = [0, 0];
       A.scoreLabel = { text: 'Стадион · 0:0', x: 57 * T, y: 3 * T, color: '#3a8fd2' };
@@ -181,9 +201,11 @@
           'Каждое утро гуляю вокруг пруда. Утки тут меня уже знают!', 'В моё время программы писали на перфокартах. А теперь — смотри, какая молодёжь умная!',
           'Не спеши, внучок. Хороший код, как и хорошая прогулка, любит спокойствие.'], true),
         Object.assign(W('cit5', 'Футболист Санжар', '#fbd0d0', [[52, 7.5]], 44, [
-          'Мы играем до десяти голов! Красные пока ведут… или нет?', 'После тренировки пойду решать задачки на CapEdu. Футбол и код — оба про командную игру!']), { side: 0 }),
+          'Мы играем до десяти голов! Красные пока ведут… или нет?', 'После тренировки пойду решать задачки на CapEdu. Футбол и код — оба про командную игру!']), { side: 0,
+          ice: { name: 'Хоккеист Санжар', lines: ['Зимой стадион заливают, и мы играем в хоккей! До конца месяца здесь каток.', 'Шайба скользит быстрее мяча. Как код без лишних циклов!', 'Выходи на лёд, только тормози заранее!'] } }),
         Object.assign(W('cit6', 'Футболист Ерасыл', '#d0e4fb', [[62, 7.5]], 44, [
-          'Синие всегда отыгрываются!', 'Я вратарь и нападающий одновременно. Как фулстек-разработчик!']), { side: 1 }),
+          'Синие всегда отыгрываются!', 'Я вратарь и нападающий одновременно. Как фулстек-разработчик!']), { side: 1,
+          ice: { name: 'Хоккеист Ерасыл', lines: ['Летом футбол, зимой хоккей. Главное — команда!', 'Я и в воротах стою, и в атаку бегу. Фулстек на льду!', 'В долине тоже есть каток — «Медеу». Там лёд круглый год!'] } }),
       ];
       A.spawn = { x: 36 * T, y: 49 * T, dir: 3 };
     });
