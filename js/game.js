@@ -517,10 +517,17 @@
     const first = !s.talked[n.id];
     s.talked[n.id] = true;
     CV.friends.met(n);
+    if (n.id === 'aidar' && first) CV.addItem('book');
     CV.hud.update();
+    // сначала — урок курса CapEdu, если сейчас модуль этого ментора; «Другие дела» — обычный разговор
+    if (CV.course.talk(n, () => talkMain(n, false))) return;
+    talkMain(n, first);
+  }
+  function talkMain(n, first) {
+    const s = CV.state;
+    const D = (text, options) => ui.dialog({ who: n.id, name: n.name, tag: n.tag, bg: n.bg, text, options });
     if (n.id === 'aidar') {
       if (first) {
-        CV.addItem('book');
         return D('Добро пожаловать в долину! Каждый проект здесь начинается с идеи. Хочешь проверить, как ты думаешь алгоритмами?', [
           { t: 'Давай задачу!', fn: () => CV.mini.sort() },
           { t: 'Сначала осмотрюсь', fn: () => D('Конечно! Держи конспект CS50 — он в рюкзаке. Загляни в сад, шахту и мастерскую: там ждут другие менторы. Когда соберёшь проект в каждой зоне, приходи к фонтану на Demo Day.', [{ t: 'Договорились' }]) },
@@ -1429,7 +1436,8 @@
         if (!n.moving && !n.busy) drawMentorJob(n);
         umbrella(n);
         const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
-        if (need) {
+        if (CV.course.wants(n.id)) courseMark(n);
+        else if (need) {
           const by = Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5), bx = Math.round(n.x - cam.x);
           lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
           lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
@@ -1746,6 +1754,7 @@
         drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
         if (!n.moving && !n.busy) drawMentorJob(n);
         umbrella(n);
+        if (CV.course.wants(n.id)) courseMark(n);
         lx.globalAlpha = 1;
       }
       else if (o.walker) {
@@ -1895,6 +1904,14 @@
     for (let i = 0; i < (n || 10); i++) particles.push({ x: x + (Math.random() - 0.5) * 10, y, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 35, l: 0.7, c: cols[i % cols.length] });
   }
   // true — дерево целое и вырезает свой силуэт из ночного света окон
+  // над ментором, у которого сейчас урок курса CapEdu, — синяя книжка
+  function courseMark(n) {
+    const by = Math.round(n.y - 38 - cam.y + Math.sin(time * 5) * 1.5), bx = Math.round(n.x - cam.x);
+    lx.fillStyle = P.ol; lx.fillRect(bx - 5, by - 1, 11, 10);
+    lx.fillStyle = '#4a7fd0'; lx.fillRect(bx - 4, by, 4, 8); lx.fillRect(bx + 1, by, 4, 8);
+    lx.fillStyle = '#f4f0e6'; lx.fillRect(bx - 3, by + 1, 2, 6); lx.fillRect(bx + 2, by + 1, 2, 6);
+    lx.fillStyle = P.ol; lx.fillRect(bx, by, 1, 8);
+  }
   function drawTree(o, oimg, tg) {
     const bx = Math.round(o.x + 17 - cam.x), by = Math.round(o.sy - cam.y), X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y);
     const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(bx + x, by + y, w, h); };

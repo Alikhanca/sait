@@ -110,11 +110,14 @@
       $('#h-coins').textContent = fmt(s.coins);
       $('#h-stars').textContent = fmt(s.stars);
       this.layout();
-      const q = CV.quests(), todo = q.filter(x => !x.d), done = q.length - todo.length;
+      const q = CV.quests(), todo = q.filter(x => !x.d && !x.course), done = q.filter(x => x.d).length; // курс — отдельной строкой сверху
       const dl = CV.daily && CV.daily.line(); // поручение дня — первой строкой
-      $('#h-quests').innerHTML = (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
-        + (todo.length > 2 ? `<li class="more">и ещё ${todo.length - 2}…</li>` : '')
+      const cl = CV.course && CV.course.line(); // учебный курс CapEdu — главная строка
+      $('#h-quests').innerHTML = (cl ? `<li class="course ${cl.done ? 'ok' : ''}" title="Учебный план">${icon('book', 'xs')}<span>${esc(cl.t)}</span></li>` : '') + (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, cl ? 1 : 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
+        + (todo.length > (cl ? 1 : 2) ? `<li class="more">и ещё ${todo.length - (cl ? 1 : 2)}…</li>` : '')
         + `<li class="count">Выполнено: ${done} из ${q.length}</li>`;
+      const cli = $('#h-quests .course'); if (cli) cli.onclick = e => { e.stopPropagation(); CV.course.plan(); };
+      CV.course && CV.course.check();
       const hb = $('#hotbar');
       let html = '';
       for (let i = 0; i < 8; i++) {
@@ -206,6 +209,7 @@
       <button class="btn orange px" data-a="go">Продолжить</button>
       <button class="btn px" data-a="bag">Рюкзак и навыки</button>
       <button class="btn px" data-a="ach">Значки · ${CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length}/${CV.ACH.length}</button>
+      <button class="btn px" data-a="plan">Учебный план · ${CV.course.doneCount()}/${CV.course.LESSONS.length}</button>
       <button class="btn px" data-a="pf">Портфолио</button>
       <button class="btn px" data-a="friends">Друзья</button>
       <button class="btn px" data-a="album">Фотоальбом</button>
@@ -222,6 +226,7 @@
       if (a === 'album') { ui.close(m); CV.life.album(); }
       if (a === 'friends') { ui.close(m); CV.friends.list(); }
       if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
+      if (a === 'plan') { ui.close(m); CV.course.plan(); }
       if (a === 'sleep') { ui.close(m); CV.game.goSleep(); }
       if (a === 'set') ui.settings();
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }

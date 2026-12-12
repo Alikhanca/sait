@@ -203,6 +203,7 @@
   CV.quests = function () {
     const s = CV.state, pg = s.prog || {};
     return [
+      { t: 'Пройди курс CapEdu (' + (CV.course ? CV.course.doneCount() : 0) + '/12)', d: !!CV.course && CV.course.doneCount() >= 12, course: true },
       { t: 'Поговори с ментором', d: !!s.talked.aidar },
       { t: 'Отсортируй книги в библиотеке', d: s.projects.cs50 > 0 },
       { t: 'Вырасти 3 идеи в саду (' + Math.min(3, s.harvested) + '/3)', d: s.harvested >= 3 },
@@ -259,6 +260,9 @@
     { id: 'guests', icon: 'letter', n: 'Гостеприимный', d: 'Поговори с тремя приглашёнными гостями у фонтана', t: s => Object.keys(s.guests || {}).length >= 3 },
     { id: 'night', icon: 'bolt', n: 'Ночной дежурный', d: 'Почини ночной деплой после 21:00', t: s => (s.nightDuty || 0) > 0 },
     { id: 'photo', icon: 'camera', n: 'Фотограф', d: 'Сделай три снимка для фотоальбома (клавиша P)', t: s => (s.photos || 0) >= 3 },
+    { id: 'student', icon: 'book', n: 'Студент CapEdu', d: 'Закрой первый модуль учебного курса', t: s => !!CV.course && CV.course.doneCount(s) >= 1 },
+    { id: 'halfway', icon: 'bolt', n: 'Полпути', d: 'Закрой 6 модулей учебного курса', t: s => !!CV.course && CV.course.doneCount(s) >= 6 },
+    { id: 'diploma', icon: 'trophy', n: 'Диплом CapEdu', d: 'Закрой все 12 модулей учебного курса', t: s => !!CV.course && CV.course.doneCount(s) >= 12 },
     { id: 'demo', icon: 'rocket', n: 'Выпускник', d: 'Выступи на Demo Day', t: s => s.demoDone },
     { id: 'year', icon: 'gem', n: 'Круглый год', d: 'Доживи в долине до зимы', t: s => s.day >= 22 },
   ];

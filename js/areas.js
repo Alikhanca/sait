@@ -318,7 +318,7 @@
       const L = [];
       for (const n of A.npcs) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить: ' + n.name.split(' ').pop(), npc: n, act: () => {
         n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
-        CV.state.talked[n.id] = true; CV.friends.met(n); n.talk(n);
+        CV.state.talked[n.id] = true; CV.friends.met(n); if (!CV.course.talk(n, () => n.talk(n))) n.talk(n);
       } });
       if (A.id === 'city') {
         const B = A.buildings;

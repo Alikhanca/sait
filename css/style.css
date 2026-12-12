@@ -800,3 +800,40 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 /* «Лечь спать» до 21:00: кнопка приглушена, рядом подсказка про время */
 .btn.dim { opacity: .55; }
 .btn small { font-size: .7em; opacity: .8; margin-left: 6px; }
+
+/* ---------- учебный курс CapEdu: конспект, учебный план, строка в задании ---------- */
+.lesson { max-width: min(94vw, 640px); text-align: left; }
+.lesson h3 { margin: 6px 0 10px; }
+.ls-head { display: flex; align-items: center; gap: 10px; }
+.ls-n { font-size: 10px; opacity: .7; }
+.ls-theory { margin: 0 0 12px; padding-left: 20px; font-size: 15px; line-height: 1.45; }
+.ls-theory li { margin: 6px 0; }
+.ls-theory code, .ls-prac code { background: #efe6d2; padding: 0 4px; border-radius: 3px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .92em; }
+.lesson .qcode { font-size: 13px; }
+.ls-prac { background: #e4eefc; border: 2px solid #4a7fd0; padding: 8px 10px; font-size: 14px; margin: 0 0 12px; }
+.lesson .row2 { display: flex; gap: 10px; flex-wrap: wrap; }
+.ls-plan { list-style: none; margin: 10px 0 14px; padding: 0; max-height: 58vh; overflow: auto; }
+.ls-plan li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-bottom: 2px dashed rgba(0,0,0,.12); cursor: pointer; }
+.ls-plan li:hover { background: rgba(74,127,208,.08); }
+.ls-plan .ls-num { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--ol); background: var(--cream); font-size: 10px; }
+.ls-plan .ls-t { flex: 1; display: flex; flex-direction: column; }
+.ls-plan .ls-t small { opacity: .7; font-size: 12px; }
+.ls-plan .ls-st { font-size: 9px; color: #2f6fd6; white-space: nowrap; }
+.ls-plan li.done .ls-num { background: #8fd07a; } .ls-plan li.done .ls-st { color: #3d8a2a; }
+.ls-plan li.cur { background: rgba(74,127,208,.12); } .ls-plan li.cur .ls-num { background: #9fc0f0; }
+.ls-plan li.lock { opacity: .45; }
+.hud-quests li.course { color: #2f5fb0; font-weight: 700; cursor: pointer; padding-bottom: 4px; border-bottom: 2px dashed rgba(0,0,0,.15); }
+.hud-quests li.course .ico { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.hud-quests li.course.ok { color: #3d8a2a; }
+@media (max-width: 640px) { .ls-theory { font-size: 13px; } .lesson .qcode { font-size: 11px; } }
+/* телефон: из задания видна только строка курса; кнопки M/рюкзак/II — в ряд под панелью времени */
+@media (max-width: 640px) {
+  #hud .hud-quests { display: block; width: 158px; padding: 4px 6px; }
+  #hud .hud-quests h4 { display: none; }
+  #hud .hud-quests li:not(.course) { display: none; }
+  #hud .hud-quests li.course { border: 0; padding: 0; margin: 0; font-size: 9.5px; line-height: 1.25; }
+  #hud .hud-quests.collapsed ul { display: block; }
+  #hud .hud-buttons { top: 70px; left: 8px; right: auto; bottom: auto; flex-direction: row; }
+}
+.lesson { max-height: 92vh; overflow: auto; }
+.ls-plan li.done .ls-st { font-size: 8px; }

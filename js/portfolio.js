@@ -65,6 +65,7 @@
   function resume(s, pr, jobs, ach) {
     const out = [s.name + ' — портфолио CapEdu Valley', '', 'Навыки:'];
     for (const k of KEYS) if (s.xp[k]) out.push('• ' + CV.DIRS[k].name + ': уровень ' + CV.level(s.xp[k]));
+    if (CV.course && CV.course.doneCount()) out.push('', 'Курс CapEdu «Путь разработчика»: ' + CV.course.doneCount() + ' из ' + CV.course.LESSONS.length + ' модулей');
     if (pr.length) { out.push('', 'Проекты:'); for (const p of pr) out.push('• ' + p.n + ' (' + p.skill + ')' + (p.extra ? ', ' + p.extra : p.k > 1 ? ' ×' + p.k : '')); }
     if (jobs.length) { out.push('', 'Стажировки:'); for (const j of jobs) out.push('• ' + j.n + ', ' + j.co); }
     out.push('', 'Значки: ' + ach.length + ' из ' + CV.ACH.length, 'Дней в долине: ' + s.day, '', 'capedu.kz');
