@@ -203,6 +203,7 @@
       <button class="btn orange px" data-a="go">Продолжить</button>
       <button class="btn px" data-a="bag">Рюкзак и навыки</button>
       <button class="btn px" data-a="ach">Значки · ${CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length}/${CV.ACH.length}</button>
+      <button class="btn px" data-a="pf">Портфолио</button>
       <button class="btn px" data-a="friends">Друзья</button>
       <button class="btn px" data-a="album">Фотоальбом</button>
       <button class="btn px" data-a="sleep">Лечь спать</button>
@@ -217,6 +218,7 @@
       if (a === 'ach') { ui.close(m); ui.badges(); }
       if (a === 'album') { ui.close(m); CV.life.album(); }
       if (a === 'friends') { ui.close(m); CV.friends.list(); }
+      if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
       if (a === 'sleep') { ui.close(m); CV.game.sleep(); }
       if (a === 'set') ui.settings();
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
@@ -241,7 +243,7 @@
       <label class="row"><span>Сенсорное управление</span><button class="btn px" data-s="touch"></button></label>
       <label class="row"><span>Прогресс</span><button class="btn px danger" data-s="reset">Сбросить</button></label>
       <div class="keys"><b class="px">Управление</b>
-        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>B</kbd> — значки · <kbd>Esc</kbd> — меню</p></div>
+        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>B</kbd> — значки · <kbd>O</kbd> — портфолио · <kbd>Esc</kbd> — меню</p></div>
       <button class="btn green px" data-close>Готово</button>`);
     const sync = () => {
       $('[data-s=sound]', m.el).textContent = st.sound ? 'Вкл' : 'Выкл';

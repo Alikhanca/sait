@@ -153,6 +153,7 @@
     else if (c === 'KeyM') { showMap(); CV.sfx('click'); }
     else if (c === 'KeyB') { ui.badges(); CV.sfx('click'); }
     else if (c === 'KeyP') CV.life.photo();
+    else if (c === 'KeyO') { CV.portfolio.open(); CV.sfx('click'); }
     else if (/^Digit[1-8]$/.test(c)) { CV.state.sel = +c.slice(5) - 1; CV.sfx('select'); CV.hud.update(); }
     else if (c.startsWith('Arrow')) e.preventDefault();
   });

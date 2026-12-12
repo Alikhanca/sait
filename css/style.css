@@ -667,3 +667,18 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .g3-bar.wrong i { background: #e88; border-color: #a33; } .g3-bar.right i { background: #50c86e; border-color: #2d7536; }
 .g3-bar:disabled { cursor: default; }
 @media (max-width: 640px) { .g3-css { grid-template-columns: 1fr; } .g3-v { font-size: 9px; } .g3-chart { gap: 3px; } }
+/* портфолио */
+.ask.portfolio { width: min(640px, 94vw); max-height: 88vh; overflow: auto; }
+.portfolio .skill { margin-bottom: 4px; } .portfolio .sk-bar { height: 10px; border-width: 2px; }
+.pf-sec { margin: 10px 0; text-align: left; }
+.pf-sec > b { display: block; font-size: 11px; margin-bottom: 6px; color: #8a5a2b; }
+.pf-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+.pf-list { list-style: none; margin: 0; padding: 0; }
+.pf-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
+.pf-list small { opacity: .75; }
+.pf-k { font-size: 10px; white-space: nowrap; color: #8a5a2b; }
+.pf-badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.pf-rec { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pf-rec div { background: rgba(255,255,255,.5); border: 2px solid rgba(0,0,0,.12); border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; gap: 2px; }
+.pf-rec small { font-size: 11px; opacity: .7; } .pf-rec b { font-size: 15px; }
+@media (max-width: 640px) { .pf-skills { grid-template-columns: 1fr; } .pf-rec { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
