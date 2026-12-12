@@ -218,7 +218,7 @@
     if (home) {
       const R = CV.homeRoom;
       L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: 'Выйти на улицу', act: leaveHome });
-      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: 'Лечь спать', act: () => { animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
+      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: canSleep() ? 'Лечь спать' : 'Лечь спать (с 21:00)', act: () => { if (!canSleep()) return tooEarly(); animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
       L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: Код-сад', act: () => CV.codeGarden.open() });
       L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
       L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: 'Каталог мебели', act: () => CV.furniture.shop() });
@@ -444,7 +444,7 @@
       pl.x = 88; pl.y = 108; pl.dir = 3; pl.moving = false; placePet();
       CV.sfx('click');
       const s = CV.state;
-      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать, ноутбук — Код-сад, полка — твои значки', P.orange), 400); }
+      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать (с 21:00), ноутбук — Код-сад, полка — твои значки', P.orange), 400); }
     });
   }
   function leaveHome() {
@@ -665,9 +665,18 @@
     pl.x = 50; pl.y = 92; pl.dir = 0; pl.moving = false; pl.anim = 0;
     placePet();
   }
+  // спать можно только вечером: с 21:00, а в 22:00 герой засыпает сам
+  const SLEEP_FROM = 21 * 60;
+  const canSleep = () => CV.state.minutes >= SLEEP_FROM;
+  function tooEarly() {
+    const m = CV.state.minutes, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(Math.floor(m % 60 / 10) * 10).padStart(2, '0');
+    ui.toast(`Ещё рано спать: сейчас ${hh}:${mm}. Лечь можно с 21:00, а в 22:00 сон сморит сам`, '#5a6ad0');
+    CV.sfx('bad');
+  }
   // кнопка «Лечь спать» в меню: герой сначала идёт домой (короткая пауза), потом спит у себя
   function goSleep() {
     if (sleeping) return;
+    if (!canSleep()) { ui.closeAll(); return tooEarly(); }
     ui.closeAll(); CV.paused = true; sleeping = true;
     const scr = $('#sleep');
     scr.querySelector('b').textContent = home ? 'Ложишься в кровать…' : 'Идёшь домой спать…';
@@ -757,7 +766,7 @@
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
   const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
-  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, goSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, goSleep, canSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   // зимой ребята катаются на «Медеу» днём и вечером при прожекторах, в другие сезоны играют там в стритбол (просто для красоты: не мешают и не разговаривают)
@@ -2506,12 +2515,13 @@
     const put = (X, Y, col) => { if (X < 0 || Y < 0 || X >= Wd || Y >= Hd) return; const i = (Y * Wd + X) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; mask[Y * Wd + X] = 1; };
     const inR = (X, Y, r) => X >= r[0] && X < r[0] + r[2] && Y >= r[1] && Y < r[1] + r[3];
     const SN = [238, 244, 251], SNW = [255, 255, 255], SND = [196, 213, 232], ICE = [223, 240, 253], ICED = [150, 192, 226];
-    if (se === 'winter') {
-      const lAt = Y => Math.round(g.l0 - (Y - g.top) / g.h * g.dl);
+    if (se === 'winter' || f >= 0.2) { // весной снег тает вместе с сосульками: тоньше, с проталинами, сероватый
+      const melt = se === 'winter' ? 1 : f, lAt = Y => Math.round(g.l0 - (Y - g.top) / g.h * g.dl);
       const cov = new Uint8Array(Wd * Hd);
       for (let X = 0; X < Wd; X++) {
-        const bump = Math.floor(hsh(X >> 2, 3, 61) * 4) - (hsh(X >> 3, 4, 60) < 0.35 ? 3 : 0), mound = 1 + Math.floor(hsh(X >> 1, 5, 62) * 2);
-        for (let Y = g.top - 3; Y <= g.top + g.depth + bump; Y++) {
+        const bump = Math.floor(hsh(X >> 2, 3, 61) * 4) - (hsh(X >> 3, 4, 60) < 0.35 ? 3 : 0), mound = melt > 0.7 ? 1 + Math.floor(hsh(X >> 1, 5, 62) * 2) : 0;
+        if (melt < 1 && hsh(X >> 2, 6, 59) > melt + 0.35) continue; // проталины
+        for (let Y = g.top - 3; Y <= g.top + Math.round(g.depth * Math.sqrt(melt)) + bump; Y++) {
           const l = Y < g.top ? g.l0 + (g.top - Y) + 1 : lAt(Y);
           if (X < l - (Y >= g.top ? 1 : 0) || X >= Wd - l + (Y >= g.top ? 1 : 0)) continue;
           if (Y < g.top - mound) continue;
@@ -2520,14 +2530,15 @@
         }
       }
       // шапки на трубе и на вывеске
-      for (const [r, hgt] of [[g.chim, 2], [g.sign, 2]]) for (let X = r[0]; X < r[0] + r[2]; X++) for (let k = 1; k <= hgt + (hsh(X, r[1], 63) < 0.4 ? 1 : 0); k++) cov[(r[1] - 2 + k) * Wd + X] = 1;
+      if (melt > 0.5) for (const [r, hgt] of [[g.chim, 2], [g.sign, 2]]) for (let X = r[0]; X < r[0] + r[2]; X++) for (let k = 1; k <= hgt + (hsh(X, r[1], 63) < 0.4 ? 1 : 0); k++) cov[(r[1] - 2 + k) * Wd + X] = 1;
       for (let Y = 0; Y < Hd; Y++) for (let X = 0; X < Wd; X++) {
         if (!cov[Y * Wd + X]) continue;
         const up = Y > 0 && cov[(Y - 1) * Wd + X], dn = Y + 1 < Hd && cov[(Y + 1) * Wd + X];
-        put(X, Y, !dn ? SND : !up ? SNW : hsh(X, Y, 64) < 0.04 ? SNW : SN);
+        if (melt < 1) put(X, Y, !dn ? [170, 182, 194] : !up ? [236, 241, 245] : [218, 226, 233]); // мокрый весенний снег
+        else put(X, Y, !dn ? SND : !up ? SNW : hsh(X, Y, 64) < 0.04 ? SNW : SN);
       }
       // снег на карнизе
-      for (let X = g.ex[0]; X <= g.ex[1]; X++) if (hsh(X >> 1, 7, 65) > 0.2) put(X, g.eave - 2, hsh(X, 1, 66) < 0.5 ? SN : SNW);
+      if (melt > 0.5) for (let X = g.ex[0]; X <= g.ex[1]; X++) if (hsh(X >> 1, 7, 65) > 0.2) put(X, g.eave - 2, hsh(X, 1, 66) < 0.5 ? SN : SNW);
     }
     // сосульки под карнизом
     const tips = [];

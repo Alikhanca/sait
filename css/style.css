@@ -797,3 +797,6 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
   #t-act { width: 60px; height: 60px; font-size: 16px; bottom: 70px; right: 16px; }
   #t-bag { width: 42px; height: 42px; font-size: 11px; bottom: 58px; right: 88px; }
 }
+/* «Лечь спать» до 21:00: кнопка приглушена, рядом подсказка про время */
+.btn.dim { opacity: .55; }
+.btn small { font-size: .7em; opacity: .8; margin-left: 6px; }

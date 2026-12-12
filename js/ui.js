@@ -209,7 +209,7 @@
       <button class="btn px" data-a="pf">Портфолио</button>
       <button class="btn px" data-a="friends">Друзья</button>
       <button class="btn px" data-a="album">Фотоальбом</button>
-      <button class="btn px" data-a="sleep">Лечь спать</button>
+      <button class="btn px ${CV.game.canSleep() ? '' : 'dim'}" data-a="sleep">Лечь спать${CV.game.canSleep() ? '' : ' <small>с 21:00</small>'}</button>
       <button class="btn px" data-a="set">Настройки</button>
       <button class="btn px" data-a="menu">Выйти в меню</button>
       <p class="hint">Прогресс сохраняется автоматически</p>`);
