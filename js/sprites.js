@@ -574,6 +574,34 @@
     CV.spr.fountain = outline(c);
   })();
 
+  /* ---------- зимой вместо фонтана — большая ёлка (основание того же размера, огни и звезда рисуются в игре) ---------- */
+  (function () {
+    const [c, x] = mk(58, 84);
+    const ell = (cx, cy, rx, ry, col) => {
+      for (let Y = Math.floor(cy - ry); Y <= cy + ry; Y++) for (let X = Math.floor(cx - rx); X <= cx + rx; X++)
+        if (((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 <= 1) R(x, X, Y, 1, 1, typeof col === 'function' ? col(X, Y) : col);
+    };
+    // каменная чаша фонтана, засыпанная снегом
+    ell(29, 72, 25, 10, (X, Y) => (Y > 75 ? P.stoneD : P.stone));
+    ell(29, 70.5, 21, 7, '#dfe9f5');
+    ell(29, 70, 18, 5, (X, Y) => ((X * 3 + Y) % 11 === 0 ? '#c4d4e8' : '#f4f8ff'));
+    R(x, 26, 58, 7, 12, P.woodD); R(x, 26, 58, 2, 12, P.wood);                   // ствол
+    // пять ярусов хвои: каждый ниже — шире, слева светлее, справа темнее, по краю снег
+    const G = ['#2f8a4f', '#3fa05c', '#256f41', '#1d5a35'];
+    for (let i = 4; i >= 0; i--) { // снизу вверх: край верхнего яруса со снегом ложится на нижний
+      const top = 4 + i * 10, h = 17, w0 = 3 + i * 4, w1 = 11 + i * 4.5;
+      for (let r = 0; r < h; r++) {
+        const hw = Math.round(w0 + (w1 - w0) * r / (h - 1)), Y = top + r;
+        for (let X = 29 - hw; X <= 29 + hw; X++) {
+          const t = (X - 29) / hw;
+          R(x, X, Y, 1, 1, t < -0.45 ? G[1] : t < 0.25 ? G[0] : t < 0.7 ? G[2] : G[3]);
+        }
+        if (r === h - 1 || r === h - 2) for (let X = 29 - hw; X <= 29 + hw; X += 3) R(x, X, Y, 2, 1, r === h - 1 ? '#f4f8ff' : '#dfe9f5'); // снег на ветках
+      }
+    }
+    CV.spr.yolka = outline(c);
+  })();
+
   /* ---------- забор, сундук, доска объявлений ---------- */
   (function () {
     let [c, x] = mk(16, 18);

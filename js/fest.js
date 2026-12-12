@@ -30,9 +30,9 @@
       flags: ['#7a5ad6', '#5ac8ff', '#4ef07a', '#ff8fb1'],
     },
     winter: {
-      id: 'newyear', name: 'Новый год', c: '#5ac8ff', prop: 'tree', label: 'Ёлка: подарок', fireworks: true,
-      msg: 'С Новым годом! У фонтана ёлка, а под ней подарок для тебя',
-      news: 'Сегодня <b>Новый год</b>: у фонтана ёлка с подарками, а в полночь… то есть в 20:00 — салют.',
+      id: 'newyear', name: 'Новый год', c: '#5ac8ff', prop: 'gifts', label: 'Подарки под ёлкой', fireworks: true,
+      msg: 'С Новым годом! Под большой ёлкой на площади лежит подарок для тебя',
+      news: 'Сегодня <b>Новый год</b>: под большой ёлкой на площади подарки, а в полночь… то есть в 20:00 — салют.',
       gift: () => CV.reward({ coins: 60, stars: 20 }),
       text: 'Под ёлкой коробка с твоим ником. Внутри — монеты и открытка: «Пусть в новом году все тесты будут зелёными!»',
       flags: ['#e05a5a', '#f2c94c', '#4caf50', '#5ac8ff'],
@@ -101,19 +101,16 @@
       for (let i = 0; i < 4; i++) px(-9, -23 + i * 3, 4 + ((Math.floor(time * 3) + i * 3) % 12), 1, C[i]);
       px(-1, -10, 2, 10, P.ol); px(-5, -1, 10, 1, P.ol);
       px(8, -14, 2, 2, Math.floor(time * 2) % 2 ? '#ff5a5a' : '#4ef07a');
-    } else if (h.prop === 'tree') { // ёлка с мигающими огоньками и подарки
-      const G = ['#2e7d4f', '#3d9a5f'];
-      for (let r = 0; r < 4; r++) { const w = 8 + r * 5, y = -30 + r * 6; px(-w / 2 - 1, y, w + 2, 7, P.ol); px(-w / 2, y + 1, w, 5, G[r % 2]); }
-      px(-2, -6, 4, 4, '#6b3e1f'); px(-2, -34, 4, 4, P.yellow); px(-1, -35, 2, 1, P.yellowL);
-      const L = [[-3, -27], [3, -25], [-6, -21], [5, -19], [-8, -15], [1, -14], [8, -12], [-4, -10]];
-      L.forEach(([x, y], i) => px(x, y, 1, 1, ['#e05a5a', '#f2c94c', '#5ac8ff', '#ff8fb1'][(i + Math.floor(time * 3)) % 4]));
-      px(-13, -6, 8, 6, P.ol); px(-12, -5, 6, 4, '#e05a5a'); px(-9, -5, 1, 4, P.yellow);
-      px(6, -5, 7, 5, P.ol); px(7, -4, 5, 3, '#5ac8ff'); px(9, -4, 1, 3, P.white);
+    } else if (h.prop === 'gifts') { // ёлка стоит на месте фонтана, рядом — гора подарков и мешок
+      const box = (x, y, w, hh, c, rib) => { px(x - 1, y - 1, w + 2, hh + 2, P.ol); px(x, y, w, hh, c); px(x + (w >> 1), y, 1, hh, rib); px(x, y + (hh >> 1), w, 1, rib); };
+      px(-15, -12, 11, 12, P.ol); px(-14, -11, 9, 11, '#c0392b'); px(-14, -11, 9, 2, '#e05a5a'); px(-11, -14, 3, 3, P.ol); px(-10, -13, 1, 1, P.yellow); // мешок
+      box(-3, -7, 9, 7, '#5ac8ff', P.white); box(7, -6, 7, 6, '#e05a5a', P.yellow); box(0, -14, 7, 6, '#4caf50', '#e05a5a');
+      if (Math.floor(time * 2) % 3 === 0) px(4, -17, 1, 1, P.white);
     }
   }
   // флажки от шпиля фонтана к земле и салют вечером
   function overlay(lx, cam, time, h, VW, VH) {
-    const f = CV.world.fountain, top = { x: f.x, y: f.y - 44 };
+    const f = CV.world.fountain, top = { x: f.x, y: f.y - (CV.season().id === 'winter' ? 70 : 44) }; // зимой гирлянды идут от звезды ёлки
     const ends = [[-74, -4], [74, -4], [-40, 46], [36, 48], [-36, -42], [36, -42]]; // столбики не задевают угощение
     for (const [ex, ey] of ends) {
       const ax = f.x + ex, ay = f.y + ey;

@@ -988,7 +988,7 @@
     for (const o of W.objects) {
       if (o.kind === 'rock') { const rk = W.rocks.find(r => r.obj === o); if (rk && rk.broken) continue; }
       if (o.kind === 'boat' && !s.git) continue;
-      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue;
+      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue; // зимняя ёлка выше фонтана
       list.push(o);
     }
     W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: (st.k === 'rare' ? CV.spr.cropsRare : CV.spr.crops)[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13, crop: st.s }); });
@@ -1038,6 +1038,7 @@
         if (o.kind === 'tree') { if (!drawTree(o, oimg, tg)) continue; }
         else if (o.bed) { drawBed(o); continue; }
         else if (o.crop != null) { drawCrop(o); continue; }
+        else if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
         else lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0));
         const bld = W.buildings[o.kind];
         const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
@@ -1263,7 +1264,7 @@
     if (A.pond) drawDucks(A.pond);
     const list = [];
     for (const o of A.objects) {
-      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue;
+      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue; // зимняя ёлка выше фонтана
       list.push(o);
     }
     for (const st of A.stalls) list.push({ sy: st.sy, stall: st });
@@ -1302,6 +1303,7 @@
         occlude(st.front, st.x - cam.x, st.y - cam.y);
       } else {
         if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
+        if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
         const oimg = o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
         const bob = o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0;
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
@@ -1563,7 +1565,7 @@
     const C = [['#e05a5a', '#a83a3a'], ['#4a7fd0', '#355fa8'], ['#f2c94c', '#c99a1a'], ['#2fa89a', '#1f7f74'], ['#c0478a', '#8f2f66'], ['#7a5ad6', '#5a3fb0']][h % 6];
     const X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y) + (o.moving ? Math.floor(time * 6) % 2 : 0);
     const px = (x, y, w, hh, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, hh); };
-    px(-6, -29, 1, 20, P.ol); px(-7, -10, 2, 1, P.ol);                     // ручка
+    px(-6, -31, 1, 22, P.ol); px(-7, -10, 2, 1, P.ol);                     // ручка доходит до купола (его край — строка -32)
     px(-7, -37, 12, 1, P.ol); px(-10, -36, 18, 1, P.ol); px(-11, -35, 20, 4, P.ol); // купол: контур
     px(-6, -36, 8, 1, C[0]); px(-9, -35, 16, 1, C[0]); px(-10, -34, 18, 2, C[0]);
     for (let i = 0; i < 5; i++) px(-10 + i * 4, -32, 2, 1, C[1]);        // зубчики по краю
@@ -1927,6 +1929,33 @@
       lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
       lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
     }
+  }
+  // зимняя ёлка на месте фонтана: гирлянда из мигающих огоньков и звезда; ночью они светятся в слое свечения
+  const YOLKA_L = (function () {
+    const L = [];
+    for (let i = 0; i < 5; i++) { // огоньки по диагонали каждого яруса
+      const top = 4 + i * 10, n = 3 + i;
+      for (let k = 0; k < n; k++) {
+        const r = 5 + Math.round(k / Math.max(1, n - 1) * 9), hw = 3 + i * 4 + (8 + i * 0.5) * r / 16;
+        L.push([Math.round(29 - hw * 0.85 + (k / Math.max(1, n - 1)) * hw * 1.7), top + r]);
+      }
+    }
+    return L;
+  })();
+  function drawYolka(o) {
+    const img = CV.spr.yolka, X = Math.round(o.x - cam.x), Y = Math.round(o.y - 32 - cam.y);
+    lx.drawImage(img, X, Y);
+    if (glowOn) occlude(img, X, Y);
+    const C = ['#ff5a5a', '#f2c94c', '#5ac8ff', '#ff8fb1', '#7dff9a'], tick = Math.floor(time * 2.5);
+    YOLKA_L.forEach(([lx0, ly0], i) => {
+      const c = C[(i + tick) % 5];
+      lx.fillStyle = c; lx.fillRect(X + lx0, Y + ly0, 2, 2);
+      if (glowOn) { gx.globalCompositeOperation = 'source-over'; gx.fillStyle = c; gx.fillRect(X + lx0, Y + ly0, 2, 2); }
+    });
+    // звезда на макушке
+    const star = (g, c, c2) => { if (g === lx) { g.fillStyle = P.ol; g.fillRect(X + 26, Y - 3, 7, 7); } g.fillStyle = c; g.fillRect(X + 27, Y - 2, 5, 5); g.fillRect(X + 29, Y - 5, 1, 2); g.fillRect(X + 24, Y, 2, 1); g.fillRect(X + 33, Y, 2, 1); g.fillStyle = c2; g.fillRect(X + 28, Y - 1, 2, 2); };
+    star(lx, P.yellow, P.yellowL);
+    if (glowOn) { gx.globalCompositeOperation = 'source-over'; star(gx, P.yellow, P.yellowL); }
   }
   function drawSpray(o) {
     const cx = o.x + 29 - cam.x, cy = o.y + 19 - cam.y;
