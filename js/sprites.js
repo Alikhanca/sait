@@ -778,6 +778,14 @@
     }
     for (let f = 0; f < 3; f++) frames[2][f] = mirror(frames[1][f]);
     frames.wave = [1, 2].map(w => { const [c, x] = mk(20, 26); drawChar(x, 0, 0, p, w); return outline(c); });
+    { // сидит на лавочке лицом к нам: колени вперёд, ноги свисают, руки на коленях
+      const [c, x] = mk(18, 26); drawChar(x, 0, 0, p);
+      x.clearRect(0, 20, 18, 6);
+      R(x, 5, 20, 8, 1, p.pants); R(x, 5, 20, 3, 1, p.pantsL || p.pants);
+      R(x, 5, 21, 3, 1, p.pants); R(x, 10, 21, 3, 1, p.pants); R(x, 5, 22, 3, 1, p.boots); R(x, 10, 22, 3, 1, p.boots);
+      R(x, 4, 18, 2, 2, P.skin); R(x, 12, 18, 2, 2, P.skin);
+      frames.sit = outline(c);
+    }
     return frames;
   };
   CV.PALS = {

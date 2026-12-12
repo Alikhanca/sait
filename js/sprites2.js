@@ -185,18 +185,23 @@
      r — прямоугольник льда {x, y, w, h}; бортики стоят вплотную снаружи (4px).
      Боковые бортики рисуются на земле, верхний и нижний — объектами, чтобы закрывать ноги стоящих за ними.
      gaps: проходы {n:[x0,x1], s:[x0,x1], w:[y0,y1], e:[y0,y1]} */
-  const ICE = ['#d7edf9', '#d0e8f6', '#dcf0fa', '#cfe6f5'], OLR = '#2a3550', RAIL = '#2f6fd6', RAILL = '#5a90ea', PANEL = '#f2f6fa', PANELD = '#c9d6e2';
+  const ICE = ['#d7edf9', '#d0e8f6', '#dcf0fa', '#cfe6f5'], ASPH = ['#636d7b', '#5a6472', '#6b7583', '#5f6977'];
+  // бортики катка — бело-синие; забор спортплощадки — зелёный
+  const KIT = {
+    ice: { ol: '#2a3550', rail: '#2f6fd6', railL: '#5a90ea', panel: '#f2f6fa', panelD: '#c9d6e2', ad: ['#d9483b', '#f2c94c', '#2f6fd6', '#4caf50'] },
+    court: { ol: '#1f3a26', rail: '#2e6b3a', railL: '#6fbf7a', panel: '#4f9a5a', panelD: '#3a7a45', ad: ['#f08a3a', '#ffffff', '#f2c94c', '#ffffff'] },
+  };
   const cut = (a0, a1, gap) => gap ? [[a0, gap[0]], [gap[1], a1]].filter(([a, b]) => b - a > 2) : [[a0, a1]];
   const boards = {};
-  function boardH(L) { // бортик вдоль: синие перила, белые панели с рекламой
-    if (boards[L]) return boards[L];
-    const [c, x] = mk(L, 9);
-    R(x, 0, 0, L, 1, OLR); R(x, 0, 1, L, 1, RAILL); R(x, 0, 2, L, 1, RAIL); R(x, 0, 3, L, 4, PANEL); R(x, 0, 7, L, 1, PANELD); R(x, 0, 8, L, 1, OLR);
-    const AD = ['#d9483b', '#f2c94c', '#2f6fd6', '#4caf50'];
-    for (let k = 6, i = 0; k + 12 < L; k += 26, i++) { R(x, k, 4, 12, 2, AD[i % 4]); R(x, k + 1, 4, 3, 1, '#ffffff88'); }
-    for (let k = 0; k < L; k += 26) R(x, k, 3, 1, 5, PANELD);
-    R(x, 0, 0, 1, 9, OLR); R(x, L - 1, 0, 1, 9, OLR);
-    return (boards[L] = c);
+  function boardH(L, kit) { // бортик вдоль: перила, панели с рекламой
+    const key = L + kit;
+    if (boards[key]) return boards[key];
+    const K = KIT[kit], [c, x] = mk(L, 9);
+    R(x, 0, 0, L, 1, K.ol); R(x, 0, 1, L, 1, K.railL); R(x, 0, 2, L, 1, K.rail); R(x, 0, 3, L, 4, K.panel); R(x, 0, 7, L, 1, K.panelD); R(x, 0, 8, L, 1, K.ol);
+    for (let k = 6, i = 0; k + 12 < L; k += 26, i++) { R(x, k, 4, 12, 2, K.ad[i % 4]); R(x, k + 1, 4, 3, 1, '#ffffff88'); }
+    for (let k = 0; k < L; k += 26) R(x, k, 3, 1, 5, K.panelD);
+    R(x, 0, 0, 1, 9, K.ol); R(x, L - 1, 0, 1, 9, K.ol);
+    return (boards[key] = c);
   }
   function plot(x, px, py, col) { x.fillStyle = col; x.fillRect(Math.round(px), Math.round(py), 1, 1); }
   function ellipse(x, cx, cy, rx, ry, col, th) {
@@ -207,13 +212,14 @@
     // лёд, разметка и боковые бортики прямо на холсте земли
     paint(x, r, style, gaps) {
       gaps = gaps || {};
-      const rnd = CV.gfx.rng(r.x * 7 + r.y);
+      const rnd = CV.gfx.rng(r.x * 7 + r.y), court = style === 'court', K = KIT[court ? 'court' : 'ice'];
       for (let py = r.y; py < r.y + r.h; py++) for (let px = r.x; px < r.x + r.w; px++) {
+        if (court) { const n = ((px * 73856093) ^ (py * 19349663)) >>> 0; plot(x, px, py, ASPH[n % 7 < 4 ? 0 : 1 + n % 3]); continue; } // асфальт с крапинками
         const n = ((Math.floor(px / 5) * 73856093) ^ (Math.floor(py / 3) * 19349663)) >>> 0;
         plot(x, px, py, ICE[n % 4 === 0 ? 1 + (n >> 3) % 3 : 0]);
       }
       x.save(); x.beginPath(); x.rect(r.x, r.y, r.w, r.h); x.clip();
-      for (let i = 0; i < r.w * r.h / 900; i++) { // царапины от коньков: плавные дуги
+      for (let i = 0; i < (court ? 0 : r.w * r.h / 900); i++) { // царапины от коньков: плавные дуги
         let px = r.x + rnd() * r.w, py = r.y + rnd() * r.h, a = rnd() * 6.28;
         const len = 8 + rnd() * 26, bend = (rnd() - 0.5) * 0.12;
         for (let k = 0; k < len; k++) { plot(x, px, py, '#eef8fd'); px += Math.cos(a); py += Math.sin(a) * 0.6; a += bend; }
@@ -230,6 +236,20 @@
           for (let yy = -9; yy <= 9; yy++) for (let xx = 0; xx <= 9; xx++) if (xx * xx + yy * yy <= 81) plot(x, gx + dir * xx, cy + yy, xx * xx + yy * yy > 64 ? RED : '#9fd0f2');
           for (const fy of [0.28, 0.72]) { const fx = gx + dir * 34; ellipse(x, fx, r.y + r.h * fy, 9, 9, RED); x.fillStyle = RED; x.fillRect(Math.round(fx) - 1, Math.round(r.y + r.h * fy) - 1, 2, 2); }
         }
+      } else if (court) { // стритбол: разметка, «краска» под кольцами, трёхочковые дуги
+        const L = '#e8ecef', KEY = '#b8553a', ins = 6;
+        x.fillStyle = L; x.fillRect(r.x + ins, r.y + ins, r.w - ins * 2, 1); x.fillRect(r.x + ins, r.y + r.h - ins - 1, r.w - ins * 2, 1);
+        x.fillRect(r.x + ins, r.y + ins, 1, r.h - ins * 2); x.fillRect(r.x + r.w - ins - 1, r.y + ins, 1, r.h - ins * 2);
+        x.fillRect(Math.round(cx), r.y + ins, 1, r.h - ins * 2);
+        ellipse(x, cx, cy, 14, 14, L); ellipse(x, cx, cy, 13, 13, '#f08a3a');
+        for (const s of [-1, 1]) {
+          const ex = s < 0 ? r.x + ins : r.x + r.w - ins, kw = 32, kh = 34;
+          x.fillStyle = KEY; x.fillRect(s < 0 ? ex + 1 : ex - kw, Math.round(cy - kh / 2), kw - 1, kh);
+          x.fillStyle = L; x.fillRect(s < 0 ? ex : ex - kw, Math.round(cy - kh / 2), kw, 1); x.fillRect(s < 0 ? ex : ex - kw, Math.round(cy + kh / 2), kw, 1);
+          x.fillRect(ex - s * kw, Math.round(cy - kh / 2), 1, kh);
+          for (let a = -1.5708; a <= 1.5708; a += 0.02) { plot(x, ex - s * (kw + Math.cos(a) * 12), cy + Math.sin(a) * 12, L); } // штрафной полукруг
+          for (let a = -1.35; a <= 1.35; a += 0.01) plot(x, ex - s * Math.cos(a) * 56, cy + Math.sin(a) * (r.h / 2 - ins - 4), L); // трёхочковая
+        }
       } else { // «Медеу»: дорожка для конькобежцев и снежинка в центре
         ellipse(x, cx, cy, r.w / 2 - 10, r.h / 2 - 10, '#e07070');
         ellipse(x, cx, cy, r.w / 2 - 24, r.h / 2 - 22, '#e07070');
@@ -242,20 +262,27 @@
       x.restore();
       // боковые бортики: сверху видны только перила
       for (const [side, bx] of [['w', r.x - 4], ['e', r.x + r.w]]) for (const [a, b] of cut(r.y - 4, r.y + r.h + 4, gaps[side])) {
-        R(x, bx, a, 4, b - a, PANEL); R(x, bx, a, 1, b - a, OLR); R(x, bx + 3, a, 1, b - a, OLR); R(x, bx + 1, a, 1, b - a, RAIL);
-        R(x, bx, a, 4, 1, OLR); R(x, bx, b - 1, 4, 1, OLR);
+        R(x, bx, a, 4, b - a, K.panel); R(x, bx, a, 1, b - a, K.ol); R(x, bx + 3, a, 1, b - a, K.ol); R(x, bx + 1, a, 1, b - a, K.rail);
+        R(x, bx, a, 4, 1, K.ol); R(x, bx, b - 1, 4, 1, K.ol);
       }
     },
+    // холст размером с площадку и бортики: рисуется поверх земли (каток и площадка меняются по сезонам)
+    overlay(r, style, gaps) {
+      const [c, x] = mk(r.w + 8, r.h + 8), sh = {};
+      for (const k in gaps || {}) sh[k] = gaps[k].map(v => v - (k === 'n' || k === 's' ? r.x : r.y) + 4);
+      CV.rink.paint(x, { x: 4, y: 4, w: r.w, h: r.h }, style, sh);
+      return c;
+    },
     // верхний и нижний бортики-объекты и все стенки для столкновений
-    pieces(r, gaps) {
-      gaps = gaps || {};
+    pieces(r, gaps, kit) {
+      gaps = gaps || {}; kit = kit || 'ice';
       const objs = [], solids = [];
       for (const [a, b] of cut(r.x - 4, r.x + r.w + 4, gaps.n)) {
-        objs.push({ img: boardH(Math.round(b - a)), x: a, y: r.y - 8, sy: r.y - 1, kind: 'board' });
+        objs.push({ img: boardH(Math.round(b - a), kit), x: a, y: r.y - 8, sy: r.y - 1, kind: 'board' });
         solids.push({ x: a, y: r.y - 4, w: b - a, h: 4 });
       }
       for (const [a, b] of cut(r.x - 4, r.x + r.w + 4, gaps.s)) {
-        objs.push({ img: boardH(Math.round(b - a)), x: a, y: r.y + r.h - 4, sy: r.y + r.h + 3, kind: 'board' });
+        objs.push({ img: boardH(Math.round(b - a), kit), x: a, y: r.y + r.h - 4, sy: r.y + r.h + 3, kind: 'board' });
         solids.push({ x: a, y: r.y + r.h - 3, w: b - a, h: 6 });
       }
       for (const [side, bx] of [['w', r.x - 4], ['e', r.x + r.w]]) for (const [a, b] of cut(r.y - 4, r.y + r.h + 4, gaps[side])) solids.push({ x: bx, y: a, w: 4, h: b - a });
@@ -263,4 +290,15 @@
     },
     inside: (r, px, py) => px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h,
   };
+  // баскетбольное кольцо на стойке (смотрит вправо; для правого края — зеркальное). Основание стойки — нижний край
+  CV.spr.hoop = (function () {
+    const [c, x] = mk(24, 44);
+    R(x, 2, 12, 3, 30, '#4a5260'); R(x, 2, 12, 1, 30, '#6a7280'); R(x, 0, 40, 7, 3, '#3a3346');   // стойка и опора
+    R(x, 4, 12, 6, 2, '#4a5260');                                                          // вылет
+    R(x, 9, 2, 4, 18, '#ffffff'); R(x, 9, 2, 4, 1, '#c9d6e2'); R(x, 12, 2, 1, 18, '#c9d6e2'); R(x, 10, 7, 2, 7, '#d9483b');  // щит
+    R(x, 13, 13, 9, 1, '#f08a3a'); R(x, 13, 16, 9, 1, '#d06a1a'); R(x, 13, 13, 1, 4, '#f08a3a'); R(x, 21, 13, 1, 4, '#d06a1a'); // кольцо
+    for (let k = 0; k < 4; k++) R(x, 14 + k % 2 + k, 17 + k, 6 - k, 1, k % 2 ? '#ffffffaa' : '#ffffff');                   // сетка
+    return outline(c);
+  })();
+  CV.spr.hoopR = CV.gfx.mirror(CV.spr.hoop);
 })();

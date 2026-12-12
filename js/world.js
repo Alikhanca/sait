@@ -56,7 +56,7 @@
   for (let y = 15; y < SR + 3; y++) { set(85, y, PATH); set(86, y, PATH); set(87, y, PATH); }
   for (let x = 81; x < 86; x++) { set(x, 15, PATH); set(x, 16, PATH); set(x, 17, PATH); }
   for (let y = 13; y < 16; y++) { set(29, y, PATH); set(30, y, PATH); }            // к пекарне
-  // каток «Медеу» к востоку от мастерской: лёд круглый год, вокруг дорожка; входы с главной дороги и с нижней тропы
+  // «Медеу» к востоку от мастерской: зимой каток, в остальные сезоны — стритбольная площадка; вокруг дорожка, входы с главной дороги и с нижней тропы
   const MEDEU = (W.medeu = { x: 51 * T, y: 22 * T, w: 11 * T, h: 8 * T });
   const MEDEU_GAPS = { n: [55 * T, 58 * T], w: [25 * T, 28 * T] };
   for (let y = 21; y <= 30; y++) for (let x = 50; x <= 62; x++) set(x, y, PATH);
@@ -139,7 +139,7 @@
   };
   const [gc, gx] = CV.paintGround(get, MW, MH, (tx, ty) => tx >= MEADOW.x0 && tx <= MEADOW.x1 && ty >= MEADOW.y0 && ty <= MEADOW.y1);
   W.groundCanvas = gc;
-  CV.rink.paint(gx, MEDEU, 'medeu', MEDEU_GAPS);
+  W.medeuImg = { winter: CV.rink.overlay(MEDEU, 'medeu', MEDEU_GAPS), warm: CV.rink.overlay(MEDEU, 'court', MEDEU_GAPS) };
 
   (function plaza() {
     const [pc, px] = mk(32, 32);
@@ -232,17 +232,25 @@
   addObj({ img: CV.spr.fountain, x: 25 * T - 29, y: 17 * T - 32, sy: 17 * T + 14, kind: 'fountain' });
   solid(25 * T - 24, 17 * T - 2, 48, 18);
 
-  // каток «Медеу»: бортики, прожекторы по углам и скамейки для зрителей
+  // «Медеу»: бортики катка зимой, забор и кольца площадки летом, прожекторы по углам и скамейки для зрителей
   {
-    const r = MEDEU, pc = CV.rink.pieces(r, MEDEU_GAPS);
-    for (const o of pc.objs) addObj(o);
-    W.solids.push(...pc.solids);
+    const r = MEDEU, cy = r.y + r.h / 2;
+    for (const [kit, flag] of [['ice', 'winter'], ['court', 'warm']]) {
+      const pc = CV.rink.pieces(r, MEDEU_GAPS, kit);
+      for (const o of pc.objs) addObj(Object.assign(o, { [flag]: true }));
+      if (flag === 'winter') W.solids.push(...pc.solids); // стенки у катка и забора одинаковые
+    }
+    W.hoops = [{ x: r.x + 19, y: cy + 2, h: 28, dir: 1 }, { x: r.x + r.w - 19, y: cy + 2, h: 28, dir: -1 }];
+    addObj({ img: CV.spr.hoop, x: r.x + 2, y: cy - 41, sy: cy + 2, kind: 'hoop', warm: true });
+    addObj({ img: CV.spr.hoopR, x: r.x + r.w - 26, y: cy - 41, sy: cy + 2, kind: 'hoop', warm: true });
+    W.solids.push({ x: r.x + 2, y: cy - 1, w: 7, h: 3, warm: true }, { x: r.x + r.w - 9, y: cy - 1, w: 7, h: 3, warm: true });
     for (const [px, py] of [[r.x - 10, r.y - 6], [r.x + r.w + 10, r.y - 6], [r.x - 10, r.y + r.h + 10], [r.x + r.w + 10, r.y + r.h + 10]]) {
       addObj({ img: CV.spr.lamp, x: px - 5, y: py - 33, sy: py - 1, kind: 'lamp', shadow: 4, lx: px, ly: py });
       solid(px - 3, py - 5, 6, 4);
     }
     for (const bx of [r.x + 22, r.x + r.w - 52]) { addObj({ img: CV.spr.bench, x: bx, y: r.y + r.h + 6, sy: r.y + r.h + 20, kind: 'deco' }); solid(bx + 1, r.y + r.h + 10, 28, 8); }
-    W.labels.push({ text: 'Каток «Медеу»', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6' });
+    W.medeuLabel = { text: 'Каток «Медеу»', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6' }; // надпись меняется по сезону (game.js)
+    W.labels.push(W.medeuLabel);
   }
 
   // Git-причал: табличка, лодка до острова хакатона (появляется после первого урока)
@@ -360,6 +368,15 @@
   for (const tx of [8, 22, 30, 56]) lampAt(tx * T + 8, 43 * T + 12);
   for (const tx of [20, 40]) lampAt(tx * T + 8, 47 * T + 12);
   for (const tx of [20, 30, 40, 52, 62, 72, 82]) lampAt(tx * T + 8, (SR + 3) * T + 12);
+  // лавочки у прудов, у причала и у пекарни: на них можно присесть (ставятся только на свободное место)
+  const benchAt = (px, py) => {
+    const bx = { x: px + 1, y: py + 4, w: 28, h: 8 };
+    if (W.solids.some(s => bx.x < s.x + s.w + 3 && bx.x + bx.w + 3 > s.x && bx.y < s.y + s.h + 3 && bx.y + bx.h + 3 > s.y)) return;
+    for (let x = px; x <= px + 30; x += 15) if (get(Math.floor(x / T), Math.floor((py + 10) / T)) === WATER) return;
+    addObj({ img: CV.spr.bench, x: px, y: py, sy: py + 14, kind: 'deco' }); solid(px + 1, py + 4, 28, 8);
+  };
+  for (const [px, py] of [[300, 372], [96, 716], [150, 716], [934, 296], [440, 120], [330, 120]]) benchAt(px, py);
+
   // камни (можно разбить киркой)
   const rocks = [[12, 14], [33, 16], [42, 18], [19, 19], [29, 28], [45, 23], [17, 7], [27, 6], [6, 15], [35, 29],
     [54, 19], [61, 24], [51, 9], [30, 39], [9, 38], [38, 48], [20, 53], [57, 41], [64, 49], [3, 30],
@@ -385,14 +402,14 @@
           if (x1 > l && x0 < rr && y1 > t && y0 < b) return true;
         }
     for (const s of W.solids) {
-      if (s.off || s === ignore) continue;
+      if (s.off || s === ignore || (s.warm && CV.frozen())) continue;
       if (x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h) return true;
     }
     return false;
   };
   W.isWater = (tx, ty) => get(tx, ty) === WATER;
   W.inMedeu = (tx, ty) => CV.rink.inside(MEDEU, tx * T + 8, ty * T + 8);
-  W.isIce = (tx, ty) => W.inMedeu(tx, ty) || (get(tx, ty) === WATER && SEA[ty * MW + tx] === 0 && CV.frozen());
+  W.isIce = (tx, ty) => CV.frozen() && (W.inMedeu(tx, ty) || (get(tx, ty) === WATER && SEA[ty * MW + tx] === 0));
   W.waterTiles = [];
   for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (get(tx, ty) === WATER) W.waterTiles.push([tx, ty]);
   W.pondTiles = W.waterTiles.filter(([tx, ty]) => !SEA[ty * MW + tx]);
