@@ -635,3 +635,8 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
   .account [data-about] { display: none; }
   .account .row2 { margin-top: 2px; }
 }
+
+/* друзья */
+.friends { list-style: none; margin: 8px 0; padding: 0; max-height: 46vh; overflow: auto; }
+.friends li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
+.friends .hearts { color: #e0457b; letter-spacing: 2px; white-space: nowrap; }

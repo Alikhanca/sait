@@ -243,7 +243,7 @@
     L.push({ x: W.pierSign.x, y: W.pierSign.y, r: 14, label: 'Git-причал', act: () => CV.git.talk() });
     L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
     for (const n of NPCS) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
-    for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: 'Говорить: ' + v.name, act: () => CV.village.talk(v), npc: v });
+    for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: 'Говорить: ' + v.name, act: () => { CV.friends.met(v); CV.village.talk(v); }, npc: v });
     for (const h of Object.values(W.huts)) L.push({ x: h.door.x, y: h.door.y - 2, r: 13, label: 'Постучать', act: () => CV.village.knock(h.id) });
     const B = W.buildings;
     L.push({ x: B.home.door.x, y: B.home.door.y, r: 18, label: 'Войти домой', act: enterHome });
@@ -276,6 +276,8 @@
       const dist = Math.hypot(t.x - fx, t.y - fy);
       if (dist < t.r && dist < bd) { bd = dist; best = t; }
     }
+    // в руке еда или находка — можно подарить (раз в день каждому)
+    if (best && best.npc) { const gid = CV.friends.giftable(best.npc); if (gid) { const n = best.npc; return Object.assign({}, best, { label: 'Подарить: ' + CV.ITEMS[gid].name, act: () => CV.friends.gift(n, gid) }); } }
     return best;
   }
   function act() {
@@ -497,6 +499,7 @@
     const D = (text, options) => ui.dialog({ who: n.id, name: n.name, tag: n.tag, bg: n.bg, text, options });
     const first = !s.talked[n.id];
     s.talked[n.id] = true;
+    CV.friends.met(n);
     CV.hud.update();
     if (n.id === 'aidar') {
       if (first) {
@@ -711,7 +714,9 @@
     updateTouch();
   }
 
-  CV.game = { sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
+  const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
+  CV.game = { people, sleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   function dust() { // облачко пыли из-под ног: на улице — земля или снег, дома — опилки, в шахте — каменная крошка

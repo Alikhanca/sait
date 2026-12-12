@@ -203,6 +203,7 @@
       <button class="btn orange px" data-a="go">Продолжить</button>
       <button class="btn px" data-a="bag">Рюкзак и навыки</button>
       <button class="btn px" data-a="ach">Значки · ${CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length}/${CV.ACH.length}</button>
+      <button class="btn px" data-a="friends">Друзья</button>
       <button class="btn px" data-a="album">Фотоальбом</button>
       <button class="btn px" data-a="sleep">Лечь спать</button>
       <button class="btn px" data-a="set">Настройки</button>
@@ -215,6 +216,7 @@
       if (a === 'bag') { ui.close(m); ui.inventory(); }
       if (a === 'ach') { ui.close(m); ui.badges(); }
       if (a === 'album') { ui.close(m); CV.life.album(); }
+      if (a === 'friends') { ui.close(m); CV.friends.list(); }
       if (a === 'sleep') { ui.close(m); CV.game.sleep(); }
       if (a === 'set') ui.settings();
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
