@@ -682,3 +682,9 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .pf-rec div { background: rgba(255,255,255,.5); border: 2px solid rgba(0,0,0,.12); border-radius: 8px; padding: 5px 6px; display: flex; flex-direction: column; gap: 2px; }
 .pf-rec small { font-size: 11px; opacity: .7; } .pf-rec b { font-size: 15px; }
 @media (max-width: 640px) { .pf-skills { grid-template-columns: 1fr; } .pf-rec { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* фото-задания в альбоме */
+.al-tasks { margin: 6px 0 10px; text-align: left; }
+.al-tasks summary { cursor: pointer; font-size: 11px; padding: 4px 0; }
+.al-tasks ul { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; }
+.al-tasks li { font-size: 14px; opacity: .75; } .al-tasks li.ok { opacity: 1; color: #2f8a4a; font-weight: bold; }

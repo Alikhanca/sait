@@ -114,6 +114,32 @@
     if (g.home) return 'Дом';
     return 'Долина';
   }
+  // фото-задания: особые кадры, за первый такой снимок — очки и отметка в альбоме
+  function nearFriend() {
+    const g = CV.game, P = g.player;
+    let L;
+    if (g.area) L = g.area.npcs.concat(g.area.walkers || []);
+    else if (!g.home && !g.cave) { const far = new Set(['city', 'island'].flatMap(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); })); L = g.people().filter(n => !far.has(n)); }
+    else return null;
+    return L.find(n => !n.inside && n.vis !== 0 && Math.hypot(n.x - P.x, n.y - P.y) < 40) || null;
+  }
+  const SHOTS = [
+    { id: 'friend', n: 'Селфи с жителем', t: () => !!nearFriend() },
+    { id: 'fest', n: 'Праздник в долине', t: g => !!CV.holiday() && !g.area && !g.home && !g.cave },
+    { id: 'rainbow', n: 'Радуга', t: g => rainbow() && !g.home && !g.cave },
+    { id: 'rain', n: 'Дождливый день', t: g => rain() && !g.home && !g.cave },
+    { id: 'night', n: 'Ночные фонари', t: g => CV.state.minutes >= 20 * 60 && !g.home && !g.cave },
+    { id: 'winter', n: 'Зимняя долина', t: g => CV.season().id === 'winter' && !g.area && !g.home && !g.cave },
+    { id: 'island', n: 'Остров хакатона', t: g => !!g.area && g.area.id === 'island' },
+    { id: 'cave', n: 'В глубине шахты', t: g => !!g.cave },
+    { id: 'cozy', n: 'Уютный дом', t: g => g.home && CV.furniture && CV.furniture.ITEMS.filter(i => CV.furniture.has(i.id)).length >= 3 },
+  ];
+  function shotsDone() { const s = CV.state; s.shots = s.shots || {}; return s.shots; }
+  function checkShots() {
+    const g = CV.game, done = shotsDone(), got = [];
+    for (const q of SHOTS) if (!done[q.id]) { try { if (q.t(g)) { done[q.id] = CV.state.day; got.push(q.n); } } catch (e) { /* пропустить */ } }
+    if (got.length) setTimeout(() => ui.toast('Фото-задание: ' + got.join(', ') + '! ' + CV.reward({ stars: 20 * got.length }), P.pink), 900);
+  }
   function photo() {
     const s = CV.state, src = document.getElementById('game');
     if (!s || !src) return;
@@ -125,17 +151,22 @@
     x.fillStyle = '#2b1a10'; x.fillRect(0, h, w, 3);
     x.font = '12px "Press Start 2P", monospace'; x.textBaseline = 'middle';
     const hh = String(Math.floor(s.minutes / 60)).padStart(2, '0') + ':' + String(Math.floor(s.minutes % 60)).padStart(2, '0');
-    x.fillText(s.name + ' · ' + place(), 12, h + strip / 2 + 1);
+    const hol = CV.holiday && CV.holiday(), fr = nearFriend();
+    const left = s.name + (fr ? ' и ' + fr.name.split(' ').pop() : '') + ' · ' + place() + (hol ? ' · ' + hol.name : '');
     const right = 'День ' + s.day + ' · ' + CV.season().n + ' · ' + hh;
+    // длинная подпись — шрифт поменьше, чтобы левая часть не наезжала на дату
+    for (const fs of [12, 10, 8, 7]) { x.font = fs + 'px "Press Start 2P", monospace'; if (x.measureText(left + right).width + 40 <= w) break; }
+    x.fillText(left, 12, h + strip / 2 + 1);
     x.fillText(right, w - 12 - x.measureText(right).width, h + strip / 2 + 1);
     let url;
     try { url = c.toDataURL('image/jpeg', 0.82); } catch (e) { ui.toast('Не получилось сделать снимок', '#c24470'); return; }
     const list = loadPhotos();
-    list.unshift({ url, day: s.day, place: place(), t: Date.now() });
+    list.unshift({ url, day: s.day, place: place() + (hol ? ' · ' + hol.name : ''), t: Date.now() });
     while (list.length > MAX_PHOTOS) list.pop();
     try { localStorage.setItem(PHOTOS, JSON.stringify(list)); }
     catch (e) { list.pop(); try { localStorage.setItem(PHOTOS, JSON.stringify(list)); } catch (e2) { ui.toast('В альбоме нет места: удали старые снимки', '#c24470'); return; } }
     s.photos = (s.photos || 0) + 1;
+    checkShots();
     CV.save();
     const f = document.createElement('div'); f.className = 'photo-flash'; document.body.appendChild(f);
     setTimeout(() => f.remove(), 450);
@@ -147,6 +178,9 @@
     const m = ui.open('album', `<h3 class="px">${CV.iconHTML('camera', 'sm')} Фотоальбом · ${list.length}/${MAX_PHOTOS}</h3>
       ${list.length ? '<div class="al-grid">' + list.map((p, i) => `<button class="al-ph" data-i="${i}"><img src="${p.url}" alt=""><span>День ${p.day} · ${esc(p.place)}</span></button>`).join('') + '</div>'
         : '<p class="hint">Пока пусто. Нажми P в игре (или «Снимок» ниже), чтобы сфотографировать долину.</p>'}
+      <details class="al-tasks"><summary class="px">Фото-задания · ${SHOTS.filter(q => shotsDone()[q.id]).length}/${SHOTS.length}</summary>
+        <ul>${SHOTS.map(q => `<li class="${shotsDone()[q.id] ? 'ok' : ''}">${shotsDone()[q.id] ? '✓' : '☐'} ${esc(q.n)}</li>`).join('')}</ul>
+        <p class="hint">Сделай особый кадр — получишь +20 очков за каждый.</p></details>
       <div class="al-view hidden"><img alt=""><div class="row2"><a class="btn px" data-dl download="capedu-valley.jpg">Скачать</a><button class="btn ghost px" data-del>Удалить</button><button class="btn px" data-back>Назад</button></div></div>
       <div class="row2"><button class="btn orange px" data-shot>Снимок</button><button class="btn green px" data-x>Закрыть</button></div>`);
     const view = $('.al-view', m.el), grid = $('.al-grid', m.el);
@@ -245,5 +279,5 @@
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
-  CV.life = { morning, rain, rainbow, drawRain, drawRainbow, alert, tick, nightDuty, photo, album, guest, board, GUESTS, JOBS, NIGHT };
+  CV.life = { SHOTS, morning, rain, rainbow, drawRain, drawRainbow, alert, tick, nightDuty, photo, album, guest, board, GUESTS, JOBS, NIGHT };
 })();
