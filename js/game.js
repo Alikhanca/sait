@@ -239,6 +239,12 @@
       L.push({ x: C.up.x, y: C.up.y - 4, r: 16, label: C.floor === 1 ? 'Выйти наружу' : 'Подняться на ярус ' + (C.floor - 1), act: goUp });
       if (C.term) L.push({ x: C.term.x, y: C.term.y - 4, r: 14, label: 'Старый терминал: сборка строки', act: () => CV.mini.assemble() });
       if (C.down) L.push({ x: C.down.x, y: C.down.y, r: 16, label: 'Спуститься на ярус ' + (C.floor + 1), act: goDown });
+      const mv = C.miner && C.miner.on && C.miner.v;
+      if (mv) L.push({ x: mv.x, y: mv.y - 4, r: 24, label: 'Говорить: Бауыржан', act: () => {
+        const v = CV.village.list.find(v => v.work === 'mine'), was = v.act;
+        mv.dir = Math.abs(pl.x - mv.x) > Math.abs(pl.y - mv.y) ? (pl.x < mv.x ? 1 : 2) : (pl.y < mv.y ? 3 : 0); mv.faceT = 2;
+        v.act = 'pick'; CV.village.talk(v); v.act = was;
+      } });
       if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
       for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: 'Добыть: ' + CV.ITEMS[o.k].name.toLowerCase(), act: () => mineOre(o) });
       return L;
@@ -1835,6 +1841,18 @@
 
   /* ---------- шахта изнутри ---------- */
   const GLINT = { gold: 1, gem: 1, diamond: 1, silver: 1 };
+  // шахтёр под землёй: пока он «в шахте», на первом ярусе он долбит стену киркой у своей вагонетки
+  function minerHere() {
+    const C = cave, M = C && C.miner;
+    const v = CV.village.list.find(v => v.work === 'mine');
+    const on = !!(M && v && v.inside === 'mine' && v.mode === 'work');
+    if (M) M.on = on;
+    if (!on) return null;
+    if (!M.v) M.v = { id: v.id, x: M.x, y: M.y, dir: M.dir, moving: false, anim: 0, act: 'pick', cart: 'full' };
+    const mv = M.v;
+    if (mv.faceT > 0 && !CV.paused) { mv.faceT -= 1 / 60; if (mv.faceT <= 0) mv.dir = M.dir; } // поговорили — снова к стене
+    return mv;
+  }
   function renderCave() {
     const C = cave, s = CV.state;
     cam.x = Math.round(VW >= C.w ? (C.w - VW) / 2 : Math.max(0, Math.min(C.w - VW, pl.x - VW / 2)));
@@ -1848,12 +1866,15 @@
     for (const d of C.deco) list.push({ sy: d.sy, img: d.img, x: d.x, y: d.y });
     list.push({ sy: C.up.y, img: CV.spr.ladderUp, x: C.up.x - 10, y: C.up.y - 31 });
     for (const o of C.ores) if (!o.gone) list.push({ sy: o.y, ore: o });
+    const mv = minerHere();
+    if (mv) list.push({ sy: mv.y, vil: mv });
     list.push({ sy: pl.y, player: true });
     if (s.pet) list.push({ sy: pet.y, pet: true });
     list.sort((a, b) => a.sy - b.sy);
     for (const o of list) {
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
+      else if (o.vil) drawVillager(o.vil);
       else if (o.torch) lx.drawImage(CV.spr.torch, o.torch.x - 4 - cam.x, o.torch.y - 4 - cam.y);
       else if (o.ore) {
         const r = o.ore, ox = r.shake > 0 ? Math.round(Math.sin(time * 70)) : 0;
@@ -1868,6 +1889,7 @@
     const lights = [{ x: pl.x - cam.x, y: pl.y - 10 - cam.y, r: 66 + CV.pickLevel() * 6 + Math.sin(time * 9) * 0.8 }];
     for (const t of C.torches) lights.push({ x: t.x - cam.x, y: t.y + 4 - cam.y, r: 50 + Math.sin(time * 7 + t.ph) * 1.5 + Math.sin(time * 13 + t.ph) });
     lights.push({ x: C.up.x - cam.x, y: C.up.y - 14 - cam.y, r: C.floor === 1 ? 46 : 30 });
+    if (mv) lights.push({ x: mv.x - cam.x, y: mv.y - 18 - cam.y, r: 40 + Math.sin(time * 8) * 0.8 }); // фонарь на каске шахтёра
     for (const o of C.ores) if (!o.gone && GLINT[o.k]) lights.push({ x: o.x - cam.x, y: o.y - 6 - cam.y, r: o.k === 'silver' ? 10 : 14 });
     CV.cave.darkness(lx, VW, VH, lights, 0.7 + C.floor * 0.05);
     // тёплый отсвет и пламя поверх темноты
@@ -2102,7 +2124,7 @@
     drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim, 0, rainHere());
     umbrella(v);
     if (v.cart) drawCart(v, true);
-    if (v.moving) return;
+    if (v.moving || v.faceT > 0) return; // разговаривает с тобой — инструмент опущен
     const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);
     const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
     const sgn = v.dir === 1 ? -1 : 1; // смотрит влево — инструмент слева
@@ -2142,9 +2164,8 @@
         if (Math.abs(v.x - pl.x) < 140 && Math.abs(v.y - pl.y) < 100 && Math.random() < 0.5) CV.sfx('rock');
       }
       if (up) v.chip = 0;
-    } else if (v.act === 'water') {
+    } else if (v.act === 'water' && v.flower) { // лейка — только у клумбы, на дорогу не льём
       px(6, -13, 6, 5, P.teal); px(6, -13, 6, 1, P.tealL); px(12, -12, 3, 1, P.tealD); px(14, -11, 1, 1, P.tealD);
-      if (!v.flower) for (let i = 0; i < 3; i++) { const t = (time * 1.8 + i / 3) % 1; px(15 + (i % 2), Math.round(-10 + t * 20), 1, 2, P.waterL); }
     } else if (v.act === 'bake') {
       // поднос с горячими баурсаками и пар
       const bob = Math.floor(time * 2) % 2;

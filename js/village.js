@@ -221,7 +221,7 @@
     if (!c || c.x !== dest.x || c.y !== dest.y) p.push(dest);
     v.path = p;
   }
-  function stay(v, time, act, dir, done) { v.task = { t: 'stay', time, done }; v.act = act || ''; if (dir != null) v.dir = dir; }
+  function stay(v, time, act, dir, done) { v.task = { t: 'stay', time, done, dir }; v.act = act || ''; if (dir != null) v.dir = dir; }
 
   /* ---------- деревья растут: срубленное дерево → пень → саженец → взрослое ---------- */
   // время в игровых минутах с начала игры; в state.trees хранится, когда срубили дерево
@@ -285,7 +285,7 @@
           const s = pick(SPOT.pick);
           return goTo(v, s, () => stay(v, rnd(9, 14), 'pick', s.dir, () => { if (Math.random() < 0.5) say(v, pick(['Крепкая порода!', 'Тут жила серебра, точно!', 'Уф, обратно под землю.'])); }), [{ x: s.hx, y: s.y }]);
         }
-        return goTo(v, SPOT.mine, () => { v.inside = 'mine'; v.inT = rnd(18, 30); v.task = null; v.cart = null; }, [{ x: W.cave.x, y: W.cave.y + 4 }]);
+        return goTo(v, SPOT.mine, () => { v.inside = 'mine'; v.inT = rnd(18, 30); v.task = null; v.cart = null; }, [{ x: W.cave.x, y: W.cave.y + 22 }, { x: W.cave.x, y: W.cave.y + 4 }]); // ко входу — снизу, спиной к нам
       }
       if (w === 'chop' && SPOT.chop.length) {
         // рубит только взрослые деревья, и не больше трёх за раз: лес должен успевать вырасти
@@ -303,7 +303,7 @@
       if (w === 'garden') {
         const s = SPOT.beds[v.ci++ % SPOT.beds.length];
         // встаёт чуть левее клумбы: лейка в правой руке, струя из носика падает прямо на цветы
-        return goTo(v, s, () => { v.flower = s.bed; stay(v, rnd(6, 9), 'water', s.dir, () => { v.flower = null; }); }, [{ x: s.bed.x - 14, y: s.y }]);
+        return goTo(v, s, () => { v.flower = s.bed; stay(v, rnd(6, 9), 'water', s.dir, () => { v.flower = null; v.act = ''; }); }, [{ x: s.bed.x - 14, y: s.y }]);
       }
       if (w === 'post') {
         const s = SPOT.post[v.ci++ % SPOT.post.length];
@@ -361,6 +361,7 @@
     bedsTick();
     for (const v of vs) {
       v.sayT = Math.max(0, v.sayT - dt); v.cool = Math.max(0, v.cool - dt); v.actT += dt;
+      if (v.faceT > 0 && (v.faceT -= dt) <= 0 && v.task && v.task.t === 'stay' && v.task.dir != null) v.dir = v.task.dir; // поговорили — снова к скале, клумбе, дереву
       const want = mode(v, m);
       if (want !== v.mode) {
         const was = v.mode;
@@ -480,7 +481,7 @@
           : v.work === 'chop' ? SPOT.chop[v.ci % SPOT.chop.length] : v.work === 'garden' ? SPOT.beds[v.ci % SPOT.beds.length] : SPOT.post[v.ci % SPOT.post.length];
         v.x = s.bed ? s.bed.x - 14 : s.x; v.y = s.y; // садовница — левее клумбы, чтобы струя падала на цветы
         if (s.bed) v.flower = s.bed;
-        stay(v, rnd(3, 10), { fish: 'fish', bake: 'bake', chop: 'chop', garden: 'water', post: 'post' }[v.work], s.dir, s.bed ? () => { v.flower = null; } : undefined);
+        stay(v, rnd(3, 10), { fish: 'fish', bake: 'bake', chop: 'chop', garden: 'water', post: 'post' }[v.work], s.dir, s.bed ? () => { v.flower = null; v.act = ''; } : undefined);
         continue;
       }
       do { s = pick(SPOT.social); } while (used.has(s) && used.size < SPOT.social.length);
@@ -542,6 +543,7 @@
     fish: ['Тсс, клюёт…', 'Лучшая рыба — та, что ещё в море.', 'Сегодня окунь капризничает. Как старый код без тестов.'],
     chop: ['Дрова для пекарни Жанар — моя забота.', 'Тук-тук! Это не дятел, это я.', 'Видишь пеньки? Там уже растут саженцы. Срубил одно — посади новое!', 'Отойди подальше: дерево падает в сторону, противоположную мне.'],
     water: ['Слишком много воды — тоже плохо. Как и слишком много кода.', 'Эти фиалки я посадила ещё весной.', 'Поливаю клумбы по кругу, как цикл for.'],
+    pick: ['Слышишь, как звенит? Это медь. Уголь звучит глуше.', 'Двадцать лет с киркой — и каждый день что-то новое в породе.', 'Не стой близко: крошка летит во все стороны!', 'Первый ярус — уголь да медь. Глубже — железо, серебро, а там и золото.'],
     post: ['Письма сами себя не доставят!', 'Сортирую письма по улицам — почти как сортировка массива.', 'Знаешь, что e-mail тоже ходит по маршруту? Только быстрее.'],
   };
   const FREE = ['Рабочий день позади. Хорошо!', 'Вечером в долине тихо и красиво.', 'Ты сегодня что-нибудь выучил? Расскажешь?', 'Пойду к фонтану, там все собираются.'];
@@ -551,7 +553,7 @@
     const first = !s.met[v.id];
     s.met[v.id] = true;
     if (v.task && v.task.t === 'stay') v.task.time += 4; // постоит, пока говорите
-    face(v, pl);
+    face(v, pl); v.faceT = 2; // пока говорим и ещё 2 секунды — смотрит на тебя и не работает, потом возвращается к делу
     const D = (text, options) => CV.ui.dialog({ who: v.id, name: v.name + ' · ' + v.job, bg: v.bg, text, options });
     if (first) { CV.save(); CV.hud.update(); }
     if (v.work === 'bake' && v.mode === 'work') return bakery(first ? INTRO.zhanar : null);

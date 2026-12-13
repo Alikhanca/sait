@@ -102,6 +102,24 @@
         L.free = L.free.filter(([fx, fy]) => Math.abs(fx - tx) > 1 || Math.abs(fy - ty) > 1);
       }
     }
+    // место шахтёра Бауыржана на первом ярусе: недалеко от входа, сбоку от стены — он долбит её киркой, сзади вагонетка
+    if (floor === 1) {
+      let best = null;
+      const busy = (x, y) => L.deco.some(d => d.solid && Math.abs(d.solid.x + d.solid.w / 2 - (x * T + 8)) < 30 && Math.abs(d.solid.y - (y * T + 8)) < 20);
+      for (let y = 3; y < CH - 3; y++) for (let x = 3; x < CW - 3; x++) {
+        if (at(g, x, y)) continue;
+        const wallL = at(g, x - 1, y) && !at(g, x + 1, y) && !at(g, x + 2, y), wallR = at(g, x + 1, y) && !at(g, x - 1, y) && !at(g, x - 2, y);
+        if (!wallL && !wallR) continue;
+        const d = Math.hypot(x - entry.tx, y - entry.ty);
+        if (d < 3.5 || d > 10 || busy(x, y)) continue;
+        if (!best || Math.abs(d - 5) < Math.abs(best.d - 5)) best = { d, x, y, dir: wallL ? 1 : 2 };
+      }
+      if (best) {
+        const px = best.x * T + 8 + (best.dir === 1 ? -2 : 2), py = best.y * T + 13;
+        L.miner = { x: px, y: py, dir: best.dir, solid: { x: px - 6, y: py - 5, w: 12, h: 5 } };
+        L.free = L.free.filter(([fx, fy]) => Math.abs(fx - best.x) > 2 || Math.abs(fy - best.y) > 1);
+      }
+    }
     L.canvas = paint(L);
     return L;
   }
@@ -178,6 +196,7 @@
     const hit = s => x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h;
     for (const o of L.ores) if (!o.gone && hit(o.solid)) return true;
     for (const d of L.deco) if (d.solid && hit(d.solid)) return true;
+    if (L.miner && L.miner.on && hit(L.miner.solid)) return true; // шахтёр за работой
     if (hit({ x: L.up.x - 9, y: L.up.y - 10, w: 18, h: 9 })) return true;
     return false;
   }
