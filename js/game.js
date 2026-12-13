@@ -16,6 +16,9 @@
   // ночной свет в окнах рисуется в отдельный слой; всё, что стоит перед домом, вырезает из него свой силуэт
   const [glowC, gx] = CV.gfx.mk(1, 1);
   let glowOn = false;
+  // куда смотрит тот, кто идёт на (dx, dy): 0 — вниз, 1 — влево, 2 — вправо, 3 — вверх
+  const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+  const faceOf = (o, to) => dirOf(to.x - o.x, to.y - o.y); // o поворачивается к to
   function occlude(img, x, y) {
     if (!glowOn) return;
     gx.globalCompositeOperation = 'destination-out';
@@ -65,8 +68,10 @@
   };
   const jobFor = id => JOBS[id] || (/^guest/.test(id) ? JOBS.guest : { act: '', face: 0 });
   // у каждого 2–3 места рядом с домом, между которыми он ходит; путь между ними должен быть свободен
+  // встать в точку (x, y) можно, если там нет стены или предмета
+  const roomAt = (blocked, x, y) => !blocked(x - 5, y - 4, x + 5, y + 1);
   function setupWorkers(list, blocked) {
-    const free = (x, y) => !blocked(x - 5, y - 4, x + 5, y + 1);
+    const free = (x, y) => roomAt(blocked, x, y);
     const lineFree = (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2); for (let i = 1; i <= n; i++) if (!free(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false; return true; };
     list.forEach((n, k) => {
       n.anim = 0; n.moving = false; n.free = free;
@@ -101,11 +106,12 @@
   // горожане ложатся в разное время — с 21:30 до 23:00, окна гаснут по очереди
   const cityBed = key => { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) % 997; return 21 * 60 + 30 + (h % 7) * 15 - 40; };
   // смена кончилась (или ещё не началась): идёт к своему месту и просто стоит; капитан со звёздами — исключение
-  const shiftEnd = job => { const h = CV.holiday(); return h && h.late ? 22 * 60 : (job.until || 19.5 * 60); }; // в Ночь кода все работают до 22:00
+  const closeAt = usual => { const h = CV.holiday(); return h && h.late ? 22 * 60 : usual; }; // в Ночь кода все работают до 22:00
+  const shiftEnd = job => closeAt(job.until || 19.5 * 60);
   const offWork = n => { const m = CV.state.minutes; return !n.job.night && (m >= shiftEnd(n.job) || m < 7 * 60); };
   CV.workLit = workLit;
   // рынок и ярмарка в городе: продавцы за прилавком с 8:00 до 20:00 (в Ночь кода — до 22:00), потом расходятся по домам
-  const stallOpen = () => { const m = CV.state.minutes, h = CV.holiday(); return m >= 8 * 60 && m < (h && h.late ? 22 * 60 : 20 * 60); };
+  const stallOpen = () => { const m = CV.state.minutes; return m >= 8 * 60 && m < closeAt(20 * 60); };
   CV.stallOpen = stallOpen;
   function mentorTick(n, dt, others, here) {
     n.moving = false;
@@ -119,7 +125,7 @@
     }
     const d = here ? Math.hypot(pl.x - n.x, pl.y - n.y) : 999; // игрок на другой карте — не отвлекает
     if (d < 40) { // подошёл игрок — отвлекается и смотрит на него
-      n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
+      n.dir = faceOf(n, pl);
       n.busy = true; return;
     }
     if (n.busy && d > 56) { n.busy = false; if (!n.goal) n.dir = n.act ? n.job.face : 0; }
@@ -128,9 +134,9 @@
       const dx = n.goal.x - n.x, dy = n.goal.y - n.y, L = Math.hypot(dx, dy);
       if (L < 1) { n.x = n.goal.x; n.y = n.goal.y; n.goal = null; n.act = night ? '' : n.job.act; n.dir = n.act ? n.job.face : 0; n.t = 6 + Math.random() * 7; return; }
       const sp = Math.min(L, 24 * dt), nx = n.x + dx / L * sp, ny = n.y + dy / L * sp;
-      if (others.some(o => o !== n && (o !== pl || here) && CV.bodyBlocks(n.x, n.y, nx, ny, o)) || !n.free(nx, ny)) { n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); return; } // подождём, пока пройдут
+      if (others.some(o => o !== n && (o !== pl || here) && CV.bodyBlocks(n.x, n.y, nx, ny, o)) || !n.free(nx, ny)) { n.dir = dirOf(dx, dy); return; } // подождём, пока пройдут
       n.x = nx; n.y = ny; n.moving = true; n.anim += dt * 6;
-      n.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      n.dir = dirOf(dx, dy);
       return;
     }
     n.t -= dt;
@@ -216,10 +222,11 @@
     floats.push({ icon, text, c: color || P.yellowL, t: -n * 0.35, x: pl.x, y: pl.y - 30 });
   }
   function plotPos(i) { const p = W.plots[i]; return { x: p.tx * T + 8, y: p.ty * T + 8 }; }
-  function faceTo(o) { const dx = o.x - pl.x, dy = o.y - pl.y; pl.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0); }
+  function faceTo(o) { pl.dir = faceOf(pl, o); }
   function selectItem(id) { const i = CV.state.inv.findIndex(s => s && s.id === id); if (i >= 0 && i < 8) { CV.state.sel = i; CV.hud.update(); } }
   function hasSel(id) { const it = CV.state.inv[CV.state.sel]; return it && it.id === id; }
 
+  const petTarget = () => ({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
   function targets() {
     const s = CV.state, L = [];
     if (home) {
@@ -229,12 +236,12 @@
       L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: интернет и Код-сад', act: () => CV.browser.open() });
       L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
       L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: 'Каталог мебели', act: () => CV.furniture.shop() });
-      if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+      if (s.pet) L.push(petTarget());
       return L;
     }
     if (area) {
       const A = CV.areas.targets(area, pl);
-      if (s.pet) A.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+      if (s.pet) A.push(petTarget());
       benchTargets(A, area.objects);
       return A;
     }
@@ -246,10 +253,10 @@
       const mv = C.miner && C.miner.on && C.miner.v;
       if (mv) L.push({ x: mv.x, y: mv.y - 4, r: 24, label: 'Говорить: Бауыржан', act: () => {
         const v = CV.village.list.find(v => v.work === 'mine'), was = v.act;
-        mv.dir = Math.abs(pl.x - mv.x) > Math.abs(pl.y - mv.y) ? (pl.x < mv.x ? 1 : 2) : (pl.y < mv.y ? 3 : 0); mv.faceT = 2;
+        mv.dir = faceOf(mv, pl); mv.faceT = 2;
         v.act = 'pick'; CV.village.talk(v); v.act = was;
       } });
-      if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+      if (s.pet) L.push(petTarget());
       for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: 'Добыть: ' + CV.ITEMS[o.k].name.toLowerCase(), act: () => mineOre(o) });
       return L;
     }
@@ -271,7 +278,7 @@
     L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
     L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: 'Лаборатория: искать баги', act: () => CV.mini.bug() });
     L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
-    if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+    if (s.pet) L.push(petTarget());
     L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
     L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
@@ -400,8 +407,7 @@
   }
   function leaveCave() {
     cave = null;
-    pl.x = W.cave.x; pl.y = W.cave.y + 12; pl.dir = 0; pl.moving = false;
-    placePet();
+    putAt(CAVE_OUT());
   }
   function goUp() {
     const f = cave.floor;
@@ -445,16 +451,22 @@
     CV.reward({ xp: { backend: o.k === 'diamond' ? 10 : 2 } });
     if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast('На этом ярусе руда кончилась. Завтра нарастёт новая', '#b07a4a'), 900);
   }
+  // выходы на улицу долины: из шахты и из дома
+  const CAVE_OUT = () => ({ x: W.cave.x, y: W.cave.y + 12, dir: 0 });
+  const HOME_OUT = () => ({ x: W.buildings.home.door.x, y: W.buildings.home.door.y + 10, dir: 0 });
+  // поставить героя в точку (Байт — рядом)
+  function putAt(p) { Object.assign(pl, p); pl.moving = false; placePet(); }
+  // где герой окажется в долине, если загрузить игру прямо сейчас
   function savePos() {
     if (area) return AREA_BACK[area.id]();
-    if (cave) return { x: W.cave.x, y: W.cave.y + 12, dir: 0 };
-    if (home) return { x: W.buildings.home.door.x, y: W.buildings.home.door.y + 10, dir: 0 };
+    if (cave) return CAVE_OUT();
+    if (home) return HOME_OUT();
     return { x: pl.x, y: pl.y, dir: pl.dir };
   }
   function enterHome() {
     fadeTo(() => {
       home = true;
-      pl.x = 88; pl.y = 108; pl.dir = 3; pl.moving = false; placePet();
+      putAt({ x: 88, y: 108, dir: 3 });
       CV.sfx('click');
       const s = CV.state;
       if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать (с 21:00), ноутбук — интернет и Код-сад, полка — твои значки', P.orange), 400); }
@@ -463,8 +475,7 @@
   function leaveHome() {
     fadeTo(() => {
       home = false;
-      const d = W.buildings.home.door;
-      pl.x = d.x; pl.y = d.y + 10; pl.dir = 0; pl.moving = false; placePet();
+      putAt(HOME_OUT());
       CV.save();
     });
   }
@@ -475,7 +486,7 @@
     if (tr) return;
     fadeTo(() => {
       area = CV.areas.get(id);
-      Object.assign(pl, area.spawn); pl.moving = false; placePet();
+      putAt(area.spawn);
       CV.sfx('click');
       const s = CV.state; s.visited = s.visited || {};
       const first = !s.visited[id]; s.visited[id] = true;
@@ -486,7 +497,7 @@
   function leaveArea() {
     if (!area || tr) return;
     const back = AREA_BACK[area.id]();
-    fadeTo(() => { area = null; Object.assign(pl, back); pl.moving = false; placePet(); CV.save(); });
+    fadeTo(() => { area = null; putAt(back); CV.save(); });
   }
 
   function shop() {
@@ -525,8 +536,7 @@
 
   function talk(n) {
     const s = CV.state;
-    n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
-    const D = (text, options) => ui.dialog({ who: n.id, name: n.name, tag: n.tag, bg: n.bg, text, options });
+    n.dir = faceOf(n, pl);
     const first = !s.talked[n.id];
     s.talked[n.id] = true;
     CV.friends.met(n);
@@ -605,14 +615,27 @@
   }
 
   /* ---------- карта мира ---------- */
+  // окно карты: холст, точки на ней и моргающая метка «ты здесь»
+  function openMap(title, w, h, k, below) {
+    const m = ui.open('worldmap', `<h3 class="px">${title}</h3><canvas class="map-cv" width="${w}" height="${h}"></canvas>
+      ${below}<button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+    const c = m.el.querySelector('canvas'), x = c.getContext('2d');
+    x.imageSmoothingEnabled = true;
+    const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
+    const blinkMe = (me, r) => {
+      let blink = true;
+      const draw = () => { if (!m.wrap.isConnected) return; dot(me.x, me.y - 6, blink ? '#ff3b3b' : '#ffffff', r); blink = !blink; };
+      draw(); const iv = setInterval(draw, 400);
+      m.cleanup = () => clearInterval(iv);
+    };
+    return { m, c, x, dot, blinkMe };
+  }
   function showMap() {
     if (mode !== 'game') return;
     if (area) return showAreaMap();
     const s = CV.state, k = 4;
-    const m = ui.open('worldmap', `<h3 class="px">Карта долины</h3><canvas class="map-cv" width="${CV.MW * k}" height="${CV.MH * k}"></canvas>
-      <div class="map-legend"></div><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
-    const c = m.el.querySelector('canvas'), x = c.getContext('2d');
-    x.imageSmoothingEnabled = true;
+    const { m, c, x, dot, blinkMe } = openMap('Карта долины', CV.MW * k, CV.MH * k, k, '<div class="map-legend"></div>');
     x.drawImage(W.groundCanvas, 0, 0, c.width, c.height);
     for (const o of W.objects) if (o.kind === 'tree') { x.fillStyle = 'rgba(45,117,54,.85)'; x.fillRect(Math.round((o.x + 11) / T * k), Math.round((o.y + 20) / T * k), 3, 3); }
     const zones = [
@@ -625,39 +648,26 @@
       x.fillStyle = col; x.fillRect(b.x / T * k + 2, b.y / T * k + 10, 20, 12);
     }
     x.strokeStyle = P.orange; x.lineWidth = 2; x.strokeRect(6 * k, 20 * k, 10 * k, 7 * k);
-    const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
     if (!s.secret && CV.bonus().qa + CV.bonus().sql > 0) dot(W.secret.x, W.secret.y, '#ffffff', 2);
     for (const n of NPCS) if (!s.talked[n.id] && !n.inside) dot(n.x, n.y - 8, P.yellow, 2);
     dot(W.cave.x, W.cave.y - 16, '#b07a4a', 4); dot(W.kiosk.x, W.kiosk.y - 10, P.yellowD, 3);
     for (const h of Object.values(W.huts)) { x.fillStyle = P.ol; x.fillRect(h.x / T * k + 1, h.y / T * k + 6, 14, 11); x.fillStyle = CV.HUTS[h.id].roof; x.fillRect(h.x / T * k + 2, h.y / T * k + 7, 12, 9); }
     for (const v of CV.village.list) if (!v.inside) dot(v.x, v.y - 6, CV.PALS[v.id].shirt, 2);
-    let blink = true;
-    const me = savePos();
-    const drawMe = () => { if (!m.wrap.isConnected) return; dot(me.x, me.y - 6, blink ? '#ff3b3b' : '#ffffff', 3); blink = !blink; };
-    drawMe(); const iv = setInterval(drawMe, 400);
-    m.cleanup = () => clearInterval(iv);
+    blinkMe(savePos(), 3);
     m.el.querySelector('.map-legend').innerHTML = zones.map(([key, n, col]) => `<span><i style="background:${col}"></i>${CV.esc(W.buildings[key].label)}</span>`).join('')
       + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:#b07a4a"></i>Шахта · руда</span><span><i style="background:${P.yellowD}"></i>Обменник</span><span><i style="background:#5f8ad6"></i>Домики и жители улицы</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
       + (!s.secret && CV.bonus().qa + CV.bonus().sql > 0 ? `<span><i style="background:#fff"></i>Что-то спрятано в лесу…</span>` : '');
-    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
   function showAreaMap() {
     const A = area, k = 6;
-    const m = ui.open('worldmap', `<h3 class="px">${CV.esc(A.name)}</h3><canvas class="map-cv" width="${A.MW * k}" height="${A.MH * k}"></canvas>
-      <p class="hint">${A.id === 'city' ? 'Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на северо-востоке.' : 'Лодка до Git-причала ждёт на южном мостике.'}</p><button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
-    const c = m.el.querySelector('canvas'), x = c.getContext('2d');
-    x.imageSmoothingEnabled = true;
+    const hint = A.id === 'city' ? 'Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на северо-востоке.' : 'Лодка до Git-причала ждёт на южном мостике.';
+    const { c, x, dot, blinkMe } = openMap(CV.esc(A.name), A.MW * k, A.MH * k, k, `<p class="hint">${hint}</p>`);
     x.drawImage(A.groundCanvas, 0, 0, c.width, c.height);
     for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
-    const dot = (px, py, col, r) => { x.fillStyle = P.ol; x.fillRect(px / T * k - r - 1, py / T * k - r - 1, r * 2 + 2, r * 2 + 2); x.fillStyle = col; x.fillRect(px / T * k - r, py / T * k - r, r * 2, r * 2); };
     for (const n of A.npcs) if (!n.inside) dot(n.x, n.y - 8, CV.PALS[n.id].shirt, 3);
     if (A.walkers) for (const w of A.walkers) if (!w.inside) dot(w.x, w.y - 8, CV.PALS[w.id].shirt, 2);
-    let blink = true;
-    const drawMe = () => { if (!m.wrap.isConnected) return; dot(pl.x, pl.y - 6, blink ? '#ff3b3b' : '#ffffff', 4); blink = !blink; };
-    drawMe(); const iv = setInterval(drawMe, 400);
-    m.cleanup = () => clearInterval(iv);
-    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+    blinkMe(pl, 4);
   }
 
   function afterProject(zone) {
@@ -682,8 +692,7 @@
   function putHome() {
     cave = null; area = null; tr = null; home = true;
     pl.sit = null; pl.shot = null; pl.act = null; pl.vx = pl.vy = 0;
-    pl.x = 50; pl.y = 92; pl.dir = 0; pl.moving = false; pl.anim = 0;
-    placePet();
+    pl.anim = 0; putAt({ x: 50, y: 92, dir: 0 });
   }
   // спать можно только вечером: с 21:00. В 22:00 пора домой, а в 2:00 ночи герой засыпает прямо там, где стоит
   const SLEEP_FROM = 21 * 60, FAINT_AT = 26 * 60; // минуты после полуночи идут дальше: 24:00 = 0:00, 26:00 = 2:00
@@ -693,15 +702,20 @@
     ui.toast(`Ещё рано спать: сейчас ${hh}:${mm}. Лечь можно с 21:00. Вернись домой до 2:00 ночи, иначе уснёшь где придётся`, '#5a6ad0');
     CV.sfx('bad');
   }
+  // тёмный экран сна с подписью
+  function sleepScreen(text) {
+    const scr = $('#sleep');
+    scr.querySelector('b').textContent = text;
+    scr.classList.remove('hidden');
+    requestAnimationFrame(() => scr.classList.add('on'));
+    return scr;
+  }
   // уложить спать из любого места: герой сначала идёт домой (короткая пауза), потом спит у себя
   function goSleep() {
     if (sleeping) return;
     if (!canSleep()) { ui.closeAll(); return tooEarly(); }
     ui.closeAll(); CV.paused = true; sleeping = true;
-    const scr = $('#sleep');
-    scr.querySelector('b').textContent = home ? 'Ложишься в кровать…' : 'Идёшь домой спать…';
-    scr.classList.remove('hidden');
-    requestAnimationFrame(() => scr.classList.add('on'));
+    sleepScreen(home ? 'Ложишься в кровать…' : 'Идёшь домой спать…');
     setTimeout(() => { sleeping = false; sleep(); }, home ? 900 : 2200);
   }
   let sleeping = false;
@@ -713,11 +727,8 @@
     CV.paused = true;
     fade = 0.001;
     CV.sfx('sleep');
-    const scr = $('#sleep');
-    scr.querySelector('b').textContent = forced ? 'Глаза слипаются… ты уснул прямо там, где стоял' : 'Спокойной ночи…';
     const late = s.minutes >= 24 * 60; // лёг после полуночи — выспался хуже
-    scr.classList.remove('hidden');
-    requestAnimationFrame(() => scr.classList.add('on'));
+    const scr = sleepScreen(forced ? 'Глаза слипаются… ты уснул прямо там, где стоял' : 'Спокойной ночи…');
     setTimeout(() => {
       putHome(); // где бы ни уснул — просыпаешься дома
       s.day++; s.minutes = 7 * 60; s.energy = forced ? 50 : late ? 80 : 100;
@@ -810,7 +821,8 @@
   ];
   const ovalOf = r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 + 2, rx: r.w / 2 - 17, ry: r.h / 2 - 16 });
   // катающиеся едут по кругу; герой для них препятствие: объезжают сбоку, а если некуда — тормозят
-  const skatersOn = () => { const m = CV.state.minutes / 60; return CV.frozen() && m >= 10 && m <= 21 && !CV.life.rain(); };
+  const playTime = () => { const m = CV.state.minutes / 60; return m >= 10 && m <= 21 && !CV.life.rain(); }; // ребята на «Медеу»: с 10 до 21, не в дождь
+  const skatersOn = () => CV.frozen() && playTime();
   const skPos = (k, R, t, off) => ({ x: R.x + Math.cos(t) * R.rx * (k.r + off), y: R.y + Math.sin(t) * R.ry * (k.r + off) });
   /* ребята не появляются из воздуха: приходят по дороге из-за края экрана через вход, вечером уходят тем же путём.
      Если вход и каток не видны — просто оказываются на месте (или исчезают) */
@@ -827,7 +839,7 @@
     const dx = p.x - k.x, dy = p.y - k.y, d = Math.hypot(dx, dy);
     if (d < 1.5) { k.path.shift(); k.moving = false; return !k.path.length; }
     const st = Math.min(d, sp * dt), nx = k.x + dx / d * st, ny = k.y + dy / d * st;
-    k.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+    k.dir = dirOf(dx, dy);
     let mx = nx, my = ny;
     if (CV.bodyBlocks(k.x, k.y, nx, ny, pl)) { // обходит героя сбоку
       const side = [1, -1].map(g => [k.x - dy / d * st * g, k.y + dx / d * st * g]).find(([sx, sy]) => !CV.bodyBlocks(k.x, k.y, sx, sy, pl));
@@ -847,16 +859,17 @@
   // вход на каток: точка на дороге и точка сразу за бортиком
   const crewGate = () => area ? { R0: { x: 286, y: 22 * T }, G: { x: 286, y: area.skate.y + area.skate.h - 12 } }
     : { R0: { x: 56.5 * T, y: 16.6 * T }, G: { x: 56.5 * T, y: W.medeu.y + 14 } };
+  const needChar = (id, pal) => CV.chars[id] || (CV.chars[id] = CV.makeCharacter(pal));
+  const skaterInit = k => { if (k.t === undefined) { k.t = k.ph; k.off = 0; k.mode = 'away'; } };
   function skaters(list, R) {
     list = list || SKATERS; R = R || RINK;
     const out = [];
     for (const k of list) {
-      if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
-      if (k.t === undefined) { k.t = k.ph; k.off = 0; k.mode = 'away'; }
+      needChar(k.id, k.pal); skaterInit(k);
       if (k.mode === 'away') continue;
       if (k.mode !== 'on') { // идёт по земле — в ботинках, коньки в руках
         const wid = k.id + '_walk';
-        if (!CV.chars[wid]) CV.chars[wid] = CV.makeCharacter(Object.assign({}, k.pal, { skates: false, boots: '#3a2a20' }));
+        if (!CV.chars[wid]) needChar(wid, Object.assign({}, k.pal, { skates: false, boots: '#3a2a20' }));
         out.push({ id: wid, x: k.x, y: k.y, dir: k.dir || 0, anim: k.anim || 0, moving: !!k.moving });
         continue;
       }
@@ -871,7 +884,7 @@
     const list = area ? CITY_SKATERS : SKATERS, R = area ? (area.skateOval || (area.skateOval = ovalOf(area.skate))) : RINK;
     const want = skatersOn(), gate = crewGate();
     list.forEach((k, i) => {
-      if (k.t === undefined) { k.t = k.ph; k.off = 0; k.mode = 'away'; }
+      skaterInit(k);
       if (want && k.mode === 'away') { // пора кататься: идут с дороги
         const tg = skPos(k, R, k.t, k.off);
         if (!crewSeen(gate.G.x, gate.G.y) && !crewSeen(tg.x, tg.y) && !crewSeen(gate.R0.x, gate.R0.y)) k.mode = 'on';
@@ -930,7 +943,7 @@
   }
   function standUp(dir) {
     const st = pl.sit, b = st.b; pl.sit = null;
-    const free = (x, y) => !(area ? area.blocked(x - 5, y - 4, x + 5, y + 1) : W.blocked(x - 5, y - 4, x + 5, y + 1));
+    const free = (x, y) => roomAt(area ? area.blocked : W.blocked, x, y);
     const opts = [[pl.x, b.sy + 7], [b.x - 7, b.sy + 2], [b.x + 37, b.sy + 2], [pl.x, b.y + 1]];
     if (dir === 3) opts.unshift(opts.pop()); // шагнул вверх — встаёшь за лавочкой
     const p = opts.find(([x, y]) => free(x, y)) || [st.back.x, st.back.y];
@@ -975,7 +988,7 @@
   // те же ребята, только без зимних шапок и в кроссовках; у одного кепка
   const BALLERS = SKATERS.map((k, i) => ({ id: 'baller' + (i + 1), pal: Object.assign({}, k.pal, i === 1 ? { hat: 'cap', hatC: '#2f6fd6', hatL: '#5a90ea', hatD: '#2353a8', skates: false } : { hat: undefined, skates: false }) }));
   const court = { kids: null, ball: { x: 0, y: 0, h: 0, vx: 0, vy: 0, vh: 0 }, holder: 0, hoop: 0, phase: 'loose', t: 0 };
-  const courtOn = () => { const m = CV.state.minutes / 60; return !CV.frozen() && m >= 10 && m <= 21 && !CV.life.rain(); };
+  const courtOn = () => !CV.frozen() && playTime();
   function courtTick(dt) {
     const r = W.medeu, C = court, b = C.ball, H = W.hoops, cx = r.x + r.w / 2, on = courtOn();
     if (area || cave || home) { if (!on) C.kids = null; return; } // пока героя нет в долине, вечером ребята просто расходятся
@@ -983,7 +996,7 @@
     if (on && !C.kids) { // пришли поиграть: с дороги через северный вход (или уже на месте, если никто не видит)
       const unseen = !crewSeen(gate.G.x, gate.G.y) && !crewSeen(gate.R0.x, gate.R0.y) && !crewSeen(cx, r.y + r.h / 2);
       C.kids = BALLERS.map((k, i) => {
-        if (!CV.chars[k.id]) CV.chars[k.id] = CV.makeCharacter(k.pal);
+        needChar(k.id, k.pal);
         const tg = { x: r.x + 52 + i * 36, y: r.y + 44 + (i % 2) * 40 }, sp = crewSpawn(gate.R0);
         return unseen ? { id: k.id, x: tg.x, y: tg.y, dir: 0, anim: 0, moving: false, mode: 'play' }
           : { id: k.id, x: sp.x, y: sp.y, dir: 0, anim: 0, moving: false, mode: 'in', path: [gate.R0, gate.G, tg], wait: i * 1.4 };
@@ -1004,9 +1017,9 @@
       const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
       if (d < 2) { k.moving = false; return true; }
       const st = Math.min(d, sp * dt);
-      if (CV.bodyBlocks(k.x, k.y, k.x + dx / d * Math.max(st, 2), k.y + dy / d * Math.max(st, 2), pl)) { k.moving = false; k.bt = (k.bt || 0) + dt; k.dir = Math.abs(pl.x - k.x) > Math.abs(pl.y - k.y) ? (pl.x < k.x ? 1 : 2) : (pl.y < k.y ? 3 : 0); return false; } // герой мешает — ждёт
+      if (CV.bodyBlocks(k.x, k.y, k.x + dx / d * Math.max(st, 2), k.y + dy / d * Math.max(st, 2), pl)) { k.moving = false; k.bt = (k.bt || 0) + dt; k.dir = faceOf(k, pl); return false; } // герой мешает — ждёт
       k.x += dx / d * st; k.y += dy / d * st; k.moving = true; k.anim += dt * 8; k.bt = 0;
-      k.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      k.dir = dirOf(dx, dy);
       return false;
     };
     const near = Math.hypot(pl.x - b.x, pl.y - b.y) < 160;
@@ -1156,7 +1169,7 @@
         if (!box(pl.x + mx, pl.y) && !bump(pl.x + mx, pl.y)) pl.x += mx; else if (ice) pl.vx *= -0.25; // о бортик — отскок
         if (!box(pl.x, pl.y + my) && !bump(pl.x, pl.y + my)) pl.y += my; else if (ice) pl.vy *= -0.25;
         const fx = L > 0.05 ? dx : pl.vx, fy = L > 0.05 ? dy : pl.vy;
-        pl.dir = Math.abs(fx) > Math.abs(fy) ? (fx < 0 ? 1 : 2) : (fy < 0 ? 3 : 0);
+        pl.dir = dirOf(fx, fy);
         const step = Math.floor(pl.anim) % 2;
         pl.anim += dt * (ice ? (L > 0.05 ? 4 : 0) : 7); // катится без шагов, когда не отталкивается
         if (Math.floor(pl.anim) % 2 !== step && step === 0) ice ? shavings() : dust();
@@ -1240,7 +1253,7 @@
   }, true);
 
   /* ---------- отрисовка мира ---------- */
-  const shadow = (x, y, w) => { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(Math.round(x), Math.round(y), w, w * 0.38, 0, 0, 7); lx.fill(); };
+  const shadow = (x, y, w) => shadowAt(Math.round(x), Math.round(y), w);
   // yo — подпрыгнул (отрицательное) или присел (положительное): при приседании спрайт сжимается, ноги остаются на земле
   // одежда по сезону (дома — домашняя): готовые наряды кешируются прямо на наборе кадров
   function dress(fr, skates) {
@@ -1382,15 +1395,76 @@
     }
   }
 
+  /* общие части всех сцен */
+  // камера идёт за героем; если карта меньше экрана — карта стоит по центру
+  function follow(w, h) {
+    cam.x = Math.round(VW >= w ? (w - VW) / 2 : Math.max(0, Math.min(w - VW, pl.x - VW / 2)));
+    cam.y = Math.round(VH >= h ? (h - VH) / 2 : Math.max(0, Math.min(h - VH, pl.y - 10 - VH / 2)));
+  }
+  // герой и Байт встают в очередь отрисовки; очередь сортируется по глубине (чем ниже на экране, тем позже)
+  function byDepth(list) {
+    list.push({ sy: pl.y, player: true });
+    if (CV.state.pet) list.push({ sy: pet.y, pet: true });
+    return list.sort((a, b) => a.sy - b.sy);
+  }
+  const drawParticles = () => { for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); } };
+  // блик на воде: вспыхивает и гаснет у каждой клетки в свой момент
+  function waterGlint(tx, ty) {
+    const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
+    if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
+  }
+  // объект (с запасом в 4 пикселя) попадает на экран; зимняя ёлка выше фонтана на 36 пикселей
+  const onScreen = o => !(o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4);
+  // слой ночного света: чистый, размером с экран
+  function glowStart() {
+    if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
+    gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.clearRect(0, 0, VW, VH);
+  }
+  const WARM = '#ffd26e', LAMP = '#ffe9a0';
+  const glowRect = (c, x, y, w, h) => { gx.globalCompositeOperation = 'source-over'; gx.fillStyle = c; gx.fillRect(Math.round(x - cam.x), Math.round(y - cam.y), w, h); };
+  // окна домов относительно левого верхнего угла картинки: [x, y, ширина, высота]
+  const BIG_WIN = [[19, 57, 12, 10], [65, 57, 12, 10]], HUT_WIN = [[11, 42, 10, 8], [43, 42, 10, 8]];
+  const winAt = (o, rects) => rects.map(([x, y, w, h]) => [o.x + x, o.y + y, w, h]);
+  // ночью горят окна wins и фонари; всё остальное заслоняет собой свет позади
+  function objLight(o, oimg, wins) {
+    if (glowOn && wins) for (const [x, y, w, h] of wins) glowRect(WARM, x, y, w, h);
+    else if (glowOn && o.kind === 'lamp') glowRect(LAMP, o.x + 2, o.y + 3, 6, 5);
+    else occlude(oimg, o.x - cam.x, o.y - cam.y);
+  }
+  // жёлтый «!» над тем, кто ждёт героя (bx, by — уже на экране)
+  function questMark(bx, by) {
+    lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
+    lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
+  }
+  // ментор: полупрозрачный, когда уходит домой; за работой; с зонтом в дождь; с меткой урока или «!»
+  function drawMentor(n, need) {
+    lx.globalAlpha = n.vis == null ? 1 : n.vis;
+    drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim, 0, rainHere());
+    if (!n.moving && !n.busy) drawMentorJob(n);
+    umbrella(n);
+    if (CV.course.wants(n.id)) courseMark(n);
+    else if (need) questMark(Math.round(n.x - cam.x), Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5));
+    lx.globalAlpha = 1;
+  }
+  const drawSkater = k => drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.moving !== undefined ? k.moving : k.anim > 0, k.anim);
+  // зимой всё чуть голубее
+  const frost = se => { if (se === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); } };
+  // сумерки с 16:30 (гуще к ночи) и предрассветная синева до 7:30
+  function dusk(m) {
+    let a = 0;
+    if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
+    if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);
+    if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
+  }
+  // тёплые окна поверх темноты — разгораются с 17:30
+  const windowsGlow = m => { if (m > 17.5) { lx.globalAlpha = Math.min(0.75, (m - 17.5) / 2); lx.drawImage(glowC, 0, 0); lx.globalAlpha = 1; } };
+
   function renderWorld() {
     if (area) return renderArea();
     if (cave) return renderCave();
     if (home) return renderHome();
     const s = CV.state;
-    const mw = CV.MW * T, mh = CV.MH * T;
-    cam.x = VW >= mw ? (mw - VW) / 2 : Math.max(0, Math.min(mw - VW, pl.x - VW / 2));
-    cam.y = VH >= mh ? (mh - VH) / 2 : Math.max(0, Math.min(mh - VH, pl.y - 10 - VH / 2));
-    cam.x = Math.round(cam.x); cam.y = Math.round(cam.y);
+    follow(CV.MW * T, CV.MH * T);
     lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const seNow = CV.season().id;
     lx.drawImage(seNow === 'winter' ? icy(seasonal(W.groundCanvas, seNow, true), W.pondTiles) : seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
@@ -1404,9 +1478,7 @@
     const vx0 = cam.x / T - 1, vx1 = (cam.x + VW) / T + 1, vy0 = cam.y / T - 1, vy1 = (cam.y + VH) / T + 1;
     for (const [tx, ty] of W.waterTiles) {
       if (tx < vx0 || tx > vx1 || ty < vy0 || ty > vy1) continue;
-      const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
-      if (seNow === 'winter' && !W.sea[ty * CV.MW + tx]) { iceGlint(tx, ty); continue; }
-      if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
+      if (seNow === 'winter' && !W.sea[ty * CV.MW + tx]) iceGlint(tx, ty); else waterGlint(tx, ty);
     }
     if (seNow === 'winter') for (let ty = W.medeu.y / T; ty < (W.medeu.y + W.medeu.h) / T; ty++) for (let tx = W.medeu.x / T; tx < (W.medeu.x + W.medeu.w) / T; tx++) if (tx > vx0 && tx < vx1 && ty > vy0 && ty < vy1) iceGlint(tx, ty);
     // прибой: пена набегает на пляж и откатывается
@@ -1425,16 +1497,11 @@
       if (o.kind === 'rock') { const rk = W.rocks.find(r => r.obj === o); if (rk && rk.broken) continue; }
       if (o.kind === 'boat' && !s.git) continue;
       if ((o.winter && seNow !== 'winter') || (o.warm && seNow === 'winter')) continue; // бортики катка или забор площадки
-      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue; // зимняя ёлка выше фонтана
-      list.push(o);
+      if (onScreen(o)) list.push(o);
     }
     W.plots.forEach((p, i) => { const st = s.plots[i]; if (st.s >= 0) list.push({ img: (st.k === 'rare' ? CV.spr.cropsRare : CV.spr.crops)[st.s], x: p.tx * T, y: p.ty * T - 10, sy: p.ty * T + 13, crop: st.s }); });
     glowOn = s.minutes / 60 > 17.5;
-    if (glowOn) {
-      if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
-      gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
-      lampPools(W.objects); floodlight(W.medeu);
-    }
+    if (glowOn) { glowStart(); lampPools(W.objects); floodlight(W.medeu); }
     for (const n of NPCS) if (n.vis !== 0) list.push({ sy: n.y, npc: n });
     const fh = CV.holiday(); if (fh) list.push({ sy: CV.fest.spot().y, fest: fh });
     for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) { list.push({ sy: v.y, vil: v }); if (v.act === 'water' && v.flower) list.push({ sy: v.flower.y + 1, stream: v }); } // струя поверх клумбы
@@ -1443,32 +1510,18 @@
     if (court.kids) for (const k of court.kids) if (k.mode !== 'away') list.push({ sy: k.y, skater: k });
     if (courtOn() && court.kids) list.push({ sy: court.ball.y + 0.5, bball: court.ball });
     if (pl.shot) { const b = shotPos(pl.shot); list.push({ sy: b.y + 0.5, bball: b }); }
-    list.push({ sy: pl.y, player: true });
-    if (s.pet) list.push({ sy: pet.y, pet: true });
-    list.sort((a, b) => a.sy - b.sy);
-    for (const o of list) {
+    for (const o of byDepth(list)) {
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
       else if (o.stream) waterStream(o.stream);
       else if (o.ore) drawOre();
-      else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.moving !== undefined ? k.moving : k.anim > 0, k.anim); }
+      else if (o.skater) drawSkater(o.skater);
       else if (o.bball) drawBasketball(Math.round(o.bball.x - cam.x), Math.round(o.bball.y - cam.y), Math.round(o.bball.h));
       else if (o.fest) CV.fest.prop(lx, cam, time, o.fest);
-      else if (o.npc) {
+      else if (o.npc) { // «!» — к ментору пора подойти: сначала к Айдару, потом к остальным
         const n = o.npc;
-        lx.globalAlpha = n.vis == null ? 1 : n.vis;
-        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim, 0, rainHere());
-        if (!n.moving && !n.busy) drawMentorJob(n);
-        umbrella(n);
-        const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
-        if (CV.course.wants(n.id)) courseMark(n);
-        else if (need) {
-          const by = Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5), bx = Math.round(n.x - cam.x);
-          lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
-          lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
-        }
-        lx.globalAlpha = 1;
+        drawMentor(n, n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]));
       } else {
         const tg = o.kind === 'tree' ? CV.village.treeGrow(o) : -1;
         if (o.shadow && tg < 0 && !o.fall) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
@@ -1486,42 +1539,28 @@
         else if (o.crop != null) { drawCrop(o); continue; }
         else if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
         else { lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0)); roofDrips(rv, o); }
+        // окна светятся, пока хозяин дома и не спит; у больших зданий — пока там работают
         const bld = W.buildings[o.kind];
         const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
-        if (glowOn && owner && owner.inside === 'home' && awake(owner.bed)) {
-          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
-          for (const [wx, wy, ww, wh] of o.hut.win) gx.fillRect(Math.round(wx - cam.x), Math.round(wy - cam.y), ww, wh);
-        } else if (glowOn && bld && bld.x === o.x && bld.y === o.y && workLit(o.kind)) {
-          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
-          for (const wx of [17, 63]) gx.fillRect(Math.round(o.x + wx + 2 - cam.x), Math.round(o.y + 57 - cam.y), 12, 10);
-        } else if (glowOn && o.kind === 'lamp') {
-          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffe9a0';
-          gx.fillRect(Math.round(o.x + 2 - cam.x), Math.round(o.y + 3 - cam.y), 6, 5);
-        } else occlude(oimg, o.x - cam.x, o.y - cam.y);
-        if (glowOn && o.kind === 'cave') { gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e'; gx.fillRect(Math.round(o.x + 56 - cam.x), Math.round(o.y + 33 - cam.y), 7, 8); }
+        objLight(o, oimg, owner && owner.inside === 'home' && awake(owner.bed) ? o.hut.win
+          : bld && bld.x === o.x && bld.y === o.y && workLit(o.kind) ? winAt(o, BIG_WIN) : null);
+        if (glowOn && o.kind === 'cave') glowRect(WARM, o.x + 56, o.y + 33, 7, 8);
         if (o.kind === 'mine') drawMineLights(o);
         if (o.kind === 'fountain') drawSpray(o);
         if (o.kind === 'terminal') drawTerminal(o, s);
       }
     }
     if (fh) CV.fest.overlay(lx, cam, time, fh, VW, VH); // флажки над фонтаном и салют
-    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    drawParticles();
     // сезон: оттенок и погода
     const se = CV.season().id, m = s.minutes / 60;
-    if (se === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); }
+    frost(se);
     if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(se);
     if (CV.life.rainbow()) CV.life.drawRainbow(lx, VW, VH, cam);
     // время суток
-    let a = 0;
-    if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
-    if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);
-    if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
+    dusk(m);
     if (se === 'summer' && m > 18.5) fireflies(Math.min(1, (m - 18.5) / 1.5));
-    if (m > 17.5) { // тёплые окна
-      lx.globalAlpha = Math.min(0.75, (m - 17.5) / 2);
-      lx.drawImage(glowC, 0, 0);
-      lx.globalAlpha = 1;
-    }
+    windowsGlow(m);
     if (fh) CV.fest.fireworks(lx, cam, time, fh); // салют — поверх вечерней темноты, он светится
   }
   /* ---------- город: прохожие, футбол, утки ---------- */
@@ -1538,7 +1577,7 @@
       for (const o of [pl, ...A.walkers.filter(present), ...A.npcs.filter(present)]) if (o !== w && CV.bodyBlocks(w.x, w.y, nx, ny, o)) return o;
       return null;
     };
-    const freeAt = (w, nx, ny) => !A.blocked(nx - 5, ny - 4, nx + 5, ny + 1) && !blockW(w, nx, ny);
+    const freeAt = (w, nx, ny) => roomAt(A.blocked, nx, ny) && !blockW(w, nx, ny);
     const wet = CV.life.rain();
     for (const w of A.walkers) {
       w.inside = (wet && !RAIN_OUT[w.id]) || (w.goalie !== undefined && !ice); // в дождь почти все сидят дома, футбол отменяется; вратари — только в хоккее
@@ -1580,7 +1619,7 @@
           const sp = Math.min(d, w.speed * dt), la = Math.max(sp, 3) / d;
           if (blockW(w, w.x + dx * la, w.y + dy * la)) { if (near) faceMe(w); continue; }
           w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * (ice ? 4 : 8);
-          w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+          w.dir = dirOf(dx, dy);
         }
         if (Math.hypot(b.x - w.x, b.y - w.y) < 12 && !w.cool && b.h < 3) {
           const sp = 80 + Math.random() * 60, tyg = gy + (Math.random() - 0.5) * 50;
@@ -1606,14 +1645,14 @@
         const px = -dy / d, py = dx / d, sg = (blk.x - w.x) * px + (blk.y - w.y) * py > 0 ? -1 : 1, ss = w.speed * dt;
         for (const k of [sg, -sg]) if (freeAt(w, w.x + px * k * ss, w.y + py * k * ss)) {
           w.x += px * k * ss; w.y += py * k * ss; w.moving = true; w.anim += dt * w.speed / 6;
-          w.dir = Math.abs(px) > Math.abs(py) ? (px * k < 0 ? 1 : 2) : (py * k < 0 ? 3 : 0);
+          w.dir = dirOf(px * k, py * k);
           break;
         }
         continue;
       }
       w.bw = 0;
       w.x += dx / d * sp; w.y += dy / d * sp; w.moving = true; w.anim += dt * w.speed / 6;
-      w.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      w.dir = dirOf(dx, dy);
     }
     // мяч: катится, подпрыгивает, отскакивает от бровки; гол — в центр
     if (A.goalT > 0) { A.goalT -= dt; if (A.goalT <= 0) { b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = 0; } return; }
@@ -1701,8 +1740,7 @@
       if (busy(a) || busy(b) || Math.hypot(a.x - b.x, a.y - b.y) > 22 || !coolOk(a.id + b.id, 120000)) continue;
       const lines = pickL(TALKS);
       a.wait = b.wait = lines.length * 2.2 + 1.2;
-      a.dir = Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? (b.x < a.x ? 1 : 2) : (b.y < a.y ? 3 : 0);
-      b.dir = Math.abs(a.x - b.x) > Math.abs(a.y - b.y) ? (a.x < b.x ? 1 : 2) : (a.y < b.y ? 3 : 0);
+      a.dir = faceOf(a, b); b.dir = faceOf(b, a);
       talks.push({ a, b, lines, i: 0, t: 0.3 });
     }
     // проходит мимо работающего — здороваются на ходу
@@ -1714,7 +1752,7 @@
     }
   }
   const RAIN_OUT = { cit2: 1, cit4: 1 }; // курьеру надо развозить заказы, а дедушка гуляет в любую погоду
-  function faceMe(w) { w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); }
+  const faceMe = w => { w.dir = faceOf(w, pl); };
   function drawDucks(pd) {
     for (let k = 0; k < 3; k++) {
       const t = time * (0.07 + k * 0.02) * (k === 1 ? -1 : 1) + k * 2.1, rr = 0.35 + k * 0.17;
@@ -1732,9 +1770,8 @@
   }
   /* ---------- город и остров ---------- */
   function renderArea() {
-    const A = area, s = CV.state, m = s.minutes / 60;
-    cam.x = Math.round(VW >= A.w ? (A.w - VW) / 2 : Math.max(0, Math.min(A.w - VW, pl.x - VW / 2)));
-    cam.y = Math.round(VH >= A.h ? (A.h - VH) / 2 : Math.max(0, Math.min(A.h - VH, pl.y - 10 - VH / 2)));
+    const A = area, m = CV.state.minutes / 60;
+    follow(A.w, A.h);
     const seNow = CV.season().id;
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
@@ -1745,44 +1782,28 @@
     if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит под хоккей
     if (A.skate && seNow === 'winter') lx.drawImage(A.skateImg, A.skate.x - 4 - cam.x, A.skate.y - 4 - cam.y); // городской каток
     for (const [tx, ty] of A.waterTiles) {
-      if (iced) { iceGlint(tx, ty); continue; }
-      const ph = Math.sin(time * 2 + tx * 1.7 + ty * 2.3);
-      if (ph > 0.6) { lx.fillStyle = P.waterL; lx.fillRect(tx * T + 5 + (ty % 3) * 2 - cam.x, ty * T + 7 - cam.y, ph > 0.85 ? 3 : 2, 1); }
+      if (iced) iceGlint(tx, ty); else waterGlint(tx, ty);
     }
     glowOn = m > 17.5;
     if (glowOn) {
-      if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
-      gx.globalCompositeOperation = 'source-over'; gx.clearRect(0, 0, VW, VH);
+      glowStart();
       lampPools(seNow === 'winter' ? A.objects : A.objects.filter(o => !o.winter));
       if (seNow === 'winter') for (const r of [A.rink, A.skate]) if (r) floodlight(r);
     }
     if (A.pond && !iced) drawDucks(A.pond); // зимой утки улетели, пруд — каток
     const list = [];
     for (const o of A.objects) {
-      if (o.winter && !rinkOn) continue;
-      if (o.x - cam.x > VW + 4 || o.x + o.img.width - cam.x < -4 || o.y - (o.kind === 'fountain' ? 36 : 0) - cam.y > VH + 4 || o.y + o.img.height - cam.y < -4) continue; // зимняя ёлка выше фонтана
-      list.push(o);
+      if (!(o.winter && !rinkOn) && onScreen(o)) list.push(o);
     }
     for (const st of A.stalls) list.push({ sy: st.sy, stall: st });
     for (const n of A.npcs) if (n.vis !== 0) list.push({ sy: n.y, anpc: n });
     if (A.walkers) for (const w of A.walkers) if (!w.inside) list.push({ sy: w.y, walker: w });
     if (A.ball) list.push({ sy: A.ball.y, ball: A.ball });
     if (A.skate) for (const k of skaters(CITY_SKATERS, A.skateOval || (A.skateOval = ovalOf(A.skate)))) list.push({ sy: k.y, skater: k });
-    list.push({ sy: pl.y, player: true });
-    if (s.pet) list.push({ sy: pet.y, pet: true });
-    list.sort((a, b) => a.sy - b.sy);
-    for (const o of list) {
+    for (const o of byDepth(list)) {
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
-      else if (o.anpc) {
-        const n = o.anpc;
-        lx.globalAlpha = n.vis == null ? 1 : n.vis;
-        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim, 0, rainHere());
-        if (!n.moving && !n.busy) drawMentorJob(n);
-        umbrella(n);
-        if (CV.course.wants(n.id)) courseMark(n);
-        lx.globalAlpha = 1;
-      }
+      else if (o.anpc) drawMentor(o.anpc, false);
       else if (o.walker) {
         const w = o.walker, hk = rinkOn && (w.side !== undefined || w.goalie !== undefined); // хоккеисты: шлем и клюшка
         if (hk && w.dir === 3) drawStick(w.x, w.y, 3);
@@ -1790,7 +1811,7 @@
         if (hk && w.dir !== 3) drawStick(w.x, w.y, w.dir);
         umbrella(w);
       }
-      else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.moving !== undefined ? k.moving : k.anim > 0, k.anim); }
+      else if (o.skater) drawSkater(o.skater);
       else if (o.ball && rinkOn) { // шайба
         const X = Math.round(o.ball.x - cam.x), Y = Math.round(o.ball.y - cam.y);
         lx.fillStyle = P.ol; lx.fillRect(X - 3, Y - 3, 7, 4); lx.fillStyle = '#3a3346'; lx.fillRect(X - 2, Y - 3, 5, 1); lx.fillStyle = '#5c5670'; lx.fillRect(X - 1, Y - 3, 2, 1);
@@ -1821,26 +1842,17 @@
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
         roofDrips(rv, o);
         if (o.kind === 'tree' && seNow === 'autumn') leafFall(o);
-        if (glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) && awake(cityBed(o.owner || o.x)) : workLit(o.bld && o.bld.key))) {
-          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
-          // у домиков горожан окна свои (как у домиков на улице долины), у больших зданий — свои
-          const WIN = o.hut ? [[11, 42, 10, 8], [43, 42, 10, 8]] : [[19, 57, 12, 10], [65, 57, 12, 10]];
-          for (const [wx, wy, ww, wh] of WIN) gx.fillRect(Math.round(o.x + wx - cam.x), Math.round(o.y + wy - cam.y), ww, wh);
-        } else if (glowOn && o.kind === 'lamp') {
-          gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffe9a0';
-          gx.fillRect(Math.round(o.x + 2 - cam.x), Math.round(o.y + 3 - cam.y), 6, 5);
-        } else occlude(oimg, o.x - cam.x, o.y - cam.y);
+        // домик горожанина светится, пока хозяин дома и не спит; большое здание — пока там работают
+        const lit = glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) && awake(cityBed(o.owner || o.x)) : workLit(o.bld && o.bld.key));
+        objLight(o, oimg, lit ? winAt(o, o.hut ? HUT_WIN : BIG_WIN) : null);
         if (o.kind === 'fountain') drawSpray(o);
       }
     }
-    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
-    if (seNow === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); }
+    drawParticles();
+    frost(seNow);
     if (A.id === 'city') { if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(seNow); }
-    let a = 0;
-    if (m > 16.5) a = Math.min(0.55, (m - 16.5) / 5.5 * 0.55);
-    if (m < 7.5) a = Math.max(0, (7.5 - m) / 1.5 * 0.25);
-    if (a > 0) { lx.fillStyle = `rgba(30,25,80,${a})`; lx.fillRect(0, 0, VW, VH); }
-    if (m > 17.5) { lx.globalAlpha = Math.min(0.75, (m - 17.5) / 2); lx.drawImage(glowC, 0, 0); lx.globalAlpha = 1; }
+    dusk(m);
+    windowsGlow(m);
   }
 
   /* ---------- шахта изнутри ---------- */
@@ -1858,9 +1870,8 @@
     return mv;
   }
   function renderCave() {
-    const C = cave, s = CV.state;
-    cam.x = Math.round(VW >= C.w ? (C.w - VW) / 2 : Math.max(0, Math.min(C.w - VW, pl.x - VW / 2)));
-    cam.y = Math.round(VH >= C.h ? (C.h - VH) / 2 : Math.max(0, Math.min(C.h - VH, pl.y - 10 - VH / 2)));
+    const C = cave;
+    follow(C.w, C.h);
     glowOn = false;
     lx.fillStyle = C.pal.top; lx.fillRect(0, 0, VW, VH);
     lx.drawImage(C.canvas, -cam.x, -cam.y);
@@ -1872,10 +1883,7 @@
     for (const o of C.ores) if (!o.gone) list.push({ sy: o.y, ore: o });
     const mv = minerHere();
     if (mv) list.push({ sy: mv.y, vil: mv });
-    list.push({ sy: pl.y, player: true });
-    if (s.pet) list.push({ sy: pet.y, pet: true });
-    list.sort((a, b) => a.sy - b.sy);
-    for (const o of list) {
+    for (const o of byDepth(list)) {
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
@@ -1888,7 +1896,7 @@
         if (r.hit > 0 && max > 1) lx.drawImage(CV.spr.crack[Math.min(1, Math.floor(r.hit / max * 2) - (max > 2 ? 0 : 1))], Math.round(r.x - 9 + ox - cam.x), Math.round(r.y - 14 - cam.y));
       } else lx.drawImage(o.img, Math.round(o.x - cam.x), Math.round(o.y - cam.y));
     }
-    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    drawParticles();
     // темнота: свет от фонаря героя, факелов и лаза наверх
     const lights = [{ x: pl.x - cam.x, y: pl.y - 10 - cam.y, r: 66 + CV.pickLevel() * 6 + Math.sin(time * 9) * 0.8 }];
     for (const t of C.torches) lights.push({ x: t.x - cam.x, y: t.y + 4 - cam.y, r: 50 + Math.sin(time * 7 + t.ph) * 1.5 + Math.sin(time * 13 + t.ph) });
@@ -1956,9 +1964,11 @@
     lx.fillStyle = '#f4f0e6'; lx.fillRect(bx - 3, by + 1, 2, 6); lx.fillRect(bx + 2, by + 1, 2, 6);
     lx.fillStyle = P.ol; lx.fillRect(bx, by, 1, 8);
   }
+  // кисть: прямоугольник в координатах относительно точки (X, Y)
+  const pen = (X, Y) => (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
   function drawTree(o, oimg, tg) {
     const bx = Math.round(o.x + 17 - cam.x), by = Math.round(o.sy - cam.y), X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y);
-    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(bx + x, by + y, w, h); };
+    const px = pen(bx, by);
     const sway = Math.round(Math.sin(time * 1.1 + o.x * 0.07) * 0.75);
     const f = o.fall;
     if (tg < 0 && !f) {
@@ -2033,7 +2043,7 @@
   const BEDFL = [[P.pink, P.pinkL], [P.yellow, P.yellowL], ['#b9a6ff', P.white]];
   function drawBed(o) {
     const b = o.bed, X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y), lv = b.lv == null ? 0.75 : b.lv;
-    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const px = pen(X, Y);
     const fl = BEDFL[b.v || 0];
     lx.drawImage(CV.spr.bedBox, X, Y);
     for (let i = 0; i < 5; i++) {
@@ -2105,7 +2115,7 @@
     const d = o.dir == null ? 0 : o.dir, right = d === 0 || d === 2;
     const hx = right ? 7 : -8, fy = d === 1 || d === 2 ? -12 : -15;      // столбец ручки и верх кулака
     const X = Math.round(o.x - cam.x) + (right ? 3 : -2), Y = Math.round(o.y - cam.y); // купол сдвинут к руке
-    const px = (x, y, w, hh, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, hh); };
+    const px = pen(X, Y);
     const hX = hx - (right ? 3 : -2);
     px(hX, -31, 1, fy + 31, P.ol);                                          // ручка от купола (край — строка -32) до кулака
     px(hX, fy + 2, 1, 1, P.ol);                                             // кончик ручки под кулаком
@@ -2118,7 +2128,7 @@
   function waterStream(v) {
     if (v.moving || v.inside || v.act !== 'water' || !v.flower) return;
     const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);
-    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const px = pen(X, Y);
     const end = Math.round(v.flower.y - 9 - v.y); // до головок цветов
     for (let i = 0; i < 4; i++) { const t = (time * 1.8 + i / 4) % 1; px(15 + (i % 2), Math.round(-10 + t * (end + 10)), 1, 2, P.waterL); }
     if (Math.floor(time * 6) % 2) { px(12, end, 1, 1, P.waterL); px(18, end - 1, 1, 1, P.waterL); px(15, end + 1, 1, 1, '#ffffff'); } // брызги на лепестках
@@ -2130,7 +2140,7 @@
     if (v.cart) drawCart(v, true);
     if (v.moving || v.faceT > 0) return; // разговаривает с тобой — инструмент опущен
     const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);
-    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const px = pen(X, Y);
     const sgn = v.dir === 1 ? -1 : 1; // смотрит влево — инструмент слева
     if (v.act === 'fish') {
       for (let i = 0; i < 12; i++) px(sgn * (5 + i), -12 - Math.round(i * 0.9), 1, 1, i < 4 ? P.woodD : P.wood);
@@ -2189,7 +2199,7 @@
   function drawMentorJob(n) {
     if (!n.act) return;
     const X = Math.round(n.x - cam.x), Y = Math.round(n.y - cam.y);
-    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const px = pen(X, Y);
     const k = n.x * 0.013; // у каждого свой ритм
     if (n.act === 'read') {
       // раскрытая книга в руках, строчки, иногда переворачивается страница
@@ -2407,8 +2417,7 @@
   function renderHome() {
     const s = CV.state, R = CV.homeRoom, m = s.minutes / 60;
     glowOn = false;
-    cam.x = VW >= R.w ? Math.round((R.w - VW) / 2) : Math.round(Math.max(0, Math.min(R.w - VW, pl.x - VW / 2)));
-    cam.y = VH >= R.h ? Math.round((R.h - VH) / 2) : Math.round(Math.max(0, Math.min(R.h - VH, pl.y - 10 - VH / 2)));
+    follow(R.w, R.h);
     lx.fillStyle = '#1a120c'; lx.fillRect(0, 0, VW, VH);
     lx.drawImage(R.img, -cam.x, -cam.y);
     // за окном — небо по времени суток
@@ -2435,15 +2444,12 @@
     }
     const F = CV.furniture, ft = performance.now() / 1000;
     F.drawWall(lx, cam, ft);
-    const list = [{ sy: pl.y, player: true }, ...F.floorItems()];
-    if (s.pet) list.push({ sy: pet.y, pet: true });
-    list.sort((a, b) => a.sy - b.sy);
-    for (const o of list) {
+    for (const o of byDepth(F.floorItems())) {
       if (o.f) F.drawFloor(lx, cam, ft, o.f);
       else if (o.pet) drawPet();
       else drawPlayer();
     }
-    for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); }
+    drawParticles();
     if (m > 19) { lx.fillStyle = 'rgba(30,25,80,.22)'; lx.fillRect(0, 0, VW, VH); }
     if (m >= 17.5 && F.has('lamp')) { // тёплый круг от торшера
       const g = lx.createRadialGradient(46 - cam.x, 92 - cam.y, 2, 46 - cam.x, 100 - cam.y, 34);
@@ -2734,9 +2740,7 @@
     const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
     if (Math.floor(time * 2) % 2) { lx.fillStyle = '#7dff9a'; lx.fillRect(x + 6 + (s.codeLevel ? 5 : 0), y + 9, 2, 1); }
     if (s.talked.madina && !s.codeLevel) {
-      const by = Math.round(y - 12 + Math.sin(time * 5) * 1.5), bx = x + 9;
-      lx.fillStyle = P.ol; lx.fillRect(bx - 3, by - 1, 6, 11);
-      lx.fillStyle = P.yellow; lx.fillRect(bx - 2, by, 4, 6); lx.fillRect(bx - 2, by + 7, 4, 2);
+      questMark(x + 9, Math.round(y - 12 + Math.sin(time * 5) * 1.5));
     }
   }
   // зимняя ёлка на месте фонтана: гирлянда из мигающих огоньков и звезда; ночью они светятся в слое свечения
@@ -2759,7 +2763,7 @@
     YOLKA_L.forEach(([lx0, ly0], i) => {
       const c = C[(i + tick) % 5];
       lx.fillStyle = c; lx.fillRect(X + lx0, Y + ly0, 2, 2);
-      if (glowOn) { gx.globalCompositeOperation = 'source-over'; gx.fillStyle = c; gx.fillRect(X + lx0, Y + ly0, 2, 2); }
+      if (glowOn) glowRect(c, X + lx0 + cam.x, Y + ly0 + cam.y, 2, 2);
     });
     // звезда на макушке
     const star = (g, c, c2) => { if (g === lx) { g.fillStyle = P.ol; g.fillRect(X + 26, Y - 3, 7, 7); } g.fillStyle = c; g.fillRect(X + 27, Y - 2, 5, 5); g.fillRect(X + 29, Y - 5, 1, 2); g.fillRect(X + 24, Y, 2, 1); g.fillRect(X + 33, Y, 2, 1); g.fillStyle = c2; g.fillRect(X + 28, Y - 1, 2, 2); };
@@ -2809,19 +2813,16 @@
       if (x < -300 || x > cv.width + 300 || y < -50 || y > cv.height + 100) continue;
       labelPill(l.text, x, l.below ? y + fs * 2 : y, l.color, fs);
     }
+    // облачко поднимается, если над головой уже висит подсказка «E — …»
+    const say = (v, head) => {
+      if (v.inside || !(v.sayT > 0)) return;
+      const x = (v.x - cam.x) * S, y = (v.y - head - cam.y) * S - (target && target.npc === v && !CV.paused ? fs * 2.6 : 0);
+      if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) return;
+      bubble(v.say, x, y, Math.round(Math.max(9 * CV.dpr, fs * 0.95)), Math.min(1, v.sayT / 0.3));
+    };
     const talkers = cave || home ? [] : area ? (area.walkers || []).concat(area.npcs) : NPCS;
-    for (const v of talkers) {
-      if (v.inside || !(v.sayT > 0)) continue;
-      const x = (v.x - cam.x) * S, y = (v.y - (v.act === 'paint' || v.act === 'review' ? 30 : 27) - cam.y) * S - (target && target.npc === v && !CV.paused ? fs * 2.6 : 0);
-      if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) continue;
-      bubble(v.say, x, y, Math.round(Math.max(9 * CV.dpr, fs * 0.95)), Math.min(1, v.sayT / 0.3));
-    }
-    if (!cave && !home && !area) for (const v of CV.village.list) {
-      if (v.inside || v.sayT <= 0) continue;
-      const x = (v.x - cam.x) * S, y = (v.y - 27 - cam.y) * S - (target && target.npc === v && !CV.paused ? fs * 2.6 : 0);
-      if (x < -200 || x > cv.width + 200 || y < -20 || y > cv.height + 200) continue;
-      bubble(v.say, x, y, Math.round(Math.max(9 * CV.dpr, fs * 0.95)), Math.min(1, v.sayT / 0.3));
-    }
+    for (const v of talkers) say(v, v.act === 'paint' || v.act === 'review' ? 30 : 27); // у мольберта и с планшетом голова выше
+    if (!cave && !home && !area) for (const v of CV.village.list) say(v, 27);
     for (const f of floats) { // всплывающие «+N» над героем
       if (f.t < 0) continue;
       const k = f.t / 1.3, a = k > 0.7 ? (1 - k) / 0.3 : 1, sz = Math.max(1, Math.round(S * 0.6));
@@ -3069,8 +3070,7 @@
     ];
     // свет в окнах и дверях — в отдельном слое, чтобы его не затемняла ночь и закрывали деревья
     glowOn = true;
-    if (glowC.width !== VW || glowC.height !== VH) { glowC.width = VW; glowC.height = VH; }
-    gx.globalCompositeOperation = 'source-over'; gx.globalAlpha = 1; gx.clearRect(0, 0, VW, VH);
+    glowStart();
     const nightLight = clamp01((0.62 - sk.b) / 0.3);
     for (const it of items.slice(0, 2)) lx.drawImage(it.img, it.x, it.y);
     for (const i of [0, 1]) {
