@@ -14,6 +14,7 @@ const SCENES = [
   ['04_winter_medeu', { day: 22, t: 14, at: 'medeu', run: 6000 }],
   ['05_spring_court', { day: 2, t: 15, at: 'medeu', run: 6000 }],
   ['06_winter_night', { day: 23, t: 20.5, at: 'fountain' }],
+  ['06c_winter_yolka_gifts', { day: 23, t: 17, at: 'yolka', gifts: true }],
   ['06b_home_outside_night', { day: 5, t: 21, at: 'home' }],
   ['07_city_day', { day: 3, t: 13, go: 'city' }],
   ['07b_city_teamlead', { day: 3, t: 11, go: 'city', at: [200, 336] }],
@@ -67,12 +68,14 @@ async function shoot(root, out, only) {
       const P = CV.game.player, W = CV.world, A = CV.game.area;
       if (o.at === 'huts') { const h = Object.values(W.huts); P.x = h[2].door.x; P.y = h[2].door.y + 30; }
       else if (o.at === 'medeu') { P.x = W.medeu.x + W.medeu.w / 2; P.y = W.medeu.y + W.medeu.h + 20; }
+      else if (o.at === 'yolka') { P.x = W.fountain.x; P.y = W.fountain.y + 22; P.dir = 3; }
       else if (o.at === 'fountain') { P.x = W.fountain.x; P.y = W.fountain.y + 40; }
       else if (o.at === 'home') { const d = W.buildings.home.door; P.x = d.x; P.y = d.y + 30; }
       else if (o.at === 'cityhut') { const h = A.objects.filter(o => o.hut)[o.k]; P.x = h.x + 30; P.y = h.y + h.img.height + 20; }
       else if (Array.isArray(o.at)) { P.x = o.at[0]; P.y = o.at[1]; }
       else if (o.at === 'citybld') { const h = A.objects.filter(o => o.kind === 'bld' && !o.hut)[o.k]; P.x = h.x + 40; P.y = h.y + h.img.height + 20; }
     }, o);
+    if (o.gifts) await p.evaluate(() => { CV.yolka.skated(); CV.game.people().slice(0, 3).forEach(n => CV.friends.met(n)); }); // два подарка ждут под ёлкой
     await step(o.run || 3000);
     if (o.map) { await p.evaluate(() => CV.game.showMap()); await step(500); }
     const m = await p.$('.map-cv');
