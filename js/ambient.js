@@ -1,9 +1,10 @@
 /* CapEdu Valley — звуки окружения на WebAudio, без файлов:
-   дождь, птицы по утрам, сверчки ночью, гул кафе в городе и капли в шахте. */
+   дождь и гром в грозу, птицы по утрам, сверчки ночью, гул кафе в городе и капли в шахте. */
 (function () {
   const CV = window.CV;
   let master = null, rain = null, cafe = null, noise = null;
-  const next = { bird: 0, cricket: 0, clink: 0, drip: 0 };
+  const next = { bird: 0, cricket: 0, clink: 0, drip: 0, thunder: 0 };
+  let seenFlash = 0, thunderAt = 0;
 
   // буфер белого шума на 2 секунды — из него делаются дождь и гул голосов
   function noiseBuf(a) {
@@ -48,6 +49,23 @@
   }
   const clink = a => { blip(a, 2600 + Math.random() * 600, 0, 0, 0.12, 0.006); blip(a, 3900, 0, 0.02, 0.08, 0.003); };
   const drip = a => blip(a, 1300 + Math.random() * 500, 500, 0, 0.12, 0.012);
+  // гром: треск (высокий шум, коротко) и долгий низкий раскат, который затихает 2–3 секунды
+  function thunder(a, vol) {
+    const t = a.currentTime + 0.02, dur = 2.2 + Math.random() * 1.2;
+    const layer = (type, freq, peak, len, att) => {
+      const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      src.buffer = noiseBuf(a); src.loop = true; f.type = type; f.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + att);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      src.connect(f); f.connect(g); g.connect(master); src.start(t, Math.random()); src.stop(t + len + 0.05);
+      return f;
+    };
+    layer('highpass', 1800, 0.05 * vol, 0.25, 0.01);
+    const low = layer('lowpass', 220, 0.45 * vol, dur, 0.12);
+    low.frequency.setValueAtTime(320, t); low.frequency.exponentialRampToValueAtTime(90, t + dur);
+    // второй перекат чуть позже
+    setTimeout(() => { if (master) blip(a, 55, 40, 0, 1.2, 0.08 * vol, 'sine'); }, 350);
+  }
 
   // где сейчас игрок: снаружи, дома, в шахте; и как далеко кафе
   function where() {
@@ -82,6 +100,13 @@
     if (w.out && !wet) {
       if (m >= 5.5 && m < 11 && !winter && now > next.bird) { bird(a); next.bird = now + 1.5 + Math.random() * (m < 8 ? 3 : 6); }
       if ((m >= 20 || m < 4.5) && !winter && now > next.cricket) { cricket(a); next.cricket = now + 0.35 + Math.random() * 1.1; }
+    }
+    // гроза: гром через 0.5–2.5 с после каждой вспышки; дома вспышек не видно, но гром слышно (тише)
+    if (CV.life.storm && CV.life.storm() && !w.cave) {
+      const L = CV.life.lightning;
+      if (w.out && L.n !== seenFlash) { seenFlash = L.n; thunderAt = now + 0.5 + Math.random() * 2; }
+      if (w.home && now > next.thunder) { next.thunder = now + 8 + Math.random() * 10; thunderAt = now + 0.1; }
+      if (thunderAt && now >= thunderAt) { thunderAt = 0; thunder(a, w.home ? 0.35 : 1); }
     }
     if (w.cave && now > next.drip) { drip(a); next.drip = now + 2.5 + Math.random() * 5; }
   }
