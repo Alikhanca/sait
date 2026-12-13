@@ -330,9 +330,13 @@
         door('cafe', 'Кафе: угадай вывод', () => CV.mini.guess(), 'Кафе');
         door('docker', 'Склад: собрать Dockerfile', () => CV.mini.docker(), 'Склад');
         door('townhall', 'Ратуша: к акиму', () => akim(A.npcs.find(n => n.id === 'akim')), 'Ратуша');
-        L.push({ x: A.fair.x, y: A.fair.y + 2, r: 18, label: 'Ярмарка кристаллов', act: fair });
-        L.push({ x: A.market.fruit.x, y: A.market.fruit.y + 2, r: 18, label: 'Рынок: фрукты', act: () => market('fruit') });
-        L.push({ x: A.market.samsa.x, y: A.market.samsa.y + 2, r: 18, label: 'Рынок: самса', act: () => market('samsa') });
+        // прилавки работают с 8:00 до 20:00, потом продавцы уходят домой
+        const shop = (p, label, fn) => CV.stallOpen()
+          ? L.push({ x: p.x, y: p.y + 2, r: 18, label, act: fn })
+          : L.push({ x: p.x, y: p.y + 2, r: 18, label: label + ': закрыто', act: () => ui.toast('Продавец ушёл домой. Прилавки работают с 8:00 до 20:00', P.yellowD) });
+        shop(A.fair, 'Ярмарка кристаллов', fair);
+        shop(A.market.fruit, 'Рынок: фрукты', () => market('fruit'));
+        shop(A.market.samsa, 'Рынок: самса', () => market('samsa'));
         for (const w of A.walkers) if (!w.inside) L.push({ npc: w, x: w.x, y: w.y - 4, r: 16, label: 'Говорить: ' + w.name.split(' ').pop(), act: () => {
           w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); w.wait = Math.max(w.wait, 3); CV.friends.met(w);
           ui.dialog({ who: w.id, name: w.name, bg: w.bg, text: w.lines[Math.floor(Math.random() * w.lines.length)], options: [{ t: 'Хорошего дня!' }] });

@@ -100,6 +100,9 @@
   const shiftEnd = job => { const h = CV.holiday(); return h && h.late ? 22 * 60 : (job.until || 19.5 * 60); }; // в Ночь кода все работают до 22:00
   const offWork = n => { const m = CV.state.minutes; return !n.job.night && (m >= shiftEnd(n.job) || m < 7 * 60); };
   CV.workLit = workLit;
+  // рынок и ярмарка в городе: продавцы за прилавком с 8:00 до 20:00 (в Ночь кода — до 22:00), потом расходятся по домам
+  const stallOpen = () => { const m = CV.state.minutes, h = CV.holiday(); return m >= 8 * 60 && m < (h && h.late ? 22 * 60 : 20 * 60); };
+  CV.stallOpen = stallOpen;
   function mentorTick(n, dt, others, here) {
     n.moving = false;
     const night = offWork(n);
@@ -1780,8 +1783,10 @@
       else if (o.stall) { // прилавок: задняя стенка, продавец, передняя часть
         const st = o.stall;
         lx.drawImage(st.back, Math.round(st.x - cam.x), Math.round(st.y - cam.y));
-        const fr = dress(CV.chars[st.seller])[Math.floor(time * 0.7) % 5 === 0 ? 1 : 0][0];
-        lx.drawImage(fr, Math.round(st.x + 19 - cam.x), Math.round(st.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
+        if (stallOpen()) {
+          const fr = dress(CV.chars[st.seller])[Math.floor(time * 0.7) % 5 === 0 ? 1 : 0][0];
+          lx.drawImage(fr, Math.round(st.x + 19 - cam.x), Math.round(st.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
+        }
         lx.drawImage(st.front, Math.round(st.x - cam.x), Math.round(st.y - cam.y));
         occlude(st.front, st.x - cam.x, st.y - cam.y);
       } else {
