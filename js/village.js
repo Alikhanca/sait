@@ -302,7 +302,8 @@
       }
       if (w === 'garden') {
         const s = SPOT.beds[v.ci++ % SPOT.beds.length];
-        return goTo(v, s, () => { v.flower = s.bed; stay(v, rnd(6, 9), 'water', s.dir, () => { v.flower = null; }); });
+        // встаёт чуть левее клумбы: лейка в правой руке, струя из носика падает прямо на цветы
+        return goTo(v, s, () => { v.flower = s.bed; stay(v, rnd(6, 9), 'water', s.dir, () => { v.flower = null; }); }, [{ x: s.bed.x - 14, y: s.y }]);
       }
       if (w === 'post') {
         const s = SPOT.post[v.ci++ % SPOT.post.length];
@@ -477,8 +478,9 @@
         if (v.work === 'mine') { v.inside = 'mine'; v.inT = rnd(3, 15); Object.assign(v, doorStep(v)); continue; }
         s = v.work === 'fish' ? SPOT.fish : v.work === 'bake' ? SPOT.bake
           : v.work === 'chop' ? SPOT.chop[v.ci % SPOT.chop.length] : v.work === 'garden' ? SPOT.beds[v.ci % SPOT.beds.length] : SPOT.post[v.ci % SPOT.post.length];
-        v.x = s.x; v.y = s.y;
-        stay(v, rnd(3, 10), { fish: 'fish', bake: 'bake', chop: 'chop', garden: 'water', post: 'post' }[v.work], s.dir);
+        v.x = s.bed ? s.bed.x - 14 : s.x; v.y = s.y; // садовница — левее клумбы, чтобы струя падала на цветы
+        if (s.bed) v.flower = s.bed;
+        stay(v, rnd(3, 10), { fish: 'fish', bake: 'bake', chop: 'chop', garden: 'water', post: 'post' }[v.work], s.dir, s.bed ? () => { v.flower = null; } : undefined);
         continue;
       }
       do { s = pick(SPOT.social); } while (used.has(s) && used.size < SPOT.social.length);

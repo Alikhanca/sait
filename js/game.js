@@ -1376,7 +1376,7 @@
     lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const seNow = CV.season().id;
     lx.drawImage(seNow === 'winter' ? icy(seasonal(W.groundCanvas, seNow, true), W.pondTiles) : seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
-    const rdV = roadDecor('valley', W.tileAt, CV.MW, CV.MH, seNow, CV.life.rain(), beachTile, W.plaza);
+    const rdV = roadDecor('valley', W.tileAt, CV.MW, CV.MH, seNow, CV.life.puddles(), beachTile, W.plaza);
     if (rdV) { lx.drawImage(rdV.img, -cam.x, -cam.y); puddleRipples(rdV); }
     // «Медеу»: зимой каток, в остальные сезоны — стритбольная площадка
     lx.drawImage(W.medeuImg[seNow === 'winter' ? 'winter' : 'warm'], W.medeu.x - 4 - cam.x, W.medeu.y - 4 - cam.y);
@@ -1419,7 +1419,7 @@
     }
     for (const n of NPCS) if (n.vis !== 0) list.push({ sy: n.y, npc: n });
     const fh = CV.holiday(); if (fh) list.push({ sy: CV.fest.spot().y, fest: fh });
-    for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) list.push({ sy: v.y, vil: v });
+    for (const v of CV.village.list) if (!v.inside && v.x - cam.x > -30 && v.x - cam.x < VW + 30 && v.y - cam.y > -10 && v.y - cam.y < VH + 40) { list.push({ sy: v.y, vil: v }); if (v.act === 'water' && v.flower) list.push({ sy: v.flower.y + 1, stream: v }); } // струя поверх клумбы
     if (W.orePile && W.orePile.n > 0) list.push({ sy: W.orePile.y, ore: true });
     for (const k of skaters()) list.push({ sy: k.y, skater: k });
     if (court.kids) for (const k of court.kids) if (k.mode !== 'away') list.push({ sy: k.y, skater: k });
@@ -1432,6 +1432,7 @@
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
       else if (o.vil) drawVillager(o.vil);
+      else if (o.stream) waterStream(o.stream);
       else if (o.ore) drawOre();
       else if (o.skater) { const k = o.skater; drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.moving !== undefined ? k.moving : k.anim > 0, k.anim); }
       else if (o.bball) drawBasketball(Math.round(o.bball.x - cam.x), Math.round(o.bball.y - cam.y), Math.round(o.bball.h));
@@ -1720,7 +1721,7 @@
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
     lx.drawImage(iced ? icy(seasonal(A.groundCanvas, seNow, true), A.waterTiles) : seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
-    const rdA = A.id === 'city' && roadDecor('city', A.get, A.MW, A.MH, seNow, CV.life.rain());
+    const rdA = A.id === 'city' && roadDecor('city', A.get, A.MW, A.MH, seNow, CV.life.puddles());
     if (rdA) { lx.drawImage(rdA.img, -cam.x, -cam.y); puddleRipples(rdA); }
     const rinkOn = A.rink && seNow === 'winter';
     if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит под хоккей
@@ -2079,6 +2080,15 @@
     for (let i = 0; i < 5; i++) px(-10 + i * 4, -32, 2, 1, C[1]);        // зубчики по краю
     px(-8, -35, 3, 1, '#ffffff55'); px(-2, -38, 1, 1, P.ol);                // блик и наконечник
   }
+  // струя из лейки садовницы на цветы клумбы: рисуется после клумбы, чтобы её не закрывали цветы
+  function waterStream(v) {
+    if (v.moving || v.inside || v.act !== 'water' || !v.flower) return;
+    const X = Math.round(v.x - cam.x), Y = Math.round(v.y - cam.y);
+    const px = (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+    const end = Math.round(v.flower.y - 9 - v.y); // до головок цветов
+    for (let i = 0; i < 4; i++) { const t = (time * 1.8 + i / 4) % 1; px(15 + (i % 2), Math.round(-10 + t * (end + 10)), 1, 2, P.waterL); }
+    if (Math.floor(time * 6) % 2) { px(12, end, 1, 1, P.waterL); px(18, end - 1, 1, 1, P.waterL); px(15, end + 1, 1, 1, '#ffffff'); } // брызги на лепестках
+  }
   function drawVillager(v) {
     if (v.cart) drawCart(v, false);
     drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim, 0, rainHere());
@@ -2126,7 +2136,7 @@
       if (up) v.chip = 0;
     } else if (v.act === 'water') {
       px(6, -13, 6, 5, P.teal); px(6, -13, 6, 1, P.tealL); px(12, -12, 3, 1, P.tealD); px(14, -11, 1, 1, P.tealD);
-      for (let i = 0; i < 3; i++) { const t = (time * 1.8 + i / 3) % 1; px(15 + (i % 2), Math.round(-10 + t * 20), 1, 2, P.waterL); }
+      if (!v.flower) for (let i = 0; i < 3; i++) { const t = (time * 1.8 + i / 3) % 1; px(15 + (i % 2), Math.round(-10 + t * 20), 1, 2, P.waterL); }
     } else if (v.act === 'bake') {
       // поднос с горячими баурсаками и пар
       const bob = Math.floor(time * 2) % 2;

@@ -13,51 +13,95 @@
   };
 
   /* =====================================================================
-     Погода по настроению. Решается утром по тому, как прошёл вчерашний день:
-     забросил сад на пару дней — долина грустит и идёт дождь (он сам поливает грядки);
-     много сделал — солнце и радуга. Иногда дождь просто так.
+     Погода. Утром решается, будет ли сегодня дождь, и если да — в какие часы:
+     с утра до обеда, короткий ливень после обеда, вечерний дождь или (весной и осенью) на весь день.
+     Лето в основном ясное: дождь или гроза примерно раз в неделю и не два дня подряд.
+     Весной и осенью дождь чаще, но не больше двух дней подряд. Гроза — летом и в конце весны, обычно днём.
+     Забросил сад на пару дней — дождь вероятнее; много сделал вчера — с утра радуга.
      ===================================================================== */
-  // Погода дня решается от номера дня, поэтому у одного дня всегда одна и та же погода.
-  // Лето в основном ясное: дождь или гроза примерно раз в неделю и никогда два дня подряд.
-  // Весной и осенью дождь чаще, но не больше двух дней подряд. Гроза бывает летом и в конце весны.
   const WET = { spring: 0.3, summer: 0.16, autumn: 0.35 };
   const rnd = (d, k) => { const x = (Math.sin(d * 12.9898 + k * 78.233) * 43758.5453) % 1; return x < 0 ? x + 1 : x; };
-  const rawWet = (d, extra) => { const se = CV.season(d).id, b = WET[se] || 0; return b > 0 && rnd(d, 1) < b + (extra || 0); };
-  function rollWeather(d, neglect) {
-    const se = CV.season(d).id;
-    const extra = neglect ? (se === 'summer' ? 0.1 : 0.25) : 0; // заброшенный сад — дождь вероятнее, но не каждый день
-    if (!rawWet(d, extra)) return 'clear';
-    const p1 = d > 1 && rawWet(d - 1), p2 = d > 2 && rawWet(d - 2);
-    if (p1 && (se === 'summer' || p2)) return 'clear';           // летом не два дня подряд, в остальное время не три
-    const late = (d - 1) % 7 >= 4;                                // последние дни весны — уже почти лето
-    const stormShare = se === 'summer' ? 0.45 : se === 'spring' && late ? 0.3 : 0;
-    return rnd(d, 2) < stormShare ? 'storm' : 'rain';
+  const fmt = m => { m = Math.min(m, 24 * 60 - 1); return Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'); };
+  // окно дождя по случайным числам R(): возвращает [начало, конец] в минутах
+  function rainWindow(se, w, R) {
+    const at = (a, b) => Math.round((a + R() * (b - a)) / 10) * 10; // с шагом 10 минут
+    if (w === 'storm') { // гроза — днём или вечером, 1–2.5 часа
+      const from = R() < 0.7 ? at(13 * 60, 17 * 60) : at(18 * 60, 20 * 60);
+      return [from, from + at(60, 150)];
+    }
+    const k = R(), allDay = se === 'summer' ? 0 : 0.2;
+    if (k < allDay) return [6 * 60, 24 * 60];                                     // весь день
+    if (k < allDay + 0.4) { const from = at(6 * 60, 8 * 60); return [from, at(11 * 60, 13.5 * 60)]; } // с утра до обеда
+    if (k < allDay + 0.7) { const from = at(12 * 60, 15 * 60); return [from, from + at(90, 180)]; } // после обеда
+    const from = at(16.5 * 60, 19 * 60); return [from, 24 * 60];                  // вечером и до ночи
   }
   function morning() {
-    const s = CV.state;
+    const s = CV.state, se = CV.season().id, R = Math.random;
     const busy = s.today || 0, neglect = s.day - (s.lastGarden || s.day) >= 3;
     s.today = 0;
-    let w = busy >= 6 ? 'rainbow' : rollWeather(s.day, neglect);
-    s.weather = { day: s.day, w, v: 2, why: w !== 'clear' && w !== 'rainbow' && neglect ? 'sad' : w === 'rainbow' ? 'happy' : '' };
+    const yWet = s.weather && s.weather.day === s.day - 1 && (s.weather.w === 'rain' || s.weather.w === 'storm');
+    s.rainRun = yWet ? (s.rainRun || 1) : 0;
+    const base = WET[se] || 0, chance = base + (neglect ? (se === 'summer' ? 0.1 : 0.25) : 0);
+    let w = 'clear';
+    if (busy >= 6) w = 'rainbow';
+    else if (base && s.rainRun < (se === 'summer' ? 1 : 2) && R() < chance) {
+      const late = (s.day - 1) % 7 >= 4, stormShare = se === 'summer' ? 0.45 : se === 'spring' && late ? 0.3 : 0;
+      w = R() < stormShare ? 'storm' : 'rain';
+    }
+    if (w === 'rain' || w === 'storm') s.rainRun++;
+    s.weather = { day: s.day, w, v: 3, why: (w === 'rain' || w === 'storm') && neglect ? 'sad' : w === 'rainbow' ? 'happy' : '' };
     if (w === 'rain' || w === 'storm') {
-      let n = 0;
-      s.plots.forEach(p => { if (p.s >= 0 && p.s < 4) { p.wet = true; n++; } });
-      const what = w === 'storm' ? 'Сегодня гроза: гремит и сверкает. ' : neglect ? 'Долина заскучала без тебя — с утра дождь. ' : 'Сегодня дождь. ';
-      setTimeout(() => ui.toast(what + (n ? 'Грядки политы сами: ' + n + ' шт.' : 'Грядкам будет хорошо'), P.water), 3200);
+      [s.weather.from, s.weather.to] = rainWindow(se, w, R);
+      const wd = s.weather, what = w === 'storm' ? 'гроза' : 'дождь';
+      const when = wd.to >= 24 * 60 ? 'с ' + fmt(wd.from) + ' и до ночи' : 'с ' + fmt(wd.from) + ' до ' + fmt(wd.to);
+      setTimeout(() => ui.toast('Прогноз на сегодня: ' + what + ' ' + when + (neglect ? '. Долина скучает по тебе' : ''), P.water), 3200);
     } else if (w === 'rainbow') {
       setTimeout(() => { ui.toast('Вчера ты здорово поработал — над долиной радуга! +20 очков', P.yellowD); CV.reward({ stars: 20 }); s.today = 0; }, 3200);
     }
   }
-  const weatherNow = () => {
-    const s = CV.state;
-    if (!s || !s.weather || s.weather.day !== s.day) return 'clear';
-    // погода из старых сохранений (по прежним правилам дождь шёл почти каждый день) пересчитывается по новым
-    if (!s.weather.v) s.weather = { day: s.day, w: s.weather.w === 'rainbow' ? 'rainbow' : rollWeather(s.day, false), v: 2, why: '' };
-    return s.weather.w;
+  // старые сохранения: погоду дня пересчитываем по новым правилам (одинаково при каждой загрузке этого дня)
+  function migrate(s) {
+    const d = s.day, se = CV.season(d).id;
+    let w = s.weather.w;
+    if (!s.weather.v) { // самые старые правила: дождь почти каждый день
+      const b = WET[se] || 0, p1 = d > 1 && rnd(d - 1, 1) < b;
+      w = w === 'rainbow' ? 'rainbow' : b && rnd(d, 1) < b && !(p1 && se === 'summer') ? (rnd(d, 2) < (se === 'summer' ? 0.45 : 0) ? 'storm' : 'rain') : 'clear';
+    }
+    let k = 3; const R = () => rnd(d, k++);
+    s.weather = { day: d, w, v: 3, why: '' };
+    if (w === 'rain' || w === 'storm') [s.weather.from, s.weather.to] = rainWindow(se, w, R);
+  }
+  const today = () => { const s = CV.state; if (!s || !s.weather || s.weather.day !== s.day) return null; if ((s.weather.v || 0) < 3) migrate(s); return s.weather; };
+  const weatherNow = () => { const t = today(); return t ? t.w : 'clear'; };
+  const wetDay = () => { const t = today(); return !!t && (t.w === 'rain' || t.w === 'storm'); };
+  const rain = () => { if (!wetDay()) return false; const t = CV.state.weather, m = CV.state.minutes; return m >= t.from && m < t.to; };
+  const storm = () => rain() && CV.state.weather.w === 'storm';
+  // лужи держатся ещё 2.5 часа после дождя
+  const puddles = () => rain() || (wetDay() && CV.state.minutes >= CV.state.weather.to && CV.state.minutes < CV.state.weather.to + 150);
+  // радуга: утром после удачного дня или на час после дневного дождя
+  const rainbow = () => {
+    const m = CV.state && CV.state.minutes;
+    if (weatherNow() === 'rainbow') return m < 13 * 60;
+    if (!wetDay()) return false;
+    const t = CV.state.weather; return t.to < 19 * 60 && m >= t.to && m < t.to + 60 && m >= 8 * 60;
   };
-  const rain = () => { const w = weatherNow(); return w === 'rain' || w === 'storm'; };
-  const storm = () => weatherNow() === 'storm';
-  const rainbow = () => weatherNow() === 'rainbow' && CV.state.minutes < 13 * 60;
+  const forecast = () => { const t = today(); if (!t || !wetDay()) return ''; return (t.w === 'storm' ? 'гроза' : 'дождь') + (t.to >= 24 * 60 ? ' с ' + fmt(t.from) + ' и до ночи' : ' с ' + fmt(t.from) + ' до ' + fmt(t.to)); };
+  // смена погоды в течение дня: пошёл дождь — грядки поливаются сами; закончился — сообщаем
+  let wasRaining = null;
+  function weatherTick() {
+    const s = CV.state; if (!s) return;
+    const now = rain();
+    if (wasRaining === null || (CV.game && CV.game.mode !== 'game')) { wasRaining = now; }
+    if (now) {
+      const t = s.weather;
+      if (t.watered !== s.day) {
+        t.watered = s.day; let n = 0;
+        s.plots.forEach(p => { if (p.s >= 0 && p.s < 4 && !p.wet) { p.wet = true; n++; } });
+        if (wasRaining === false) ui.toast((t.w === 'storm' ? 'Началась гроза!' : 'Пошёл дождь.') + (n ? ' Грядки политы сами: ' + n + ' шт.' : ''), P.water);
+      }
+    } else if (wasRaining === true) ui.toast(rainbow() ? 'Дождь закончился — над прудом радуга!' : 'Дождь закончился', P.yellowD);
+    wasRaining = now;
+  }
 
   // рисование: дождь поверх мира и радуга на утреннем небе
   // гроза: каждые 6–16 секунд вспышка молнии (иногда с видимым разрядом), через 0.5–2.5 с — гром
@@ -118,6 +162,7 @@
   let alertShown = -1;
   function tick() {
     const s = CV.state;
+    weatherTick();
     if (alert() && alertShown !== s.day) {
       alertShown = s.day;
       CV.sfx('bad');
@@ -294,8 +339,8 @@
     if (hol) out.push('<b>Праздник!</b> ' + hol.news);
     else if (nx) out.push('<b>Завтра праздник:</b> ' + nx.name + '. Приходи на площадь к фонтану!');
     const w = weatherNow();
-    if (w === 'rain') out.push('<b>Погода:</b> дождь. Грядки поливаются сами, а в Код-саде можно не тратить воду.');
-    if (w === 'storm') out.push('<b>Погода:</b> гроза! Гремит и сверкает, жители после смены сидят по домам. Грядки поливаются сами.');
+    if (w === 'rain') out.push('<b>Прогноз:</b> ' + forecast() + '. В дождь грядки поливаются сами, а в Код-саде можно не тратить воду.');
+    if (w === 'storm') out.push('<b>Прогноз:</b> ' + forecast() + '. Будет греметь и сверкать, жители после смены посидят по домам. Грядки польёт сам.');
     if (w === 'rainbow') out.push('<b>Погода:</b> радуга над долиной — так долина радуется твоим успехам.');
     out.push('<b>Город:</b> по северной дороге — ревью-офис, кафе «console.log», Docker-склад и ярмарка кристаллов.');
     const g = guest();
@@ -328,5 +373,5 @@
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
-  CV.life = { SHOTS, morning, rain, storm, lightning, weather: weatherNow, rainbow, drawRain, drawRainbow, alert, tick, nightDuty, photo, album, guest, board, GUESTS, JOBS, NIGHT };
+  CV.life = { SHOTS, morning, rain, storm, puddles, wetDay, forecast, lightning, weather: weatherNow, rainbow, drawRain, drawRainbow, alert, tick, nightDuty, photo, album, guest, board, GUESTS, JOBS, NIGHT };
 })();
