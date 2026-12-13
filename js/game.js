@@ -16,8 +16,16 @@
   // ночной свет в окнах рисуется в отдельный слой; всё, что стоит перед домом, вырезает из него свой силуэт
   const [glowC, gx] = CV.gfx.mk(1, 1);
   let glowOn = false;
+  // общая сцена для частей, вынесенных в другие файлы (js/menu.js, js/mentorjobs.js): холсты, камера и живые значения
+  const pen = (X, Y) => (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
+  const G = { lx, gx, glowC, cv, cam, pen, occlude, glowStart: () => glowStart() };
+  Object.defineProperties(G, {
+    VW: { get: () => VW }, VH: { get: () => VH }, S: { get: () => S }, time: { get: () => time }, mode: { get: () => mode },
+    glowOn: { get: () => glowOn, set: v => { glowOn = v; } }, shakeT: { get: () => shakeT, set: v => { shakeT = v; } },
+  });
   // куда смотрит тот, кто идёт на (dx, dy): 0 — вниз, 1 — влево, 2 — вправо, 3 — вверх
   const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+  const { icy, seasonal, roadDecor, roofVar, hsh, LEAVES, md } = CV.art; // сезонная графика — js/seasonart.js
   const faceOf = (o, to) => dirOf(to.x - o.x, to.y - o.y); // o поворачивается к to
   function occlude(img, x, y) {
     if (!glowOn) return;
@@ -96,7 +104,8 @@
   const WORKPLACE = { library: 'aidar', mine: 'erlan', workshop: 'asel', qalab: 'daniyar', office: 'aigerim', bakery: 'bake', review: 'aliya', cafe: 'dana', docker: 'ruslan', townhall: 'akim' };
   function workLit(key) {
     const w = WORKPLACE[key];
-    if (!w) return false; // твой дом: раз ты на улице, внутри никого и свет выключен
+    if (key === 'home') return false; // твой дом: раз ты на улице, внутри никого и свет выключен
+    if (!w) return true;
     if (w === 'bake') { const v = CV.village.list.find(v => v.work === 'bake'), m = CV.state.minutes; return !!v && m >= v.wake && m < v.off; } // пекарня — по смене пекаря
     const m = CV.state.minutes;
     return m >= 7 * 60 && m < shiftEnd(jobFor(w)); // у каждого своя смена — окна гаснут по очереди
@@ -1446,6 +1455,20 @@
     else if (need) questMark(Math.round(n.x - cam.x), Math.round(n.y - 36 - cam.y + Math.sin(time * 5) * 1.5));
     lx.globalAlpha = 1;
   }
+  // земля карты в своём сезоне; ice — клетки воды, которые зимой замерзают
+  function ground(img, se, ice) { const g = seasonal(img, se, true); lx.drawImage(ice ? icy(g, ice) : g, -cam.x, -cam.y); }
+  // дороги: снег, листва, лужи (в дождь по ним идут круги)
+  function roads(...a) { const rd = roadDecor(...a); if (rd) { lx.drawImage(rd.img, -cam.x, -cam.y); puddleRipples(rd); } }
+  const rainOr = se => CV.life.rain() ? CV.life.drawRain(lx, VW, VH, time, cam) : weather(se); // дождь или погода сезона
+  // обычный предмет карты в своём сезоне: снег и сосульки на крыше, весной капель; лодка качается на волнах
+  const SEASONAL = { tree: 1, bush: 1, cave: 1 };
+  function drawObj(o, se) {
+    const rv = o.img.roofKind ? roofVar(o.img, se) : null;
+    const img = rv ? rv.img : SEASONAL[o.kind] ? seasonal(o.img, se) : o.img;
+    lx.drawImage(img, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0));
+    roofDrips(rv, o);
+    return img;
+  }
   const drawSkater = k => drawChar(CV.chars[k.id], k.x, k.y, k.dir, k.moving !== undefined ? k.moving : k.anim > 0, k.anim);
   // зимой всё чуть голубее
   const frost = se => { if (se === 'winter') { lx.fillStyle = 'rgba(200,220,255,.10)'; lx.fillRect(0, 0, VW, VH); } };
@@ -1467,9 +1490,8 @@
     follow(CV.MW * T, CV.MH * T);
     lx.fillStyle = '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const seNow = CV.season().id;
-    lx.drawImage(seNow === 'winter' ? icy(seasonal(W.groundCanvas, seNow, true), W.pondTiles) : seasonal(W.groundCanvas, seNow, true), -cam.x, -cam.y);
-    const rdV = roadDecor('valley', W.tileAt, CV.MW, CV.MH, seNow, CV.life.puddles(), beachTile, W.plaza);
-    if (rdV) { lx.drawImage(rdV.img, -cam.x, -cam.y); puddleRipples(rdV); }
+    ground(W.groundCanvas, seNow, seNow === 'winter' && W.pondTiles);
+    roads('valley', W.tileAt, CV.MW, CV.MH, seNow, CV.life.puddles(), beachTile, W.plaza);
     // «Медеу»: зимой каток, в остальные сезоны — стритбольная площадка
     lx.drawImage(W.medeuImg[seNow === 'winter' ? 'winter' : 'warm'], W.medeu.x - 4 - cam.x, W.medeu.y - 4 - cam.y);
     W.medeuLabel.text = seNow === 'winter' ? 'Каток «Медеу»' : '«Медеу» · стритбол';
@@ -1532,13 +1554,12 @@
           const fr = near && Math.floor(time * 3) % 6 < 3 ? dress(CV.chars.trader).wave[Math.floor(time * 6) % 2] : dress(CV.chars.trader)[0][0];
           lx.drawImage(fr, Math.round(o.x + 19 - cam.x), Math.round(o.y + 10 + (Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - cam.y));
         }
-        const rv = o.img.roofKind ? roofVar(o.img, seNow) : null;
-        const oimg = rv ? rv.img : o.kind === 'tree' || o.kind === 'bush' || o.kind === 'cave' ? seasonal(o.img, seNow) : o.img;
-        if (o.kind === 'tree') { if (!drawTree(o, oimg, tg)) continue; if (seNow === 'autumn' && tg < 0 && !o.fall) leafFall(o); }
+        let oimg;
+        if (o.kind === 'tree') { oimg = seasonal(o.img, seNow); if (!drawTree(o, oimg, tg)) continue; if (seNow === 'autumn' && tg < 0 && !o.fall) leafFall(o); }
         else if (o.bed) { drawBed(o); continue; }
         else if (o.crop != null) { drawCrop(o); continue; }
         else if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
-        else { lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0)); roofDrips(rv, o); }
+        else oimg = drawObj(o, seNow);
         // окна светятся, пока хозяин дома и не спит; у больших зданий — пока там работают
         const bld = W.buildings[o.kind];
         const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
@@ -1555,7 +1576,7 @@
     // сезон: оттенок и погода
     const se = CV.season().id, m = s.minutes / 60;
     frost(se);
-    if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(se);
+    rainOr(se);
     if (CV.life.rainbow()) CV.life.drawRainbow(lx, VW, VH, cam);
     // время суток
     dusk(m);
@@ -1775,9 +1796,8 @@
     const seNow = CV.season().id;
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
-    lx.drawImage(iced ? icy(seasonal(A.groundCanvas, seNow, true), A.waterTiles) : seasonal(A.groundCanvas, seNow, true), -cam.x, -cam.y);
-    const rdA = A.id === 'city' && roadDecor('city', A.get, A.MW, A.MH, seNow, CV.life.puddles());
-    if (rdA) { lx.drawImage(rdA.img, -cam.x, -cam.y); puddleRipples(rdA); }
+    ground(A.groundCanvas, seNow, iced && A.waterTiles);
+    if (A.id === 'city') roads('city', A.get, A.MW, A.MH, seNow, CV.life.puddles());
     const rinkOn = A.rink && seNow === 'winter';
     if (rinkOn) lx.drawImage(A.rinkImg, A.rink.x - 4 - cam.x, A.rink.y - 4 - cam.y); // стадион залит под хоккей
     if (A.skate && seNow === 'winter') lx.drawImage(A.skateImg, A.skate.x - 4 - cam.x, A.skate.y - 4 - cam.y); // городской каток
@@ -1836,11 +1856,7 @@
       } else {
         if (o.shadow) shadow(o.x + o.img.width / 2 - cam.x, o.sy - 1 - cam.y, o.shadow);
         if (o.kind === 'fountain' && seNow === 'winter') { drawYolka(o); continue; }
-        const rv = o.img.roofKind ? roofVar(o.img, seNow) : null;
-        const oimg = rv ? rv.img : o.kind === 'tree' ? seasonal(o.img, seNow) : o.img;
-        const bob = o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0;
-        lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
-        roofDrips(rv, o);
+        const oimg = drawObj(o, seNow);
         if (o.kind === 'tree' && seNow === 'autumn') leafFall(o);
         // домик горожанина светится, пока хозяин дома и не спит; большое здание — пока там работают
         const lit = glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) && awake(cityBed(o.owner || o.x)) : workLit(o.bld && o.bld.key));
@@ -1850,7 +1866,7 @@
     }
     drawParticles();
     frost(seNow);
-    if (A.id === 'city') { if (CV.life.rain()) CV.life.drawRain(lx, VW, VH, time, cam); else weather(seNow); }
+    if (A.id === 'city') rainOr(seNow);
     dusk(m);
     windowsGlow(m);
   }
@@ -1965,7 +1981,6 @@
     lx.fillStyle = P.ol; lx.fillRect(bx, by, 1, 8);
   }
   // кисть: прямоугольник в координатах относительно точки (X, Y)
-  const pen = (X, Y) => (x, y, w, h, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, h); };
   function drawTree(o, oimg, tg) {
     const bx = Math.round(o.x + 17 - cam.x), by = Math.round(o.sy - cam.y), X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y);
     const px = pen(bx, by);
@@ -2195,194 +2210,10 @@
       px(-2, -22, 5, 4, P.white); px(-2, -22, 5, 1, P.stoneD);
     }
   }
-  /* ---------- менторы за работой ---------- */
-  function drawMentorJob(n) {
-    if (!n.act) return;
-    const X = Math.round(n.x - cam.x), Y = Math.round(n.y - cam.y);
-    const px = pen(X, Y);
-    const k = n.x * 0.013; // у каждого свой ритм
-    if (n.act === 'read') {
-      // раскрытая книга в руках, строчки, иногда переворачивается страница
-      const ph = (time * 0.33 + k) % 1;
-      px(-7, -15, 14, 7, P.ol); px(-6, -14, 6, 5, P.white); px(1, -14, 5, 5, '#f4ecd8'); px(0, -14, 1, 5, P.purple);
-      for (let i = 0; i < 3; i++) { px(-5, -13 + i * 2, 4, 1, '#b9b2c8'); px(2, -13 + i * 2, 3, 1, '#b9b2c8'); }
-      if (ph > 0.85) { const t = (ph - 0.85) / 0.15, w = Math.max(1, Math.round(5 * (1 - Math.abs(t * 2 - 1)))); px(t < 0.5 ? 1 : 1 - w, -15, w, 5, P.white); }
-      if (ph > 0.4 && ph < 0.55) { px(4, -31, 3, 3, P.ol); px(5, -30, 1, 1, P.yellow); } // мысль: «ага!»
-    } else if (n.act === 'laptop') {
-      // ноутбук в руках (ниже лица): на экране бегут строки кода, иногда сверху всплывает «200»
-      px(-6, -15, 12, 7, P.ol); px(-5, -14, 10, 5, '#1d2433');
-      const off = Math.floor(time * 3 + k * 10);
-      const C = ['#7ad7ff', '#f2c94c', '#9be38a', '#ff8fb1', '#c8b6ff'];
-      for (let i = 0; i < 2; i++) { const r = off + i; px(-4 + (r % 2), -13 + i * 2, 2 + ((r * 7) % 5), 1, C[r % 5]); }
-      if (Math.floor(time * 2) % 2) px(-4 + ((off + 1) % 2) + 2 + (((off + 1) * 7) % 5), -11, 1, 1, P.white); // курсор
-      px(-7, -8, 14, 2, P.ol); px(-6, -8, 12, 1, '#b8bcc6');
-      const ph = (time * 0.25 + k) % 1;
-      if (ph > 0.75) { const up = Math.round((ph - 0.75) * 40); lx.globalAlpha = 1 - (ph - 0.75) * 4; px(-6, -34 - up, 13, 7, P.ol); px(-5, -33 - up, 11, 5, '#3d8a2a'); px(-4, -31 - up, 9, 1, '#d6ffcf'); lx.globalAlpha = 1; }
-    } else if (n.act === 'phone') {
-      // телефон: экран меняет цвет (листает), иногда вылетает сердечко-лайк
-      const scr = ['#7ad7ff', '#ffd27a', '#ff9ec7', '#9be38a'][Math.floor(time * 0.8 + k) % 4];
-      const bob = Math.floor(time * 3 + k) % 4 === 0 ? 1 : 0;
-      px(4, -17 + bob, 6, 9, P.ol); px(5, -16 + bob, 4, 6, scr); px(5, -16 + bob, 4, 1, P.white); px(6, -9 + bob, 2, 1, '#888');
-      const ph = (time * 0.4 + k) % 1;
-      if (ph > 0.7) {
-        const t = (ph - 0.7) / 0.3, hx = 7 + Math.round(Math.sin(t * 6) * 2), hy = -20 - Math.round(t * 14);
-        lx.globalAlpha = 1 - t; px(hx - 2, hy, 2, 2, P.pink); px(hx + 1, hy, 2, 2, P.pink); px(hx - 2, hy + 1, 5, 2, P.pink); px(hx - 1, hy + 3, 3, 1, P.pink); px(hx, hy + 4, 1, 1, P.pink); lx.globalAlpha = 1;
-      }
-    } else if (n.act === 'bug') {
-      // жук бегает кругами у ног, тестировщик водит за ним лупой; иногда ловит — зелёная галочка
-      const ph = (time * 0.2 + k) % 1, caught = ph > 0.85;
-      const a = time * 2.2 + k * 5, bx = Math.round(Math.cos(a) * 9), by = 4 + Math.round(Math.sin(a) * 3);
-      if (!caught) { px(bx - 2, by - 1, 4, 3, P.ol); px(bx - 1, by - 1, 2, 2, '#c0392b'); px(bx - 1, by - 1, 1, 1, '#ff8a7a'); px(bx + (Math.cos(a + 1.6) > 0 ? 2 : -3), by, 1, 1, P.ol); }
-      const lx0 = Math.round(bx * 0.6), ly0 = -8 + Math.round(by * 0.3);
-      px(lx0 + 3, ly0 + 3, 1, 1, P.woodD); px(lx0 + 4, ly0 + 4, 2, 2, P.woodD); px(4, -12, 2, 2, P.woodD);
-      px(lx0 - 3, ly0 - 3, 7, 7, P.ol); px(lx0 - 2, ly0 - 2, 5, 5, '#bfe6ff'); px(lx0 - 2, ly0 - 2, 2, 1, P.white);
-      if (caught) { const t = (ph - 0.85) / 0.15; px(-3, -34 - Math.round(t * 6), 2, 2, '#3d8a2a'); px(-1, -33 - Math.round(t * 6), 2, 2, '#3d8a2a'); px(1, -35 - Math.round(t * 6), 2, 2, '#3d8a2a'); px(3, -37 - Math.round(t * 6), 2, 2, '#3d8a2a'); }
-    } else if (n.act === 'chart') {
-      // планшет с графиком (ниже лица): столбики растут, карандаш постукивает
-      px(-6, -15, 12, 10, P.ol); px(-5, -14, 10, 8, P.white); px(-5, -14, 10, 1, '#5f8ad6');
-      const H = [2, 4, 3, 5];
-      for (let i = 0; i < 4; i++) { const h = Math.max(1, Math.round(H[i] * (0.55 + 0.45 * Math.sin(time * 0.9 + i * 1.3 + k)))); px(-4 + i * 2, -7 - h, 1, h, ['#5f8ad6', '#3d8a2a', P.orange, P.purple][i]); }
-      const tap = Math.floor(time * 4 + k) % 2;
-      px(6, -14 + tap, 1, 6, P.yellowD); px(6, -8 + tap, 1, 1, P.ol);
-    } else if (n.act === 'scope') {
-      // подзорная труба на море; ночью — на звёзды
-      const up = CV.state.minutes >= 19.5 * 60 ? -4 : 0, sgn = n.dir === 1 ? -1 : 1;
-      for (let i = 0; i < 12; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -21 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 4 : 3, P.ol);
-      for (let i = 0; i < 11; i++) px(sgn * (4 + i) - (sgn > 0 ? 0 : 1), -20 + up * i / 12 - (i > 7 ? 1 : 0), 1, i > 7 ? 2 : 1, i > 7 ? P.yellowD : '#b07a4a');
-      if (Math.floor(time * 0.5 + k) % 3 === 0) { px(sgn * 18 - (sgn > 0 ? 0 : 1), -23 + up, 1, 1, P.white); }
-    } else if (n.act === 'review') {
-      // распечатка кода (ниже лица): ручка ходит по строкам и подчёркивает; иногда — комментарий «…»
-      px(-5, -13, 10, 10, P.ol); px(-4, -12, 8, 8, P.white);
-      const ph = (time * 0.3 + k) % 1, line = Math.floor(ph * 4), LW = [5, 3, 6, 4];
-      for (let i = 0; i < 3; i++) {
-        px(-3, -11 + i * 2, LW[i], 1, '#9aa3b5');
-        if (i < line) px(-3, -10 + i * 2, LW[i], 1, i === 1 ? '#3d8a2a' : '#e05050'); // проверенные строки подчёркнуты
-      }
-      const pxp = -3 + Math.round(((time * 2.5) % 1) * 5), py0 = -10 + Math.min(2, line) * 2;
-      px(pxp + 1, py0 - 3, 1, 3, '#c0392b'); px(pxp, py0, 1, 1, P.ol);
-      if (ph > 0.88) { px(-2, -32, 9, 6, P.ol); px(-1, -31, 7, 4, P.white); px(0, -29, 1, 1, P.ol); px(2, -29, 1, 1, P.ol); px(4, -29, 1, 1, P.ol); px(0, -26, 2, 1, P.ol); }
-    } else if (n.act === 'coffee') {
-      // чашка кофе в руках (ниже лица), ложечка мешает, сверху пар
-      px(-4, -10, 8, 6, P.ol); px(-3, -9, 6, 4, P.white); px(-3, -9, 6, 1, '#6b3e1f'); px(4, -8, 2, 2, P.ol);
-      const st = Math.round(Math.sin(time * 6 + k) * 1.5);
-      px(st, -12, 1, 3, '#b8bcc6');
-      for (let i = 0; i < 3; i++) {
-        const t = (time * 0.6 + i / 3 + k) % 1;
-        lx.globalAlpha = 0.6 * (1 - t);
-        px(-2 + i * 2 + Math.round(Math.sin(t * 7 + i)), -11 - Math.round(t * 4), 1, 1, P.white); // пар невысокий, лицо не закрывает
-      }
-      lx.globalAlpha = 1;
-    } else if (n.act === 'crate') {
-      // несёт ящик-контейнер; каждые несколько секунд «отгружает» его и берёт следующий
-      const cyc = Math.floor(time * 0.25 + k), ph = (time * 0.25 + k) % 1, bob = Math.floor(time * 3) % 2;
-      const C = [['#e07a2a', '#a8541a'], ['#2fa89a', '#1f7f74'], ['#c0478a', '#8f2f66']][cyc % 3];
-      if (ph < 0.8) {
-        px(-9, -12 + bob, 18, 10, P.ol); px(-8, -11 + bob, 16, 8, C[0]); px(-8, -11 + bob, 16, 1, C[1]); px(-8, -4 + bob, 16, 1, C[1]);
-        for (let i = 0; i < 5; i++) px(-6 + i * 3, -10 + bob, 1, 6, C[1]);
-        px(-2, -9 + bob, 4, 3, P.white); px(-1, -10 + bob, 1, 1, P.white); // «кит» на ящике
-        px(-10, -9 + bob, 2, 2, P.skin); px(8, -9 + bob, 2, 2, P.skin);  // руки держат ящик
-      } else { // отгрузил: зелёная стрелка вверх — push
-        const t = (ph - 0.8) / 0.2, y = -30 - Math.round(t * 6);
-        lx.globalAlpha = 1 - t; px(-1, y, 2, 5, '#3d8a2a'); px(-3, y + 1, 6, 1, '#3d8a2a'); px(-2, y, 4, 1, '#3d8a2a'); lx.globalAlpha = 1;
-      }
-    } else if (n.act === 'stamp') {
-      // указ в руке и печать (ниже лица): бах — и на бумаге красный оттиск
-      px(-8, -11, 9, 10, P.ol); px(-7, -10, 7, 8, '#f4ecd8');
-      for (let i = 0; i < 3; i++) px(-6, -9 + i * 2, 5, 1, '#b9a98a');
-      const ph = (time * 0.5 + k) % 1, up = ph < 0.6 ? Math.round(Math.sin(ph / 0.6 * Math.PI) * 3) : 0;
-      if (ph >= 0.45) { px(-5, -4, 3, 2, '#c0392b'); px(-4, -5, 1, 1, '#c0392b'); }
-      const sx = ph < 0.6 ? 2 : -5; // печать переносится на бумагу и обратно
-      px(sx, -8 - up, 5, 3, '#7a4a1e'); px(sx + 1, -11 - up, 3, 3, '#5c3414'); px(sx, -5 - up, 5, 1, '#c0392b');
-    } else if (n.act === 'mic') {
-      // объявляет в микрофон: от него расходятся волны
-      px(3, -14, 2, 5, P.ol); px(2, -16, 4, 3, '#555a66'); px(3, -15, 2, 1, '#9aa3b5');
-      const ph = (time * 1.5 + k) % 1;
-      lx.globalAlpha = 1 - ph;
-      const r = 3 + Math.round(ph * 5);
-      px(4 + r, -18, 1, 4, P.pink); px(5 + r, -17, 1, 2, P.pink);
-      px(7 + r, -20, 1, 7, P.pink);
-      lx.globalAlpha = 1;
-    } else if (n.act === 'camera') {
-      // фотографирует: фотоаппарат у груди, иногда вспышка
-      px(-6, -12, 12, 8, P.ol); px(-5, -11, 10, 6, '#3a3346'); px(-2, -10, 4, 4, '#7ad7ff'); px(-1, -10, 1, 1, P.white); px(3, -13, 2, 1, P.ol);
-      const ph = (time * 0.35 + k) % 1;
-      if (ph > 0.9) {
-        lx.globalAlpha = 1 - (ph - 0.9) * 10;
-        px(-2, -10, 4, 4, P.white); // вспышка: объектив светится, лучи в стороны от фотоаппарата
-        px(-10, -8, 3, 1, P.yellowL); px(7, -8, 3, 1, P.yellowL); px(-9, -12, 2, 1, P.yellowL); px(7, -12, 2, 1, P.yellowL); px(-9, -4, 2, 1, P.yellowL); px(7, -4, 2, 1, P.yellowL);
-        lx.globalAlpha = 1;
-      }
-    } else if (n.act === 'paint') {
-      // мольберт перед ней: рука с кистью водит по холсту, и под кистью проявляется макет страницы
-      const sgn = n.dir === 1 ? -1 : 1, ex = sgn > 0 ? 5 : -15, cx = ex + 1, cy = -20; // холст 8×12
-      px(ex + 1, -8, 1, 9, P.woodD); px(ex + 8, -8, 1, 9, P.woodD); px(ex + 4, -7, 2, 7, P.wood);
-      px(ex, -21, 10, 14, P.ol); px(cx, cy, 8, 12, P.white);
-      const EL = [ // [цвет, ...прямоугольники x,y,w,h на холсте]
-        [P.orange, [0, 0, 8, 2]],                   // шапка
-        ['#7ad7ff', [1, 3, 3, 3]],                  // картинка
-        ['#8a8a8a', [5, 3, 2, 1], [5, 5, 2, 1]],    // текст
-        ['#3d8a2a', [2, 8, 4, 2]],                  // кнопка
-        [P.purple, [0, 11, 8, 1]],                  // подвал
-      ];
-      const T6 = (time * 0.45 + k) % 6, st = Math.floor(T6), pr = T6 - st;
-      let tip = null;
-      EL.forEach(([c, ...rs], i) => {
-        if (i > st) return;
-        let x0 = 9, x1 = 0, y0 = 99, y1 = 0;
-        for (const [x, y, w, h] of rs) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + w); y0 = Math.min(y0, y); y1 = Math.max(y1, y + h); }
-        const edge = i < st ? 99 : x0 + (x1 - x0) * pr; // докрашено до этой колонки
-        for (const [x, y, w, h] of rs) { const ww = Math.min(w, Math.ceil(edge - x)); if (ww > 0) px(cx + x, cy + y, ww, h, c); }
-        if (i === st) tip = { x: cx + Math.min(x1 - 1, Math.floor(edge)), y: cy + y0 + Math.round((y1 - y0 - 1) * (0.5 + 0.5 * Math.sin(time * 16))), c };
-      });
-      if (tip) {
-        // своя рука опущена — закрываем её рукавом (цвета кофты Мадины) и рисуем поднятую
-        px(-1, -8, 2, 1, '#f2b632'); px(-1, -7, 2, 1, '#d08f1a');
-        // всё считаем «вперёд» (u) и переводим в экранный x с учётом стороны
-        const U = (u, w) => sgn > 0 ? u : -u - w;
-        const tu = sgn > 0 ? tip.x : -tip.x - 1;
-        const S = { u: 0.5, v: -9.5 }, L1 = 6, L2 = 6;
-        let hx = tu - 2, hy = tip.y + 2, dx = hx - S.u, dy = hy - S.v, d = Math.hypot(dx, dy);
-        if (d > L1 + L2 - 0.5) { const f = (L1 + L2 - 0.5) / d; hx = S.u + dx * f; hy = S.v + dy * f; dx *= f; dy *= f; d = L1 + L2 - 0.5; }
-        const a = (d * d + L1 * L1 - L2 * L2) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
-        let qx = -dy / d, qy = dx / d; if (qy < 0) { qx = -qx; qy = -qy; }     // локоть — вперёд и вниз, мимо лица
-        const E = { u: S.u + dx / d * a + qx * hh, v: S.v + dy / d * a + qy * hh };
-        const seg = (A, B, c) => { const n = Math.max(1, Math.ceil(Math.hypot(B.u - A.u, B.v - A.v))); for (let i = 0; i <= n; i++) { const t = i / n; px(U(Math.round(A.u + (B.u - A.u) * t - 1), 2), Math.round(A.v + (B.v - A.v) * t - 1), 2, 2, c); } };
-        // кисть: от кулака к кончику на холсте
-        { const n = Math.max(1, Math.ceil(Math.hypot(tu - hx, tip.y - hy))); for (let i = 0; i < n; i++) { const t = i / n; px(U(Math.round(hx + (tu - hx) * t), 1), Math.round(hy + (tip.y - hy) * t), 1, 1, P.woodD); } }
-        px(tip.x, tip.y, 1, 1, tip.c);
-        seg(S, E, '#d08f1a'); seg(E, { u: hx, v: hy }, '#f2b632');
-        px(U(Math.round(hx - 1), 2), Math.round(hy - 1), 2, 2, P.skin);
-      } else {
-        // готово: отошла полюбоваться — над холстом звёздочка
-        const sy = cy - 5 - Math.round(pr * 5);
-        lx.globalAlpha = 1 - pr; px(cx + 3, sy, 2, 4, P.yellow); px(cx + 2, sy + 1, 4, 2, P.yellow); lx.globalAlpha = 1;
-      }
-    }
-  }
+  /* ---------- менторы за работой — js/mentorjobs.js ---------- */
+  const drawMentorJob = CV.mentorJobs(G);
 
   /* ---------- твой дом изнутри ---------- */
-  // лёд: копия земли, где вода прудов перекрашена в лёд с царапинами от коньков (считается один раз)
-  const iceCache = new WeakMap();
-  function icy(img, tiles) {
-    let c = iceCache.get(img);
-    if (c) return c;
-    c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-    for (const [tx, ty] of tiles) {
-      const d = x.getImageData(tx * T, ty * T, T, T), a = d.data;
-      for (let i = 0; i < a.length; i += 4) {
-        const r = a[i], g = a[i + 1], b = a[i + 2];
-        if (!(b > r + 40 && b >= g)) continue; // только синие пиксели воды, берег не трогаем
-        const L = (r + g + b) / 3, X = tx * T + (i / 4) % T, Y = ty * T + Math.floor(i / 4 / T);
-        let v = L > 150 ? [196, 228, 246] : L > 120 ? [170, 211, 238] : [146, 191, 226];
-        if ((X + Y * 2) % 37 === 0 || (X * 2 - Y + 400) % 53 === 0) v = [226, 243, 253]; // царапины от коньков
-        a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2];
-      }
-      x.putImageData(d, tx * T, ty * T);
-    }
-    iceCache.set(img, c);
-    return c;
-  }
   function iceGlint(tx, ty) {
     const ph = Math.sin(time * 1.3 + tx * 2.1 + ty * 3.7);
     if (ph < 0.93) return;
@@ -2477,179 +2308,6 @@
     ctx.fillStyle = '#2b1a10'; ctx.textBaseline = 'middle';
     lines.forEach((l, i) => ctx.fillText(l, X + pad, Y + pad * 0.6 + lh * (i + 0.5) + 1));
     ctx.globalAlpha = 1;
-  }
-  const md = (a, n) => ((a % n) + n) % n;
-  const seasonCache = new Map();
-  function seasonal(img, se, ground) {
-    if (se === 'summer') return img;
-    let m = seasonCache.get(img); if (!m) seasonCache.set(img, m = {});
-    return m[se] || (m[se] = CV.gfx.seasonize(img, se, ground));
-  }
-  /* ---------- дороги по сезонам: зимой снег, осенью листва, весной тающий снег и лужи, в дождь — лужи с кругами ---------- */
-  const roadCache = new Map();
-  const hsh = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + k * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const vnoise = (x, y, c, k) => {
-    const ix = Math.floor(x / c), iy = Math.floor(y / c); let fx = x / c - ix, fy = y / c - iy;
-    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-    const a = hsh(ix, iy, k), b = hsh(ix + 1, iy, k), cc = hsh(ix, iy + 1, k), d = hsh(ix + 1, iy + 1, k);
-    return a + (b - a) * fx + (cc - a) * fy + (a - b - cc + d) * fx * fy;
-  };
-  const LEAVES = [[233, 115, 58], [195, 88, 36], [242, 182, 50], [168, 80, 42], [217, 154, 43]];
-  function roadDecor(key, get, MW, MH, se, wet, skip, circ) {
-    if (se === 'summer' && !wet) return null;
-    const ck = key + '|' + se + '|' + (wet ? 1 : 0);
-    const hit = roadCache.get(key); // храним по одному слою на карту: сезон или дождь сменились — рисуем заново
-    if (hit && hit.ck === ck) return hit.out;
-    const { PATH, COBBLE } = CV.TILE, PW = MW * T, PH = MH * T;
-    const c = document.createElement('canvas'); c.width = PW; c.height = PH;
-    const x = c.getContext('2d'), img = x.createImageData(PW, PH), d = img.data;
-    const road = (tx, ty) => { const t = get(tx, ty); return (t === PATH || t === COBBLE) && !(skip && skip(tx, ty)); };
-    const put = (X, Y, r, g, b, a) => { if (X < 0 || Y < 0 || X >= PW || Y >= PH) return; const i = (Y * PW + X) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a; };
-    // круглая площадь нарисована поверх травы: внутри круга — тоже дорога
-    const inC = (X, Y, m) => !!circ && Math.hypot(X + 0.5 - circ.x, Y + 0.5 - circ.y) <= circ.r - m;
-    const roadT = (tx, ty) => road(tx, ty) || inC(tx * T + 8, ty * T + 8, 8);
-    const roadPx = (X, Y) => road(Math.floor(X / T), Math.floor(Y / T)) || inC(X, Y, 2);
-    const mask = new Uint8Array(PW * PH); // 1 — снег, 2 — мокрый край у тающего снега
-    const tiles = [];
-    for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) if (road(tx, ty) || inC(tx * T + 8, ty * T + 8, -12)) tiles.push([tx, ty]);
-    // снег наметает у обочин и пятнами по дороге; весной от него остаются серые островки
-    if (se === 'winter' || se === 'spring') for (const [tx, ty] of tiles) {
-      const own = road(tx, ty), nL = !roadT(tx - 1, ty), nR = !roadT(tx + 1, ty), nU = !roadT(tx, ty - 1), nD = !roadT(tx, ty + 1);
-      for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) {
-        const X = tx * T + px, Y = ty * T + py;
-        if (!roadPx(X, Y)) continue;
-        let e = 0;
-        if (!own) e = Math.max(0, 1 - (circ.r - Math.hypot(X + 0.5 - circ.x, Y + 0.5 - circ.y)) / 7);
-        else {
-          if (nL) e = Math.max(e, 1 - px / 7); if (nR) e = Math.max(e, 1 - (15 - px) / 7);
-          if (nU) e = Math.max(e, 1 - py / 7); if (nD) e = Math.max(e, 1 - (15 - py) / 7);
-        }
-        const v = (vnoise(X, Y, 9, 1) * 0.65 + vnoise(X, Y, 3, 2) * 0.35) * 0.85 + e * 0.8;
-        if (se === 'winter') { if (v > 0.6) mask[Y * PW + X] = 1; }
-        else if (v > 1.02) mask[Y * PW + X] = 1; else if (v > 0.9) mask[Y * PW + X] = 2;
-      }
-    }
-    const puddles = [];
-    if (se !== 'winter') for (const [tx, ty] of tiles) { // лужи: весной от талого снега, в дождь — везде
-      const h = hsh(tx, ty, 5);
-      if (h > (wet ? 0.2 : 0) + (se === 'spring' ? 0.1 : 0)) continue;
-      const rx = 3 + Math.floor(hsh(tx, ty, 6) * 3), ry = rx > 4 ? 3 : 2;
-      const cx = tx * T + 3 + rx + Math.floor(hsh(tx, ty, 7) * (10 - 2 * rx)), cy = ty * T + 4 + Math.floor(hsh(tx, ty, 8) * 8);
-      puddles.push({ x: cx, y: cy, rx, ry, h });
-      for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
-        const q = (dx / rx) ** 2 + (dy / ry) ** 2, X = cx + dx, Y = cy + dy;
-        if (q > 1 || !roadPx(X, Y) || mask[Y * PW + X] === 1) continue;
-        if (dy === -ry + 1 && Math.abs(dx) <= rx - 3) put(X, Y, 214, 236, 250, 235);     // блик неба
-        else if (q > 0.66) put(X, Y, 92, 136, 176, 225);
-        else put(X, Y, 128, 178, 218, 225);
-      }
-    }
-    for (const [tx, ty] of tiles) for (let py = 0; py < T; py++) for (let px = 0; px < T; px++) {
-      const X = tx * T + px, Y = ty * T + py, m = mask[Y * PW + X];
-      if (!m && !roadPx(X, Y)) continue;
-      if (m === 1) {
-        const below = Y + 1 < PH && mask[(Y + 1) * PW + X] === 1, above = Y > 0 && mask[(Y - 1) * PW + X] === 1;
-        if (se === 'winter') {
-          if (!below) put(X, Y, 196, 212, 230, 255);
-          else if (!above) put(X, Y, 255, 255, 255, 255);
-          else if (hsh(X, Y, 9) < 0.03) put(X, Y, 255, 255, 255, 255);
-          else put(X, Y, 238, 244, 251, 255);
-        } else {
-          if (!below) put(X, Y, 168, 178, 186, 240); else put(X, Y, 222, 229, 235, 240);
-        }
-      } else if (m === 2) put(X, Y, 70, 52, 34, 60);
-      else if (se === 'winter' && hsh(X, Y, 3) < 0.035) put(X, Y, 250, 252, 255, 210); // позёмка
-      else if (se === 'spring' && hsh(X, Y, 4) < 0.006) put(X, Y, 150, 196, 230, 220);  // капли талой воды
-    }
-    if (se === 'autumn') for (const [tx, ty] of tiles) { // опавшие листья, у обочин гуще
-      const edge = !roadT(tx - 1, ty) || !roadT(tx + 1, ty) || !roadT(tx, ty - 1) || !roadT(tx, ty + 1);
-      const n = Math.floor(hsh(tx, ty, 10) * 3) + (edge ? 2 : 0);
-      for (let k = 0; k < n; k++) {
-        const X = tx * T + 1 + Math.floor(hsh(tx, ty, 11 + k) * 13), Y = ty * T + 1 + Math.floor(hsh(tx, ty, 21 + k) * 13);
-        const [r, g, b] = LEAVES[Math.floor(hsh(tx, ty, 31 + k) * LEAVES.length)];
-        const flip = hsh(tx, ty, 41 + k) < 0.5;
-        if (!roadPx(X, Y) || !roadPx(X + 1, Y + 1)) continue;
-        put(X, Y, r, g, b, 255); put(X + 1, Y, r, g, b, 255); put(flip ? X : X + 1, Y + 1, r * 0.78, g * 0.72, b * 0.7, 255);
-        if (k % 2) put(flip ? X + 2 : X - 1, Y - 1, r, g, b, 255);
-      }
-    }
-    x.putImageData(img, 0, 0);
-    const out = { img: c, puddles };
-    roadCache.set(key, { ck, out });
-    return out;
-  }
-  /* ---------- крыши: зимой снег и сосульки, весной сосульки тают и капают ---------- */
-  // форма крыш из sprites.js: трапеция от top до карниза, труба и вывеска на скате
-  const ROOF = {
-    house: { top: 10, h: 36, l0: 15, dl: 12, eave: 47, ex: [3, 93], chim: [67, 3, 14, 7], sign: [37, 17, 22, 22], depth: 12 },
-    hut: { top: 8, h: 26, l0: 13, dl: 11, eave: 35, ex: [2, 62], chim: [44, 1, 9, 7], sign: [24, 12, 16, 16], depth: 9 },
-  };
-  // насколько остались сосульки: зима — целиком, весной тают за неделю, к концу весны их нет
-  function icicleLeft(se) {
-    if (se === 'winter') return 1;
-    if (se !== 'spring') return 0;
-    return Math.round(Math.max(0, (CV.seasonLeft() - 1) / 6) * 0.85 * 5) / 5;
-  }
-  function roofVar(img, se) {
-    const f = icicleLeft(se);
-    if (!f) return null;
-    const key = se === 'winter' ? 'w' : 's' + f;
-    const cache = img._roof || (img._roof = {});
-    if (cache[key]) return cache[key];
-    const g = ROOF[img.roofKind], Wd = img.width, Hd = img.height;
-    const c = document.createElement('canvas'); c.width = Wd; c.height = Hd;
-    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
-    const im = x.getImageData(0, 0, Wd, Hd), d = im.data, mask = new Uint8Array(Wd * Hd);
-    const put = (X, Y, col) => { if (X < 0 || Y < 0 || X >= Wd || Y >= Hd) return; const i = (Y * Wd + X) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255; mask[Y * Wd + X] = 1; };
-    const inR = (X, Y, r) => X >= r[0] && X < r[0] + r[2] && Y >= r[1] && Y < r[1] + r[3];
-    const SN = [238, 244, 251], SNW = [255, 255, 255], SND = [196, 213, 232], ICE = [223, 240, 253], ICED = [150, 192, 226];
-    if (se === 'winter' || f >= 0.2) { // весной снег тает вместе с сосульками: тоньше, с проталинами, сероватый
-      const melt = se === 'winter' ? 1 : f, lAt = Y => Math.round(g.l0 - (Y - g.top) / g.h * g.dl);
-      const cov = new Uint8Array(Wd * Hd);
-      for (let X = 0; X < Wd; X++) {
-        const bump = Math.floor(hsh(X >> 2, 3, 61) * 4) - (hsh(X >> 3, 4, 60) < 0.35 ? 3 : 0), mound = melt > 0.7 ? 1 + Math.floor(hsh(X >> 1, 5, 62) * 2) : 0;
-        if (melt < 1 && hsh(X >> 2, 6, 59) > melt + 0.35) continue; // проталины
-        for (let Y = g.top - 3; Y <= g.top + Math.round(g.depth * Math.sqrt(melt)) + bump; Y++) {
-          const l = Y < g.top ? g.l0 + (g.top - Y) + 1 : lAt(Y);
-          if (X < l - (Y >= g.top ? 1 : 0) || X >= Wd - l + (Y >= g.top ? 1 : 0)) continue;
-          if (Y < g.top - mound) continue;
-          if (inR(X, Y, g.chim) || inR(X, Y, [g.sign[0] - 1, g.sign[1] - 1, g.sign[2] + 2, g.sign[3] + 2])) continue;
-          cov[Y * Wd + X] = 1;
-        }
-      }
-      // шапки на трубе и на вывеске
-      if (melt > 0.5) for (const [r, hgt] of [[g.chim, 2], [g.sign, 2]]) for (let X = r[0]; X < r[0] + r[2]; X++) for (let k = 1; k <= hgt + (hsh(X, r[1], 63) < 0.4 ? 1 : 0); k++) cov[(r[1] - 2 + k) * Wd + X] = 1;
-      for (let Y = 0; Y < Hd; Y++) for (let X = 0; X < Wd; X++) {
-        if (!cov[Y * Wd + X]) continue;
-        const up = Y > 0 && cov[(Y - 1) * Wd + X], dn = Y + 1 < Hd && cov[(Y + 1) * Wd + X];
-        if (melt < 1) put(X, Y, !dn ? [170, 182, 194] : !up ? [236, 241, 245] : [218, 226, 233]); // мокрый весенний снег
-        else put(X, Y, !dn ? SND : !up ? SNW : hsh(X, Y, 64) < 0.04 ? SNW : SN);
-      }
-      // снег на карнизе
-      if (melt > 0.5) for (let X = g.ex[0]; X <= g.ex[1]; X++) if (hsh(X >> 1, 7, 65) > 0.2) put(X, g.eave - 2, hsh(X, 1, 66) < 0.5 ? SN : SNW);
-    }
-    // сосульки под карнизом
-    const tips = [];
-    for (let X = g.ex[0] + 2; X < g.ex[1] - 2; X += 3 + Math.floor(hsh(X, 9, 67) * 4)) {
-      const L = Math.round((2 + Math.floor(hsh(X, 9, 68) * 6)) * f);
-      if (L < 1) continue;
-      for (let k = 0; k < L; k++) {
-        put(X, g.eave + k, k === L - 1 ? SNW : ICE);
-        if (k < L - 2 || (L <= 2 && k === 0)) put(X + 1, g.eave + k, ICED);
-      }
-      tips.push({ x: X, y: g.eave + L, h: hsh(X, 11, 69) });
-    }
-    // контур вокруг новых пикселей там, где они торчат над пустотой
-    const OL = [43, 26, 16];
-    for (let Y = 0; Y < Hd; Y++) for (let X = 0; X < Wd; X++) {
-      if (!mask[Y * Wd + X]) continue;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = X + dx, ny = Y + dy; if (nx < 0 || ny < 0 || nx >= Wd || ny >= Hd) continue;
-        const i = (ny * Wd + nx) * 4; if (d[i + 3] === 0) { d[i] = OL[0]; d[i + 1] = OL[1]; d[i + 2] = OL[2]; d[i + 3] = 255; }
-      }
-    }
-    x.putImageData(im, 0, 0);
-    return (cache[key] = { img: c, tips, spring: se === 'spring' });
   }
   // весной с сосулек капает: капля набухает на кончике и падает к земле
   function roofDrips(rv, o) {
@@ -2844,332 +2502,8 @@
     }
   }
 
-  /* ---------- главное меню: сцена ---------- */
-  let grassPat = null;
-  /* персонаж в меню: гуляет, заходит в дома, машет, если на него нажать.
-     Координаты по x — доли ширины экрана, чтобы сцена не ломалась при повороте телефона */
-  const DOORS = [0.17, 0.83];
-  // небо меню: солнце/луну можно перетащить; если опустить за горизонт — день сменится ночью
-  // u — путь по дуге от левого края (восход) до правого (закат)
-  const sk = { u: 0.22, x: 0, y: 0, night: false, drag: false, b: 1, ss: 0 };
-  const TW = 0.16; // запас пути под горизонтом: сумерки и рассвет (~15 с)
-  const SKY_DUR = { day: 90, night: 90 }; // секунд, пока солнце или луна над горизонтом
-  const arcX = u => 0.08 + 0.84 * u, arcY = u => 0.72 - 0.62 * Math.sin(Math.PI * u);
-  sk.x = arcX(sk.u); sk.y = arcY(sk.u);
-  const SKY_DAY = ['#4aa9e6', '#55b1ea', '#62baee', '#70c3f1', '#80cbf3', '#92d4f5'];
-  const SKY_SET = ['#4d63b8', '#6f6fb8', '#b07aa8', '#e8907e', '#f6a76a', '#fbc06a'];
-  const SKY_NIGHT = ['#0a0f2c', '#0e1535', '#131b40', '#18224c', '#1e2a58', '#263466'];
-  const clamp01 = v => Math.max(0, Math.min(1, v));
-  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-  const lerpC = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
-  const rgb = A => `rgb(${A.map(Math.round).join(',')})`;
-  const HOME = 0; // его дом — оранжевый, с ростком
-  const mp = { f: 0.3, dir: 2, st: 'walk', tf: DOORS[1], go: 1, t: 0, yo: 0, house: -1, wave: 0, dizzy: 0, door: [0, 0], light: [0, 0], dim: [0, 0], asleep: false, waveAfter: false, dizzyAfter: false };
-  function menuNext() {
-    if (sk.night || sk.u > 0.9) { mp.tf = DOORS[HOME]; mp.go = HOME; mp.st = 'walk'; return; } // пора спать
-    // после выхода из дома: чаще к другому дому, иногда погулять и постоять
-    const other = mp.house >= 0 ? 1 - mp.house : (mp.f < 0.5 ? 1 : 0);
-    if (Math.random() < 0.6) { mp.tf = DOORS[other]; mp.go = other; }
-    else { mp.tf = 0.3 + Math.random() * 0.4; mp.go = -1; }
-    mp.st = 'walk';
-  }
-  function updateMenu(dt) {
-    const pxs = 22 / Math.max(1, VW);
-    // небо
-    if (!sk.drag) {
-      sk.u += dt / (sk.night ? SKY_DUR.night : SKY_DUR.day);
-      if (sk.u >= 1 + TW) { sk.u = -TW; sk.night = !sk.night; sk.x = arcX(-TW); sk.y = arcY(-TW); } // светило ушло — восходит следующее
-      const k = Math.min(1, dt * 1.2); // после перетаскивания плавно возвращаемся на дугу
-      sk.x += (arcX(sk.u) - sk.x) * k; sk.y += (arcY(sk.u) - sk.y) * k;
-    }
-    // высота светила: 1 — зенит, 0 — горизонт, меньше нуля — под горизонтом
-    const el = (0.72 - sk.y) / 0.62;
-    let tb = 0.08, tss = 0;
-    if (!sk.night) {
-      tb = 0.08 + 0.92 * Math.pow(clamp01((el + 0.3) / 1.3), 0.85);
-      tss = 0.85 * (el < 0 ? clamp01(1 + el / 0.3) : clamp01(1 - el / 0.4)); // розовый рассвет и закат
-    }
-    const kb = Math.min(1, dt * 1.2);
-    sk.b += (tb - sk.b) * kb; sk.ss += (tss - sk.ss) * kb;
-    // ночь — пора спать: персонаж идёт домой вечером и выходит утром
-    const bedtime = sk.night || sk.u > 0.9;
-    if (mp.dizzy > 0) { mp.dizzy = Math.max(0, mp.dizzy - dt); return; }
-    for (const i of [0, 1]) {
-      mp.door[i] = Math.max(0, mp.door[i] - dt);
-      const inHere = mp.st === 'inside' && mp.house === i;
-      const lit = inHere && !mp.asleep;
-      mp.light[i] = Math.max(0, Math.min(1, mp.light[i] + (lit ? dt * 2 : -dt * 1.5)));
-      // уснул — через секунду гасит свет
-      const sleeping = inHere && mp.asleep && mp.t < -1;
-      mp.dim[i] = Math.max(0, Math.min(1, mp.dim[i] + (sleeping ? dt * 0.8 : -dt * 1.2)));
-    }
-    if (mp.wave > 0) {
-      mp.wave -= dt;
-      if (mp.wave <= 0) { mp.wave = 0; if (mp.st === 'idle') mp.t = Math.min(mp.t, 0.4); }
-      return;
-    }
-    if (mp.st === 'walk') {
-      if (bedtime && mp.go !== HOME) { mp.tf = DOORS[HOME]; mp.go = HOME; }
-      const d = mp.tf - mp.f;
-      if (Math.abs(d) <= pxs * dt * 1.2) {
-        mp.f = mp.tf;
-        if (mp.go >= 0) { mp.st = 'up'; mp.house = mp.go; mp.dir = 3; }
-        else { mp.st = 'idle'; mp.t = 1.4 + Math.random() * 1.6; mp.dir = 0; }
-      } else { mp.f += Math.sign(d) * pxs * dt; mp.dir = d > 0 ? 2 : 1; }
-    } else if (mp.st === 'idle') {
-      mp.t -= dt;
-      if (mp.t < 0.9 && mp.t > 0.5) mp.dir = Math.sin(time * 3) > 0 ? 1 : 2; // осматривается
-      else mp.dir = 0;
-      if (bedtime) mp.t = 0;
-      if (mp.t <= 0) { const h = bedtime ? HOME : mp.f < 0.5 ? 0 : 1; mp.tf = DOORS[h]; mp.go = h; mp.st = 'walk'; }
-    } else if (mp.st === 'up') {
-      mp.door[mp.house] = 0.5;
-      mp.yo -= 16 * dt;
-      if (mp.yo <= -16) {
-        mp.yo = -16; mp.st = 'inside'; mp.t = 2.2 + Math.random() * 2.5;
-        mp.asleep = bedtime && mp.house === HOME; if (mp.asleep) mp.t = 0;
-      }
-    } else if (mp.st === 'inside') {
-      mp.t -= dt;
-      if (mp.asleep) {
-        // спит до утра; проснувшись, немного собирается и выходит
-        if (!bedtime && sk.b > 0.3) { mp.asleep = false; mp.t = 1 + Math.random(); }
-      } else if (mp.t <= 0) { mp.st = 'down'; mp.dir = 0; mp.door[mp.house] = 0.6; }
-    } else if (mp.st === 'down') {
-      mp.door[mp.house] = Math.max(mp.door[mp.house], 0.3);
-      mp.yo += 16 * dt;
-      if (mp.yo >= 0) {
-        mp.yo = 0;
-        if (mp.waveAfter) { mp.waveAfter = false; startWave(); }
-        if (mp.dizzyAfter) { mp.dizzyAfter = false; mp.dizzy = 2; mp.wave = 0; }
-        menuNext();
-        if (mp.wave > 0) mp.dir = 0;
-      }
-    }
-  }
-  function skyHit(x, y) { return Math.hypot(x - VW * sk.x, y - VH * sk.y) < 34; }
-  /* Солнце часто проходит за кнопками меню. Если палец лёг на кнопку поверх солнца и повёл в сторону,
-     хватаем солнце, а нажатие кнопки отменяем. Короткое нажатие без движения — обычный клик по кнопке. */
-  let skyPend = null, eatClick = false;
-  document.addEventListener('pointerdown', e => {
-    skyPend = null;
-    if (mode !== 'menu' || ui.top() || e.target === cv) return;
-    if (skyHit(e.clientX * CV.dpr / S, e.clientY * CV.dpr / S)) skyPend = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  }, true);
-  document.addEventListener('pointermove', e => {
-    if (!skyPend || e.pointerId !== skyPend.id || sk.drag) return;
-    if (Math.hypot(e.clientX - skyPend.x, e.clientY - skyPend.y) > 8) {
-      sk.drag = true; eatClick = true; cv.style.cursor = 'grabbing';
-      try { cv.setPointerCapture(e.pointerId); } catch (err) { /* указатель уже отпущен */ }
-      sk.x = Math.max(0.03, Math.min(0.97, e.clientX * CV.dpr / S / VW)); sk.y = Math.max(0.03, Math.min(0.97, e.clientY * CV.dpr / S / VH));
-    }
-  }, true);
-  const endPend = e => {
-    if (!skyPend || e.pointerId !== skyPend.id) return;
-    skyPend = null;
-    if (sk.drag) { dropSky(); setTimeout(() => { eatClick = false; }, 400); }
-  };
-  document.addEventListener('pointerup', endPend, true);
-  document.addEventListener('pointercancel', endPend, true);
-  document.addEventListener('click', e => { if (eatClick) { eatClick = false; e.stopPropagation(); e.preventDefault(); } }, true);
-  // солнце ставим туда, где его не закрывают заголовок и кнопки меню
-  cv.addEventListener('pointermove', e => {
-    if (mode !== 'menu') { if (cv.style.cursor) cv.style.cursor = ''; return; }
-    if (skyPend && !sk.drag) return;
-    const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
-    if (sk.drag) { sk.x = Math.max(0.03, Math.min(0.97, x / VW)); sk.y = Math.max(0.03, Math.min(0.97, y / VH)); }
-    else cv.style.cursor = skyHit(x, y) ? 'grab' : '';
-  });
-  function dropSky() {
-    if (!sk.drag) return;
-    sk.drag = false; cv.style.cursor = '';
-    if (sk.y * VH > VH * 0.66 - 6) { // опустили за горизонт — сменить день и ночь
-      sk.night = !sk.night;
-      sk.u = -TW; sk.x = arcX(-TW); sk.y = arcY(-TW); // следующее светило восходит слева
-      CV.sfx(sk.night ? 'sleep' : 'ok');
-    } else sk.u = Math.max(0, Math.min(1, (sk.x - 0.08) / 0.84)); // продолжить путь с того места, где отпустили
-  }
-  cv.addEventListener('pointerup', dropSky);
-  cv.addEventListener('pointercancel', dropSky);
-
-  let taps = [];
-  function startWave() { mp.wave = 1.8; mp.dir = 0; CV.sfx('ok'); }
-  // нажатие на сцену меню
-  cv.addEventListener('pointerdown', e => {
-    if (mode !== 'menu' || ui.top()) return;
-    const x = e.clientX * CV.dpr / S, y = e.clientY * CV.dpr / S;
-    if (skyHit(x, y)) { sk.drag = true; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; return; }
-    const py = Math.round(VH * 0.84), feet = py + 12 + Math.round(mp.yo);
-    const px = VW * mp.f;
-    if (mp.st !== 'inside' && Math.abs(x - px) < 14 && y > feet - 30 && y < feet + 6) {
-      const now = performance.now();
-      taps = taps.filter(t => now - t < 900); taps.push(now);
-      if (taps.length >= 3) { taps = []; mp.wave = 0; mp.dizzy = 2; shakeT = 0.3; CV.sfx('bad'); try { if (navigator.vibrate) navigator.vibrate(80); } catch (err) { /* нет вибрации */ } }
-      else if (mp.dizzy <= 0) startWave();
-      return;
-    }
-    if (mp.st === 'inside') {
-      const hx = VW * DOORS[mp.house];
-      if (Math.abs(x - hx) < 50 && y > py - 90 && y < py + 4) { mp.asleep = false; mp.t = 0; mp.waveAfter = true; }
-    }
-  });
-  function renderMenu() {
-    lx.imageSmoothingEnabled = false;
-    const gy = Math.round(VH * 0.66);
-    // небо: день, закат или ночь — зависит от того, где солнце (или луна)
-    const bx = Math.round(VW * sk.x), by = Math.round(VH * sk.y);
-    const day = clamp01((sk.b - 0.08) / 0.92);
-    const ss = sk.ss;
-    SKY_DAY.forEach((c, i) => {
-      lx.fillStyle = rgb(lerpC(lerpC(hex(SKY_NIGHT[i]), hex(c), day), hex(SKY_SET[i]), ss));
-      lx.fillRect(0, Math.floor(gy * i / SKY_DAY.length), VW, Math.ceil(gy / SKY_DAY.length) + 1);
-    });
-    // звёзды
-    const sa = clamp01((0.45 - sk.b) / 0.35);
-    if (sa > 0) for (let i = 0; i < 46; i++) {
-      const x = Math.round(md(i * 0.6180339 * 977, 1) * VW), y = Math.round(md(i * 0.4142135 * 613, 1) * gy * 0.86);
-      const tw = sa * (0.5 + 0.5 * Math.sin(time * 2.2 + i * 1.7));
-      lx.fillStyle = `rgba(255,250,220,${tw})`; lx.fillRect(x, y, 1, 1);
-      if (i % 7 === 0) { lx.fillStyle = `rgba(255,250,220,${tw * 0.5})`; lx.fillRect(x - 1, y, 3, 1); lx.fillRect(x, y - 1, 1, 3); }
-    }
-    // солнце или луна (за холмами, если опустить ниже горизонта)
-    if (sk.night) drawMoon(bx, by); else drawSun(bx, by, ss);
-    // облака
-    lx.globalAlpha = 0.25 + 0.75 * day;
-    for (let i = 0; i < 5; i++) {
-      const w = 34 + (i * 13) % 20, cx = ((i * 97 + time * (4 + i)) % (VW + 80)) - 40, cy = 18 + (i * 37) % Math.max(20, Math.round(gy * 0.45));
-      cloud(Math.round(cx), Math.round(cy), w);
-    }
-    lx.globalAlpha = 1;
-    // холмы: темнеют вместе с землёй
-    const na = (1 - sk.b) * 0.62;
-    const duskC = lerpC([14, 18, 60], [90, 40, 70], clamp01(ss / 0.85));
-    hills(gy - 14, rgb(lerpC(hex('#8fd16c'), duskC, na)), 0.018, 10, 0);
-    hills(gy - 4, rgb(lerpC(hex('#74c255'), duskC, na)), 0.03, 8, 2);
-    // трава
-    if (!grassPat) {
-      const [c, x] = CV.gfx.mk(64, 64);
-      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) CV.tiles.grass(x, i * 16, j * 16, i * 7 + j * 13 + 1);
-      grassPat = lx.createPattern(c, 'repeat');
-    }
-    lx.fillStyle = grassPat; lx.fillRect(0, gy, VW, VH - gy);
-    // тропа
-    const py = Math.round(VH * 0.84);
-    lx.fillStyle = P.path; lx.fillRect(0, py, VW, 18);
-    lx.fillStyle = P.pathD; lx.fillRect(0, py, VW, 1); lx.fillRect(0, py + 17, VW, 1);
-    for (let x = 0; x < VW; x += 7) { lx.fillStyle = (x * 13) % 3 ? P.pathL : P.pathD; lx.fillRect(x + (x % 5), py + 3 + (x * 7) % 12, 1, 1); }
-    // дома и деревья
-    const items = [
-      { img: CV.spr.cottage, x: Math.round(VW * 0.17 - 48), y: py - 88 },
-      { img: CV.spr.menuLib, x: Math.round(VW * 0.83 - 48), y: py - 88 },
-      { img: CV.spr.trees[0], x: Math.round(VW * 0.32 - 17), y: py - 40, sh: 1 },
-      { img: CV.spr.trees[1], x: Math.round(VW * 0.62 - 17), y: py - 38, sh: 1 },
-      { img: CV.spr.trees[2], x: Math.round(VW * 0.96 - 17), y: py - 44, sh: 1 },
-      { img: CV.spr.bushes[0], x: Math.round(VW * 0.03), y: py - 14 },
-      { img: CV.spr.bushes[1], x: Math.round(VW * 0.7), y: py - 13 },
-    ];
-    // свет в окнах и дверях — в отдельном слое, чтобы его не затемняла ночь и закрывали деревья
-    glowOn = true;
-    glowStart();
-    const nightLight = clamp01((0.62 - sk.b) / 0.3);
-    for (const it of items.slice(0, 2)) lx.drawImage(it.img, it.x, it.y);
-    for (const i of [0, 1]) {
-      const hx = items[i].x, hy = items[i].y;
-      if (mp.door[i] > 0) {
-        lx.fillStyle = '#2b1a10'; lx.fillRect(hx + 38, hy + 56, 20, 26);
-        lx.fillStyle = '#6b4320'; lx.fillRect(hx + 38, hy + 56, 3, 26); lx.fillRect(hx + 55, hy + 56, 3, 26);
-        gx.globalAlpha = 0.35 + 0.4 * nightLight; gx.fillStyle = '#ffc864'; gx.fillRect(hx + 41, hy + 66, 14, 16);
-      }
-      const L = Math.max(mp.light[i], nightLight) * (1 - mp.dim[i]);
-      if (L > 0) { gx.globalAlpha = 0.75 * L; gx.fillStyle = '#ffd26e'; for (const wx of [17, 63]) gx.fillRect(hx + wx + 2, hy + 57, 12, 10); }
-    }
-    gx.globalAlpha = 1;
-    for (const it of items.slice(2)) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); occlude(it.img, it.x, it.y); }
-    // персонаж
-    if (mp.st !== 'inside') {
-      const px = Math.round(VW * mp.f), feet = py + 12 + Math.round(mp.yo);
-      const walking = mp.wave <= 0 && mp.dizzy <= 0 && (mp.st === 'walk' || mp.st === 'up' || mp.st === 'down');
-      const ch = CV.chars.player;
-      let fr, wob = 0;
-      if (mp.dizzy > 0) {
-        const spin = mp.dizzy > 1.1;
-        fr = ch[spin ? [0, 2, 3, 1][Math.floor(time * 12) % 4] : 0][0];
-        if (!spin) wob = Math.round(Math.sin(time * 14));
-      } else fr = mp.wave > 0 ? ch.wave[Math.floor(time * 6) % 2] : ch[mp.dir][walking ? [1, 0, 2, 0][Math.floor(time * 7) % 4] : 0];
-      shadowAt(px, feet, 6);
-      lx.drawImage(fr, px - 9 + wob, feet - 25);
-      occlude(fr, px - 9 + wob, feet - 25);
-      if (mp.dizzy > 0) dizzyStars(px, feet - 28);
-    }
-    // забор
-    const fy = py + 20;
-    for (let x = 0; x < VW; x += 16) lx.drawImage(CV.spr.fenceH, x, fy);
-    lx.fillStyle = '#5aa63d'; lx.fillRect(0, fy + 18, VW, VH - fy - 18);
-    // сумерки и ночь на земле
-    if (na > 0.01) { lx.fillStyle = `rgba(${duskC.map(Math.round).join(',')},${na})`; lx.fillRect(0, gy, VW, VH - gy); }
-    lx.drawImage(glowC, 0, 0);
-    glowOn = false;
-    if (mp.st === 'inside' && mp.asleep && mp.dim[mp.house] > 0.3) {
-      const h = items[mp.house];
-      for (let k = 0; k < 3; k++) {
-        const ph = (time * 0.4 + k / 3) % 1, n = 3 + Math.round(ph * 3);
-        const zx = Math.round(h.x + 70 + ph * 16 + Math.sin(time * 2 + k * 2) * 2), zy = Math.round(h.y + 30 - ph * 30);
-        lx.globalAlpha = Math.min(1, (1 - ph) * 1.6) * Math.min(1, mp.dim[mp.house] * 1.5);
-        const z = (ox, oy) => {
-          lx.fillRect(zx + ox, zy + oy, n + 1, 1); lx.fillRect(zx + ox, zy + oy + n, n + 1, 1);
-          for (let j = 1; j < n; j++) lx.fillRect(zx + ox + n - j, zy + oy + j, 1, 1);
-        };
-        lx.fillStyle = P.ol; z(1, 1); z(-1, 0); z(1, 0); z(0, -1); z(0, 1);
-        lx.fillStyle = '#fff4d6'; z(0, 0);
-      }
-      lx.globalAlpha = 1;
-    }
-  }
-  function drawSun(cx, cy, ss) {
-    if (ss > 0.2) { lx.fillStyle = `rgba(255,170,80,${0.25 * ss})`; lx.beginPath(); lx.arc(cx, cy, 26, 0, 7); lx.fill(); }
-    for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) {
-      const d = Math.hypot(x, y);
-      if (d <= 15) { lx.fillStyle = d > 13.5 ? (ss > 0.4 ? '#e0602a' : '#f0a020') : d > 9 ? (ss > 0.4 ? '#ff9a3c' : '#ffd23f') : '#ffe680'; lx.fillRect(cx + x, cy + y, 1, 1); }
-    }
-  }
-  function drawMoon(cx, cy) {
-    lx.fillStyle = 'rgba(220,230,255,.12)'; lx.beginPath(); lx.arc(cx, cy, 22, 0, 7); lx.fill();
-    for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
-      const d = Math.hypot(x, y);
-      if (d <= 12.5) { lx.fillStyle = d > 11.2 ? '#c9c4a0' : '#f3efd6'; lx.fillRect(cx + x, cy + y, 1, 1); }
-    }
-    lx.fillStyle = '#d9d3b0';
-    for (const [x, y, r] of [[-4, -3, 3], [4, 3, 2], [-2, 6, 2], [5, -5, 1]]) { lx.beginPath(); lx.arc(cx + x + 0.5, cy + y + 0.5, r, 0, 7); lx.fill(); }
-  }
-  function dizzyStars(cx, cy) {
-    for (let k = 0; k < 3; k++) {
-      const a = time * 6 + k * 2.094, x = Math.round(cx + Math.cos(a) * 8), y = Math.round(cy + Math.sin(a) * 2.5);
-      lx.fillStyle = P.ol; lx.fillRect(x - 2, y - 1, 5, 3); lx.fillRect(x - 1, y - 2, 3, 5);
-      lx.fillStyle = P.yellow; lx.fillRect(x - 1, y, 3, 1); lx.fillRect(x, y - 1, 1, 3);
-    }
-  }
-  function shadowAt(x, y, w) { lx.fillStyle = 'rgba(30,40,20,.22)'; lx.beginPath(); lx.ellipse(x, y, w, w * 0.38, 0, 0, 7); lx.fill(); }
-  function cloud(x, y, w) {
-    const h = Math.round(w * 0.32);
-    const blobs = [[0.3, 0.55, 0.3], [0.55, 0.4, 0.34], [0.78, 0.6, 0.26]];
-    for (let j = -2; j < h + 2; j++) for (let i = -2; i < w + 2; i++) {
-      let inside = false, edge = false;
-      for (const [bx, by, br] of blobs) {
-        const d = Math.hypot((i - bx * w) / (br * w), (j - by * h) / (br * w * 0.8));
-        if (d <= 1) inside = true; else if (d <= 1.12) edge = true;
-      }
-      if (j > h * 0.75 && inside) { lx.fillStyle = '#d8eefa'; lx.fillRect(x + i, y + j, 1, 1); continue; }
-      if (inside) { lx.fillStyle = '#ffffff'; lx.fillRect(x + i, y + j, 1, 1); }
-      else if (edge && j > h * 0.3) { lx.fillStyle = '#c4e2f4'; lx.fillRect(x + i, y + j, 1, 1); }
-    }
-  }
-  function hills(base, col, f, amp, ph) {
-    lx.fillStyle = col;
-    for (let x = 0; x < VW; x++) {
-      const y = Math.round(base - amp - Math.sin(x * f + ph) * amp - Math.sin(x * f * 2.7 + ph * 3) * amp * 0.4);
-      lx.fillRect(x, y, 1, VH);
-    }
-  }
+  /* ---------- главное меню: сцена — js/menu.js ---------- */
+  const { mp, sk, updateMenu, renderMenu, dizzyStars, shadowAt, rgb } = CV.menuScene(G);
 
   /* ---------- цикл ---------- */
   let last = performance.now();
