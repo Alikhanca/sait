@@ -556,7 +556,12 @@
     if (first) return D(INTRO[v.id], [{ t: 'Приятно познакомиться!' }]);
     if (v.work === 'post' && hasMail()) return D('Тебе уже пришло письмо! Загляни в синий ящик у своего дома.', [{ t: 'Бегу!' }]);
     if (v.mode === 'work') return D(pick(WORK[v.act] || FREE), [{ t: 'Удачи в работе!' }]);
-    if (v.mode === 'home') return D('Уже поздно, я иду спать. И тебе пора!', [{ t: 'Доброй ночи!' }]);
+    if (v.mode === 'home') {
+      const m = s.minutes;
+      if (m < v.wake) return D('Доброе утро! Я ещё собираюсь, скоро выйду на работу.', [{ t: 'Жду!' }]);
+      if (m < v.bed) return D('Смена закончилась, а тут дождь. Пережду дома с чаем. Заходи, как распогодится!', [{ t: 'Не промокни!' }]);
+      return D('Уже поздно, я иду спать. И тебе пора!', [{ t: 'Доброй ночи!' }]);
+    }
     return D(pick(FREE), [{ t: 'Хорошего вечера!' }]);
   }
 
@@ -585,7 +590,7 @@
   function knock(id) {
     const v = vs.find(o => o.id === id);
     CV.sfx('select');
-    if (v.inside === 'home') return CV.ui.toast(CV.state.minutes >= v.bed ? v.name + ' уже спит. Тсс!' : v.name + ' ещё собирается на работу', '#8a6436');
+    if (v.inside === 'home') return CV.ui.toast(CV.state.minutes >= v.bed ? v.name + ' уже спит. Тсс!' : CV.state.minutes < v.wake ? v.name + ' ещё собирается на работу' : v.name + ' дома, пережидает дождь', '#8a6436');
     const where = v.mode === 'work' ? { fish: 'на причале', bake: 'в пекарне', post: 'разносит почту', garden: 'у клумб', mine: 'в шахте', chop: 'в лесу' }[v.work] : 'гуляет по долине';
     CV.ui.toast('Дома никого: ' + v.name + ' ' + where, '#8a6436');
   }

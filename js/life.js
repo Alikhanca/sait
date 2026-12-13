@@ -21,10 +21,17 @@
     const s = CV.state, se = CV.season().id;
     const busy = s.today || 0, neglect = s.day - (s.lastGarden || s.day) >= 3;
     s.today = 0;
+    // дождь по сезону: летом редко и не два дня подряд, весной и осенью чаще, но не больше двух дней подряд.
+    // Заброшенный сад делает дождь вероятнее, но не каждый день.
+    const wasRain = s.weather && s.weather.day === s.day - 1 && s.weather.w === 'rain';
+    s.rainRun = wasRain ? (s.rainRun || 1) : 0;
+    const base = { spring: 0.3, summer: 0.12, autumn: 0.35 }[se] || 0;
+    const chance = base + (neglect ? (se === 'summer' ? 0.15 : 0.3) : 0);
+    const roll = (Math.sin(s.day * 12.9898 + 78.233) * 43758.5453) % 1, r = roll < 0 ? roll + 1 : roll; // один и тот же день — одна и та же погода
     let w = 'clear';
-    if (se !== 'winter' && neglect) w = 'rain';
-    else if (busy >= 6) w = 'rainbow';
-    else if (se !== 'winter' && (s.day * 7 + 3) % 6 === 0) w = 'rain';
+    if (busy >= 6) w = 'rainbow';
+    else if (base && s.rainRun < (se === 'summer' ? 1 : 2) && r < chance) w = 'rain';
+    if (w === 'rain') s.rainRun++;
     s.weather = { day: s.day, w, why: w === 'rain' && neglect ? 'sad' : w === 'rainbow' ? 'happy' : '' };
     if (w === 'rain') {
       let n = 0;
