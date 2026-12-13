@@ -1287,7 +1287,7 @@
     if (stick && dir === 3) drawStick(pl.x, pl.y + yo, 3);
     drawChar(heroFrames(), pl.x, pl.y, dir, pl.moving, pl.anim, yo);
     if (stick && dir !== 3) drawStick(pl.x, pl.y + Math.min(0, yo), dir);
-    if (!a && !pl.swing && yo === 0 && !stick) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving });
+    if (!a && !pl.swing && yo === 0 && !stick) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving, dir, anim: pl.anim });
     if (a && !(a.k === 'water' && pl.dir === 3)) drawActTool(a, p, yo);
     if (pl.swing > 0) drawSwing();
     if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
@@ -2057,9 +2057,16 @@
     if (!rainHere()) return;
     let h = 0; for (const ch of String(o.id || 'me')) h = (h * 31 + ch.charCodeAt(0)) % 997;
     const C = [['#e05a5a', '#a83a3a'], ['#4a7fd0', '#355fa8'], ['#f2c94c', '#c99a1a'], ['#2fa89a', '#1f7f74'], ['#c0478a', '#8f2f66'], ['#7a5ad6', '#5a3fb0']][h % 6];
-    const X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y) + (o.moving ? Math.floor(time * 6) % 2 : 0);
+    // ручка идёт в кулак: анфас и со спины — левая рука сбоку, в профиль — рука у середины тела
+    const fr = o.moving ? [1, 0, 2, 0][Math.floor(o.anim || 0) % 4] : 0, st = fr === 1 ? 1 : fr === 2 ? -1 : 0;
+    const d = o.dir == null ? 0 : o.dir, side = d === 1 || d === 2;
+    const hx = side ? (d === 1 ? -st : st) - 1 : -6, hy = side ? -8 : -8 - st; // левый верх кулака
+    const X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y);
     const px = (x, y, w, hh, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, hh); };
-    px(-6, -31, 1, 22, P.ol); px(-7, -10, 2, 1, P.ol);                     // ручка доходит до купола (его край — строка -32)
+    const top = -31;
+    if (side) { px(hx, top, 1, 7, P.ol); px(hx, -12, 1, hy + 12, P.ol); }   // в профиль ручка уходит за голову и выходит у шеи
+    else px(hx, top, 1, hy - top, P.ol);                                    // ручка от купола (край — строка -32) до кулака
+    px(hx, hy + 2, 1, 1, P.ol); px(hx + 1, hy + 3, 1, 1, P.ol);             // кулак (2×2 в спрайте) сжимает ручку, снизу торчит крючок
     px(-7, -37, 12, 1, P.ol); px(-10, -36, 18, 1, P.ol); px(-11, -35, 20, 4, P.ol); // купол: контур
     px(-6, -36, 8, 1, C[0]); px(-9, -35, 16, 1, C[0]); px(-10, -34, 18, 2, C[0]);
     for (let i = 0; i < 5; i++) px(-10 + i * 4, -32, 2, 1, C[1]);        // зубчики по краю
