@@ -248,10 +248,10 @@
       if (s.pet) L.push(petTarget());
       return L;
     }
-    if (CV.yolka.winter()) CV.yolka.check(); // задания ёлок: заметить только что выполненные
+    CV.seasonTasks.check(); // сезонные задания: заметить только что выполненные
     if (area) {
       const A = CV.areas.targets(area, pl);
-      if (area.id === 'city' && CV.yolka.winter()) A.push({ x: 36 * T, y: 23 * T + 16, r: 22, label: CV.yolka.ready('city') ? 'Ёлка · подарок!' : 'Ёлка', act: () => CV.yolka.open('city') }); // городская ёлка на месте фонтана
+      if (area.id === 'city' && CV.seasonTasks.active()) A.push({ x: 36 * T, y: 23 * T + 16, r: 22, label: CV.seasonTasks.label('city'), act: () => CV.seasonTasks.open('city') }); // городской фонтан (зимой ёлка) с сезонными заданиями
       if (s.pet) A.push(petTarget());
       benchTargets(A, area.objects);
       return A;
@@ -291,7 +291,7 @@
     L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
     if (s.pet) L.push(petTarget());
     L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
-    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.yolka.winter() ? (CV.yolka.ready('valley') ? 'Ёлка · подарок!' : 'Ёлка') : 'Фонтан', act: fountain });
+    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.seasonTasks.active() ? CV.seasonTasks.label('valley') : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
     L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: 'Сундук', act: shop });
     L.push({ x: W.terminal.x, y: W.terminal.y, r: 14, label: 'Код-сад', act: () => CV.codeGarden.open() });
@@ -532,7 +532,7 @@
   function board() { return CV.life.board(); }
   function fountain() {
     const s = CV.state;
-    if (CV.yolka.winter() && !(CV.fullstackOpen() && !s.demoDone)) return CV.yolka.open('valley'); // зимой здесь ёлка с подарками
+    if (CV.seasonTasks.active() && !(CV.fullstackOpen() && !s.demoDone)) return CV.seasonTasks.open('valley'); // сезонные задания с подарками (зимой здесь ёлка)
     if (s.demoDone) { ui.toast('Demo Day уже пройден! Можно дальше прокачивать навыки', P.yellowD); return; }
     if (!CV.fullstackOpen()) {
       const miss = [];
@@ -1570,7 +1570,7 @@
           : bld && bld.x === o.x && bld.y === o.y && workLit(o.kind) ? winAt(o, BIG_WIN) : null);
         if (glowOn && o.kind === 'cave') glowRect(WARM, o.x + 56, o.y + 33, 7, 8);
         if (o.kind === 'mine') drawMineLights(o);
-        if (o.kind === 'fountain') drawSpray(o);
+        if (o.kind === 'fountain') { drawSpray(o); fountainGifts(o, seNow); }
         if (o.kind === 'terminal') drawTerminal(o, s);
       }
     }
@@ -1864,7 +1864,7 @@
         // домик горожанина светится, пока хозяин дома и не спит; большое здание — пока там работают
         const lit = glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) && awake(cityBed(o.owner || o.x)) : workLit(o.bld && o.bld.key));
         objLight(o, oimg, lit ? winAt(o, o.hut ? HUT_WIN : BIG_WIN) : null);
-        if (o.kind === 'fountain') drawSpray(o);
+        if (o.kind === 'fountain') { drawSpray(o); fountainGifts(o, seNow); }
       }
     }
     drawParticles();
@@ -2429,16 +2429,25 @@
     // звезда на макушке
     const star = (g, c, c2) => { if (g === lx) { g.fillStyle = P.ol; g.fillRect(X + 26, Y - 3, 7, 7); } g.fillStyle = c; g.fillRect(X + 27, Y - 2, 5, 5); g.fillRect(X + 29, Y - 5, 1, 2); g.fillRect(X + 24, Y, 2, 1); g.fillRect(X + 33, Y, 2, 1); g.fillStyle = c2; g.fillRect(X + 28, Y - 1, 2, 2); };
     star(lx, P.yellow, P.yellowL);
-    // подарки за зимние задания: сколько ждёт — столько коробок на снегу под ёлкой
-    const GIFT = [[12, 62, '#e05a5a', P.yellow], [38, 62, '#5ac8ff', P.white], [21, 66, '#4caf50', '#e05a5a'], [31, 66, '#f2c94c', '#9b5de5']];
-    const px = pen(X, Y);
-    GIFT.slice(0, CV.yolka.ready(area ? area.id : 'valley')).forEach(([gx0, gy0, c, rib], i) => {
-      const hop = Math.floor(time * 2 + i) % 6 === 0 ? 1 : 0; // коробка иногда подпрыгивает, зовёт открыть
+    giftBoxes(X, Y, [[12, 62], [38, 62], [21, 66], [31, 66]], 'winter'); // подарки на снегу под ёлкой
+    if (glowOn) { gx.globalCompositeOperation = 'source-over'; star(gx, P.yellow, P.yellowL); }
+  }
+  // подарки за сезонные задания: сколько ждёт — столько коробок; spots — места относительно картинки (X, Y)
+  const GIFT_C = {
+    winter: [['#e05a5a', P.yellow], ['#5ac8ff', P.white], ['#4caf50', '#e05a5a'], ['#f2c94c', '#9b5de5']],
+    spring: [['#ff8fb1', P.white], ['#7dd87a', '#f2c94c'], ['#c8b6ff', P.white], ['#f9cfe0', '#4caf50']],
+    summer: [['#f2c94c', '#e05a5a'], ['#5ac8ff', '#f2c94c'], ['#ff8a3a', P.white], ['#4ef07a', '#5ac8ff']],
+  };
+  function giftBoxes(X, Y, spots, se) {
+    const px = pen(X, Y), n = CV.seasonTasks.ready(area ? area.id : 'valley');
+    spots.slice(0, n).forEach(([gx0, gy0], i) => {
+      const [c, rib] = GIFT_C[se][i], hop = Math.floor(time * 2 + i) % 6 === 0 ? 1 : 0; // коробка иногда подпрыгивает, зовёт открыть
       px(gx0 - 1, gy0 - 1 - hop, 9, 8, P.ol); px(gx0, gy0 - hop, 7, 6, c); px(gx0 + 3, gy0 - hop, 1, 6, rib); px(gx0, gy0 + 2 - hop, 7, 1, rib);
       px(gx0 + 2, gy0 - 2 - hop, 1, 1, rib); px(gx0 + 4, gy0 - 2 - hop, 1, 1, rib);
     });
-    if (glowOn) { gx.globalCompositeOperation = 'source-over'; star(gx, P.yellow, P.yellowL); }
   }
+  // весной и летом подарки стоят у чаши фонтана
+  function fountainGifts(o, se) { if (se === 'spring' || se === 'summer') giftBoxes(Math.round(o.x - cam.x), Math.round(o.y - cam.y), [[5, 45], [46, 45], [15, 49], [36, 49]], se); }
   function drawSpray(o) {
     const cx = o.x + 29 - cam.x, cy = o.y + 19 - cam.y;
     lx.fillStyle = P.waterL;

@@ -640,17 +640,17 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .friends { list-style: none; margin: 8px 0; padding: 0; max-height: 46vh; overflow: auto; }
 .friends li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
 .friends .hearts { color: #e0457b; letter-spacing: 2px; white-space: nowrap; }
-/* ёлка: зимние задания и подарки */
-.ask.yolka { width: min(460px, 94vw); max-height: 92vh; overflow: auto; }
-.yolka-list { list-style: none; margin: 10px 0; padding: 0; }
-.yolka-list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px dashed rgba(0,0,0,.15); font-size: 14px; }
-.yolka-list li > b { flex: none; min-width: 44px; text-align: center; font-size: 10px; color: #8a7f9a; }
-.yolka-list li > span { flex: 1; }
-.yolka-list li .btn { flex: none; padding: 8px 10px; font-size: 10px; }
-.yolka-list li.ready { background: #e6f5e9; }
-.yolka-list li.ready > b, .yolka-list li.got > b { font-size: 16px; color: #2f8a4f; }
-.yolka-list li.got > span { color: #8a7f9a; text-decoration: line-through; }
-.yolka-list li.main > span { font-weight: bold; }
+/* сезонные задания и подарки (ёлка, фонтаны) */
+.ask.stasks { width: min(460px, 94vw); max-height: 92vh; overflow: auto; }
+.stasks-list { list-style: none; margin: 10px 0; padding: 0; }
+.stasks-list li { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px dashed rgba(0,0,0,.15); font-size: 14px; }
+.stasks-list li > b { flex: none; min-width: 44px; text-align: center; font-size: 10px; color: #8a7f9a; }
+.stasks-list li > span { flex: 1; }
+.stasks-list li .btn { flex: none; padding: 8px 10px; font-size: 10px; }
+.stasks-list li.ready { background: #e6f5e9; }
+.stasks-list li.ready > b, .stasks-list li.got > b { font-size: 16px; color: #2f8a4f; }
+.stasks-list li.got > span { color: #8a7f9a; text-decoration: line-through; }
+.stasks-list li.main > span { font-weight: bold; }
 .furn { list-style: none; margin: 8px 0; padding: 0; max-height: 50vh; overflow: auto; }
 .furn li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
 .furn .owned { color: #2f8a4a; font-size: 10px; white-space: nowrap; }

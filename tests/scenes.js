@@ -15,6 +15,8 @@ const SCENES = [
   ['05_spring_court', { day: 2, t: 15, at: 'medeu', run: 6000 }],
   ['06_winter_night', { day: 23, t: 20.5, at: 'fountain' }],
   ['06c_winter_yolka_gifts', { day: 23, t: 17, at: 'yolka', gifts: true }],
+  ['06d_spring_fountain_gifts', { day: 3, t: 12, at: 'yolka', gifts: true }],
+  ['06e_summer_city_fountain_gifts', { day: 10, t: 12, go: 'city', at: [576, 404], gifts: true }],
   ['06b_home_outside_night', { day: 5, t: 21, at: 'home' }],
   ['07_city_day', { day: 3, t: 13, go: 'city' }],
   ['07b_city_teamlead', { day: 3, t: 11, go: 'city', at: [200, 336] }],
@@ -76,10 +78,10 @@ async function shoot(root, out, only) {
       else if (Array.isArray(o.at)) { P.x = o.at[0]; P.y = o.at[1]; }
       else if (o.at === 'citybld') { const h = A.objects.filter(o => o.kind === 'bld' && !o.hut)[o.k]; P.x = h.x + 40; P.y = h.y + h.img.height + 20; }
     }, o);
-    if (o.gifts) await p.evaluate(tr => { // выполнить два задания ёлки этой зимы — под ней два подарка
-      if (!CV.yolka || !CV.yolka.tasks) return; // в старых версиях игры заданий ёлки нет
+    if (o.gifts) await p.evaluate(tr => { // выполнить два сезонных задания — у ёлки или фонтана два подарка
+      if (!CV.seasonTasks) return; // в старых версиях игры сезонных заданий нет
       const s = CV.state, A = CV.game.area, ppl = A ? A.npcs : CV.village.list;
-      CV.yolka.tasks(tr, Math.floor((s.day - 1) / 28)).slice(0, 2).forEach(t => {
+      CV.seasonTasks.current(tr).slice(0, 2).forEach(t => {
         if (t.c) s[t.c] = (s[t.c] || 0) + t.need;
         else if (t.greet) ppl.slice(0, t.need).forEach(n => CV.friends.met(n));
         else CV.reward(t.xp ? { xp: { [t.xp]: t.need } } : { [t.coins ? 'coins' : 'stars']: t.need });
