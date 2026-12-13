@@ -96,6 +96,10 @@
     const m = CV.state.minutes;
     return m >= 7 * 60 && m < shiftEnd(jobFor(w)); // у каждого своя смена — окна гаснут по очереди
   }
+  // ночью свет в домах гаснет: хозяин пришёл домой, ~40 минут собирается и ложится спать
+  const awake = bed => CV.state.minutes < bed + 40;
+  // горожане ложатся в разное время — с 21:30 до 23:00, окна гаснут по очереди
+  const cityBed = key => { let h = 0; for (const c of String(key)) h = (h * 31 + c.charCodeAt(0)) % 997; return 21 * 60 + 30 + (h % 7) * 15 - 40; };
   // смена кончилась (или ещё не началась): идёт к своему месту и просто стоит; капитан со звёздами — исключение
   const shiftEnd = job => { const h = CV.holiday(); return h && h.late ? 22 * 60 : (job.until || 19.5 * 60); }; // в Ночь кода все работают до 22:00
   const offWork = n => { const m = CV.state.minutes; return !n.job.night && (m >= shiftEnd(n.job) || m < 7 * 60); };
@@ -222,7 +226,7 @@
       const R = CV.homeRoom;
       L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: 'Выйти на улицу', act: leaveHome });
       L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: canSleep() ? 'Лечь спать' : 'Лечь спать (с 21:00)', act: () => { if (!canSleep()) return tooEarly(); animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
-      L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: Код-сад', act: () => CV.codeGarden.open() });
+      L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: интернет и Код-сад', act: () => CV.browser.open() });
       L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
       L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: 'Каталог мебели', act: () => CV.furniture.shop() });
       if (s.pet) L.push({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
@@ -453,7 +457,7 @@
       pl.x = 88; pl.y = 108; pl.dir = 3; pl.moving = false; placePet();
       CV.sfx('click');
       const s = CV.state;
-      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать (с 21:00), ноутбук — Код-сад, полка — твои значки', P.orange), 400); }
+      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать (с 21:00), ноутбук — интернет и Код-сад, полка — твои значки', P.orange), 400); }
     });
   }
   function leaveHome() {
@@ -1484,7 +1488,7 @@
         else { lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + (o.kind === 'boat' ? Math.round(Math.sin(time * 1.6)) : 0)); roofDrips(rv, o); }
         const bld = W.buildings[o.kind];
         const owner = o.hut && CV.village.list.find(v => v.id === o.hut.id);
-        if (glowOn && owner && owner.inside === 'home') {
+        if (glowOn && owner && owner.inside === 'home' && awake(owner.bed)) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           for (const [wx, wy, ww, wh] of o.hut.win) gx.fillRect(Math.round(wx - cam.x), Math.round(wy - cam.y), ww, wh);
         } else if (glowOn && bld && bld.x === o.x && bld.y === o.y && workLit(o.kind)) {
@@ -1817,7 +1821,7 @@
         lx.drawImage(oimg, Math.round(o.x - cam.x), Math.round(o.y - cam.y) + bob);
         roofDrips(rv, o);
         if (o.kind === 'tree' && seNow === 'autumn') leafFall(o);
-        if (glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) : workLit(o.bld && o.bld.key))) {
+        if (glowOn && o.kind === 'bld' && (o.hut ? (!o.owner || (A.npcs.find(n => n.id === o.owner) || {}).inside) && awake(cityBed(o.owner || o.x)) : workLit(o.bld && o.bld.key))) {
           gx.globalCompositeOperation = 'source-over'; gx.fillStyle = '#ffd26e';
           // у домиков горожан окна свои (как у домиков на улице долины), у больших зданий — свои
           const WIN = o.hut ? [[11, 42, 10, 8], [43, 42, 10, 8]] : [[19, 57, 12, 10], [65, 57, 12, 10]];
