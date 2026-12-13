@@ -96,7 +96,7 @@
   const WORKPLACE = { library: 'aidar', mine: 'erlan', workshop: 'asel', qalab: 'daniyar', office: 'aigerim', bakery: 'bake', review: 'aliya', cafe: 'dana', docker: 'ruslan', townhall: 'akim' };
   function workLit(key) {
     const w = WORKPLACE[key];
-    if (!w) return true; // твой дом и прочее — как раньше
+    if (!w) return false; // твой дом: раз ты на улице, внутри никого и свет выключен
     if (w === 'bake') { const v = CV.village.list.find(v => v.work === 'bake'), m = CV.state.minutes; return !!v && m >= v.wake && m < v.off; } // пекарня — по смене пекаря
     const m = CV.state.minutes;
     return m >= 7 * 60 && m < shiftEnd(jobFor(w)); // у каждого своя смена — окна гаснут по очереди
