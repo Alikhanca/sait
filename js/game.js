@@ -248,8 +248,10 @@
       if (s.pet) L.push(petTarget());
       return L;
     }
+    if (CV.yolka.winter()) CV.yolka.check(); // задания ёлок: заметить только что выполненные
     if (area) {
       const A = CV.areas.targets(area, pl);
+      if (area.id === 'city' && CV.yolka.winter()) A.push({ x: 36 * T, y: 23 * T + 16, r: 22, label: CV.yolka.ready('city') ? 'Ёлка · подарок!' : 'Ёлка', act: () => CV.yolka.open('city') }); // городская ёлка на месте фонтана
       if (s.pet) A.push(petTarget());
       benchTargets(A, area.objects);
       return A;
@@ -289,7 +291,7 @@
     L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
     if (s.pet) L.push(petTarget());
     L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
-    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.yolka.winter() ? (CV.yolka.ready() ? 'Ёлка · подарок!' : 'Ёлка') : 'Фонтан', act: fountain });
+    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.yolka.winter() ? (CV.yolka.ready('valley') ? 'Ёлка · подарок!' : 'Ёлка') : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
     L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: 'Сундук', act: shop });
     L.push({ x: W.terminal.x, y: W.terminal.y, r: 14, label: 'Код-сад', act: () => CV.codeGarden.open() });
@@ -530,7 +532,7 @@
   function board() { return CV.life.board(); }
   function fountain() {
     const s = CV.state;
-    if (CV.yolka.winter() && !(CV.fullstackOpen() && !s.demoDone)) return CV.yolka.open(); // зимой здесь ёлка с подарками
+    if (CV.yolka.winter() && !(CV.fullstackOpen() && !s.demoDone)) return CV.yolka.open('valley'); // зимой здесь ёлка с подарками
     if (s.demoDone) { ui.toast('Demo Day уже пройден! Можно дальше прокачивать навыки', P.yellowD); return; }
     if (!CV.fullstackOpen()) {
       const miss = [];
@@ -939,7 +941,6 @@
     skateD += d;
     if (skateD < 350) return;
     skateD = 0; s.skateDay = s.day; s.skates = (s.skates || 0) + 1;
-    CV.yolka.skated();
     s.energy = Math.min(100, s.energy + 10);
     ui.toast('Покатался на катке! +10 энергии', '#5ac8ff'); CV.sfx('ok');
     CV.hud.update(); CV.save();
@@ -2431,7 +2432,7 @@
     // подарки за зимние задания: сколько ждёт — столько коробок на снегу под ёлкой
     const GIFT = [[12, 62, '#e05a5a', P.yellow], [38, 62, '#5ac8ff', P.white], [21, 66, '#4caf50', '#e05a5a'], [31, 66, '#f2c94c', '#9b5de5']];
     const px = pen(X, Y);
-    GIFT.slice(0, CV.yolka.ready()).forEach(([gx0, gy0, c, rib], i) => {
+    GIFT.slice(0, CV.yolka.ready(area ? area.id : 'valley')).forEach(([gx0, gy0, c, rib], i) => {
       const hop = Math.floor(time * 2 + i) % 6 === 0 ? 1 : 0; // коробка иногда подпрыгивает, зовёт открыть
       px(gx0 - 1, gy0 - 1 - hop, 9, 8, P.ol); px(gx0, gy0 - hop, 7, 6, c); px(gx0 + 3, gy0 - hop, 1, 6, rib); px(gx0, gy0 + 2 - hop, 7, 1, rib);
       px(gx0 + 2, gy0 - 2 - hop, 1, 1, rib); px(gx0 + 4, gy0 - 2 - hop, 1, 1, rib);
