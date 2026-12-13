@@ -213,7 +213,6 @@
       <button class="btn px" data-a="pf">Портфолио</button>
       <button class="btn px" data-a="friends">Друзья</button>
       <button class="btn px" data-a="album">Фотоальбом</button>
-      <button class="btn px ${CV.game.canSleep() ? '' : 'dim'}" data-a="sleep">Лечь спать${CV.game.canSleep() ? '' : ' <small>с 21:00</small>'}</button>
       <button class="btn px" data-a="set">Настройки</button>
       <button class="btn px" data-a="menu">Выйти в меню</button>
       <p class="hint">Прогресс сохраняется автоматически</p>`);
@@ -227,7 +226,6 @@
       if (a === 'friends') { ui.close(m); CV.friends.list(); }
       if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
       if (a === 'plan') { ui.close(m); CV.course.plan(); }
-      if (a === 'sleep') { ui.close(m); CV.game.goSleep(); }
       if (a === 'set') ui.settings();
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
     });
