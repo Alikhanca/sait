@@ -677,8 +677,12 @@
       r(4, 13, 8, 6, p.shirt); r(4, 17, 8, 1, p.shirtD); r(4, 13, 1, 5, p.shirtL || p.shirt);
       const aL = step === 1 ? -1 : step === -1 ? 1 : 0;
       const sl = p.short ? 1 : 2, hand = p.mitts || P.skin; // короткий рукав летом, варежки зимой
-      r(2, 14 + aL, 2, sl, p.shirt); r(2, 14 + sl + aL, 2, 4 - sl, P.skin); r(2, 16 + aL, 2, 2, hand);
-      if (wave) { // рука поднята и машет
+      // зонт держат в ЛЕВОЙ руке: анфас она справа на экране, со спины — слева; рука согнута, кулак у подбородка, сбоку от головы
+      const umbR = p.umb && dir === 0, umbL = p.umb && dir === 3, fore = p.short ? P.skin : p.shirt;
+      if (umbL) { r(2, 13, 2, 2, p.shirt); r(1, 11, 2, 2, fore); r(0, 9, 2, 2, hand); }
+      else { r(2, 14 + aL, 2, sl, p.shirt); r(2, 14 + sl + aL, 2, 4 - sl, P.skin); r(2, 16 + aL, 2, 2, hand); }
+      if (umbR) { r(12, 13, 2, 2, p.shirt); r(13, 11, 2, 2, fore); r(14, 9, 2, 2, hand); }
+      else if (wave) { // рука поднята и машет
         r(12, 13, 3, 2, p.shirt); r(14, 10, 2, 3, p.shirt);
         if (wave === 1) { r(14, 7, 2, 3, P.skin); r(13, 7, 1, 1, P.skin); }
         else { r(15, 7, 2, 3, P.skin); r(17, 8, 1, 1, P.skin); }
@@ -712,7 +716,8 @@
       }
       r(5, 13, 6, 6, p.shirt); r(5, 17, 6, 1, p.shirtD);
       const ax = step === 1 ? 6 : step === -1 ? 8 : 7;
-      r(ax, 14, 2, p.short ? 1 : 2, p.shirtD); if (p.short) r(ax, 15, 2, 1, P.skin); r(ax, 16, 2, 2, p.mitts || P.skin);
+      if (p.umb) { r(2, 13, 4, 2, p.shirtD); if (p.short) r(2, 13, 2, 2, P.skin); r(0, 12, 2, 2, p.mitts || P.skin); } // рука вытянута вперёд, кулак перед подбородком
+      else { r(ax, 14, 2, p.short ? 1 : 2, p.shirtD); if (p.short) r(ax, 15, 2, 1, P.skin); r(ax, 16, 2, 2, p.mitts || P.skin); }
       r(3, 3, 10, 10, P.skin);
       r(3, 1, 11, 4, p.hair); r(8, 4, 6, p.long ? 10 : 6, p.hair); r(4, 1, 9, 1, p.hairL || p.hair);
       r(3, 5, 2, 1, p.hair);

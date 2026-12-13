@@ -1237,8 +1237,11 @@
     if (!(pl.gateT > time)) { pl.gateT = time + 3; ui.toast('На лёд — только в коньках. Переобуйся на лавочке у катка', '#5ac8ff'); }
     return true;
   }
-  function drawChar(frames, x, y, dir, moving, anim, yo) {
+  // поза с зонтом: левая рука поднята и держит ручку (кадры строятся один раз на персонажа и сезон)
+  const umbFrames = fr => fr._umb || (fr._umb = CV.makeCharacter(Object.assign({}, fr.pal, { umb: true })));
+  function drawChar(frames, x, y, dir, moving, anim, yo, umb) {
     frames = dress(frames);
+    if (umb && frames.pal) frames = umbFrames(frames);
     const f = moving ? [1, 0, 2, 0][Math.floor(anim) % 4] : 0, img = frames[dir][f];
     yo = Math.round(yo || 0);
     shadow(x - cam.x, y - cam.y, yo < 0 ? 6 + yo / 3 : 6);
@@ -1288,9 +1291,10 @@
     if (a && a.k === 'water' && pl.dir === 3) drawActTool(a, p);
     const stick = !a && area && area.rink && CV.frozen() && CV.rink.inside(area.rink, pl.x, pl.y); // на хоккейной площадке у героя клюшка
     if (stick && dir === 3) drawStick(pl.x, pl.y + yo, 3);
-    drawChar(heroFrames(), pl.x, pl.y, dir, pl.moving, pl.anim, yo);
+    const umbMe = !a && !pl.swing && yo === 0 && !stick && rainHere();
+    drawChar(heroFrames(), pl.x, pl.y, dir, pl.moving, pl.anim, yo, umbMe);
     if (stick && dir !== 3) drawStick(pl.x, pl.y + Math.min(0, yo), dir);
-    if (!a && !pl.swing && yo === 0 && !stick) umbrella({ id: 'me', x: pl.x, y: pl.y, moving: pl.moving, dir, anim: pl.anim });
+    if (umbMe) umbrella({ id: 'me', x: pl.x, y: pl.y, dir });
     if (a && !(a.k === 'water' && pl.dir === 3)) drawActTool(a, p, yo);
     if (pl.swing > 0) drawSwing();
     if (dz) dizzyStars(pl.x - cam.x, pl.y - 30 - cam.y);
@@ -1435,7 +1439,7 @@
       else if (o.npc) {
         const n = o.npc;
         lx.globalAlpha = n.vis == null ? 1 : n.vis;
-        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
+        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim, 0, rainHere());
         if (!n.moving && !n.busy) drawMentorJob(n);
         umbrella(n);
         const need = n.id === 'aidar' ? (!s.talked.aidar || (CV.fullstackOpen() && !s.demoDone)) : (s.talked.aidar && !s.talked[n.id]);
@@ -1754,7 +1758,7 @@
       else if (o.anpc) {
         const n = o.anpc;
         lx.globalAlpha = n.vis == null ? 1 : n.vis;
-        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim);
+        drawChar(CV.chars[n.id], n.x, n.y, n.dir, n.moving, n.anim, 0, rainHere());
         if (!n.moving && !n.busy) drawMentorJob(n);
         umbrella(n);
         if (CV.course.wants(n.id)) courseMark(n);
@@ -1763,7 +1767,7 @@
       else if (o.walker) {
         const w = o.walker, hk = rinkOn && (w.side !== undefined || w.goalie !== undefined); // хоккеисты: шлем и клюшка
         if (hk && w.dir === 3) drawStick(w.x, w.y, 3);
-        drawChar(CV.chars[hk && CV.chars[w.id + '_hk'] ? w.id + '_hk' : w.id], w.x, w.y, w.dir, w.moving, w.anim);
+        drawChar(CV.chars[hk && CV.chars[w.id + '_hk'] ? w.id + '_hk' : w.id], w.x, w.y, w.dir, w.moving, w.anim, 0, !hk && rainHere());
         if (hk && w.dir !== 3) drawStick(w.x, w.y, w.dir);
         umbrella(w);
       }
@@ -2056,22 +2060,20 @@
     const bob = v.moving ? Math.floor(v.anim) % 2 : v.act === 'dump' ? Math.floor(time * 10) % 2 : 0;
     lx.drawImage(img, Math.round(v.x + ox - 13 - cam.x), Math.round(v.y + oy - 18 - bob - cam.y));
   }
-  /* ---------- зонт в дождь: у каждого своего цвета, держат в левой руке ---------- */
+  /* ---------- зонт в дождь: у каждого своего цвета, держат в левой (поднятой) руке ---------- */
   const rainHere = () => CV.life.rain() && !cave && !home && (!area || area.id === 'city');
   function umbrella(o) {
     if (!rainHere()) return;
     let h = 0; for (const ch of String(o.id || 'me')) h = (h * 31 + ch.charCodeAt(0)) % 997;
     const C = [['#e05a5a', '#a83a3a'], ['#4a7fd0', '#355fa8'], ['#f2c94c', '#c99a1a'], ['#2fa89a', '#1f7f74'], ['#c0478a', '#8f2f66'], ['#7a5ad6', '#5a3fb0']][h % 6];
-    // ручка идёт в кулак: анфас и со спины — левая рука сбоку, в профиль — рука у середины тела
-    const fr = o.moving ? [1, 0, 2, 0][Math.floor(o.anim || 0) % 4] : 0, st = fr === 1 ? 1 : fr === 2 ? -1 : 0;
-    const d = o.dir == null ? 0 : o.dir, side = d === 1 || d === 2;
-    const hx = side ? (d === 1 ? -st : st) - 1 : -6, hy = side ? -8 : -8 - st; // левый верх кулака
-    const X = Math.round(o.x - cam.x), Y = Math.round(o.y - cam.y);
+    // ручка выходит из кулака левой руки (поза с зонтом в спрайте): анфас — справа от головы, со спины и в профиль влево — слева
+    const d = o.dir == null ? 0 : o.dir, right = d === 0 || d === 2;
+    const hx = right ? 7 : -8, fy = d === 1 || d === 2 ? -12 : -15;      // столбец ручки и верх кулака
+    const X = Math.round(o.x - cam.x) + (right ? 3 : -2), Y = Math.round(o.y - cam.y); // купол сдвинут к руке
     const px = (x, y, w, hh, c) => { lx.fillStyle = c; lx.fillRect(X + x, Y + y, w, hh); };
-    const top = -31;
-    if (side) { px(hx, top, 1, 7, P.ol); px(hx, -12, 1, hy + 12, P.ol); }   // в профиль ручка уходит за голову и выходит у шеи
-    else px(hx, top, 1, hy - top, P.ol);                                    // ручка от купола (край — строка -32) до кулака
-    px(hx, hy + 2, 1, 1, P.ol); px(hx + 1, hy + 3, 1, 1, P.ol);             // кулак (2×2 в спрайте) сжимает ручку, снизу торчит крючок
+    const hX = hx - (right ? 3 : -2);
+    px(hX, -31, 1, fy + 31, P.ol);                                          // ручка от купола (край — строка -32) до кулака
+    px(hX, fy + 2, 1, 1, P.ol);                                             // кончик ручки под кулаком
     px(-7, -37, 12, 1, P.ol); px(-10, -36, 18, 1, P.ol); px(-11, -35, 20, 4, P.ol); // купол: контур
     px(-6, -36, 8, 1, C[0]); px(-9, -35, 16, 1, C[0]); px(-10, -34, 18, 2, C[0]);
     for (let i = 0; i < 5; i++) px(-10 + i * 4, -32, 2, 1, C[1]);        // зубчики по краю
@@ -2079,7 +2081,7 @@
   }
   function drawVillager(v) {
     if (v.cart) drawCart(v, false);
-    drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim);
+    drawChar(CV.chars[v.id], v.x, v.y, v.dir, v.moving, v.anim, 0, rainHere());
     umbrella(v);
     if (v.cart) drawCart(v, true);
     if (v.moving) return;
