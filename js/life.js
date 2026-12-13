@@ -14,26 +14,30 @@
 
   /* =====================================================================
      Погода. Утром решается, будет ли сегодня дождь, и если да — в какие часы:
-     с утра до обеда, короткий ливень после обеда, вечерний дождь или (весной и осенью) на весь день.
+     с утра до обеда, короткий ливень после обеда, вечерний или ночной дождь, а весной и осенью иногда весь день.
      Лето в основном ясное: дождь или гроза примерно раз в неделю и не два дня подряд.
      Весной и осенью дождь чаще, но не больше двух дней подряд. Гроза — летом и в конце весны, обычно днём.
      Забросил сад на пару дней — дождь вероятнее; много сделал вчера — с утра радуга.
      ===================================================================== */
   const WET = { spring: 0.3, summer: 0.16, autumn: 0.35 };
   const rnd = (d, k) => { const x = (Math.sin(d * 12.9898 + k * 78.233) * 43758.5453) % 1; return x < 0 ? x + 1 : x; };
-  const fmt = m => { m = Math.min(m, 24 * 60 - 1); return Math.floor(m / 60) + ':' + String(Math.floor(m % 60)).padStart(2, '0'); };
+  const NIGHT_END = 26 * 60; // до 2:00 ночи — дальше герой всё равно спит
+  const fmt = m => Math.floor(m / 60) % 24 + ':' + String(Math.floor(m % 60)).padStart(2, '0');
+  const span = (from, to) => 'с ' + fmt(from) + (to >= NIGHT_END ? ' и до утра' : ' до ' + fmt(to));
   // окно дождя по случайным числам R(): возвращает [начало, конец] в минутах
   function rainWindow(se, w, R) {
     const at = (a, b) => Math.round((a + R() * (b - a)) / 10) * 10; // с шагом 10 минут
-    if (w === 'storm') { // гроза — днём или вечером, 1–2.5 часа
-      const from = R() < 0.7 ? at(13 * 60, 17 * 60) : at(18 * 60, 20 * 60);
+    if (w === 'storm') { // гроза — чаще днём, иногда вечером или ночью, 1–2.5 часа
+      const k = R(), from = k < 0.6 ? at(13 * 60, 17 * 60) : k < 0.8 ? at(18 * 60, 20 * 60) : at(21.5 * 60, 23.5 * 60);
       return [from, from + at(60, 150)];
     }
-    const k = R(), allDay = se === 'summer' ? 0 : 0.2;
-    if (k < allDay) return [6 * 60, 24 * 60];                                     // весь день
-    if (k < allDay + 0.4) { const from = at(6 * 60, 8 * 60); return [from, at(11 * 60, 13.5 * 60)]; } // с утра до обеда
-    if (k < allDay + 0.7) { const from = at(12 * 60, 15 * 60); return [from, from + at(90, 180)]; } // после обеда
-    const from = at(16.5 * 60, 19 * 60); return [from, 24 * 60];                  // вечером и до ночи
+    const k = R(), allDay = se === 'summer' ? 0 : 0.15;
+    if (k < allDay) return [6 * 60, NIGHT_END];                                                      // весь день и ночь
+    if (k < allDay + 0.3) return [at(6 * 60, 8 * 60), at(11 * 60, 13.5 * 60)];                       // с утра до обеда
+    if (k < allDay + 0.55) { const from = at(12 * 60, 15 * 60); return [from, from + at(90, 180)]; } // после обеда
+    if (k < allDay + 0.7) return [at(16.5 * 60, 19 * 60), NIGHT_END];                               // с вечера до утра
+    const from = at(20.5 * 60, 23.5 * 60);                                                           // ночной дождь
+    return [from, R() < 0.5 ? NIGHT_END : Math.min(NIGHT_END, from + at(90, 180))];
   }
   function morning() {
     const s = CV.state, se = CV.season().id, R = Math.random;
@@ -53,8 +57,7 @@
     if (w === 'rain' || w === 'storm') {
       [s.weather.from, s.weather.to] = rainWindow(se, w, R);
       const wd = s.weather, what = w === 'storm' ? 'гроза' : 'дождь';
-      const when = wd.to >= 24 * 60 ? 'с ' + fmt(wd.from) + ' и до ночи' : 'с ' + fmt(wd.from) + ' до ' + fmt(wd.to);
-      setTimeout(() => ui.toast('Прогноз на сегодня: ' + what + ' ' + when + (neglect ? '. Долина скучает по тебе' : ''), P.water), 3200);
+      setTimeout(() => ui.toast('Прогноз на сегодня: ' + what + ' ' + span(wd.from, wd.to) + (neglect ? '. Долина скучает по тебе' : ''), P.water), 3200);
     } else if (w === 'rainbow') {
       setTimeout(() => { ui.toast('Вчера ты здорово поработал — над долиной радуга! +20 очков', P.yellowD); CV.reward({ stars: 20 }); s.today = 0; }, 3200);
     }
@@ -85,7 +88,7 @@
     if (!wetDay()) return false;
     const t = CV.state.weather; return t.to < 19 * 60 && m >= t.to && m < t.to + 60 && m >= 8 * 60;
   };
-  const forecast = () => { const t = today(); if (!t || !wetDay()) return ''; return (t.w === 'storm' ? 'гроза' : 'дождь') + (t.to >= 24 * 60 ? ' с ' + fmt(t.from) + ' и до ночи' : ' с ' + fmt(t.from) + ' до ' + fmt(t.to)); };
+  const forecast = () => { const t = today(); if (!t || !wetDay()) return ''; return (t.w === 'storm' ? 'гроза' : 'дождь') + ' ' + span(t.from, t.to); };
   // смена погоды в течение дня: пошёл дождь — грядки поливаются сами; закончился — сообщаем
   let wasRaining = null;
   function weatherTick() {
@@ -243,7 +246,7 @@
     x.fillStyle = '#fbe7b5'; x.fillRect(0, h, w, strip);
     x.fillStyle = '#2b1a10'; x.fillRect(0, h, w, 3);
     x.font = '12px "Press Start 2P", monospace'; x.textBaseline = 'middle';
-    const hh = String(Math.floor(s.minutes / 60)).padStart(2, '0') + ':' + String(Math.floor(s.minutes % 60)).padStart(2, '0');
+    const hh = String(Math.floor(s.minutes / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(s.minutes % 60)).padStart(2, '0');
     const hol = CV.holiday && CV.holiday(), fr = nearFriend();
     const left = s.name + (fr ? ' и ' + fr.name.split(' ').pop() : '') + ' · ' + place() + (hol ? ' · ' + hol.name : '');
     const right = 'День ' + s.day + ' · ' + CV.season().n + ' · ' + hh;

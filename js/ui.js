@@ -101,7 +101,7 @@
       chip.style.background = se.c;
       chip.innerHTML = `${se.n}<small>${left === 1 ? 'посл. день' : 'ещё ' + left + ' дн.'}</small>`;
       chip.title = se.n + ': ' + (left === 1 ? 'последний день сезона' : 'до конца сезона ' + left + ' дн.');
-      const hh = Math.floor(s.minutes / 60), mm = Math.floor(s.minutes % 60 / 10) * 10;
+      const hh = Math.floor(s.minutes / 60) % 24, mm = Math.floor(s.minutes % 60 / 10) * 10;
       $('#h-clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
       const e = $('#h-energy');
       e.style.width = s.energy + '%';

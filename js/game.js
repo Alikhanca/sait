@@ -675,12 +675,12 @@
     pl.x = 50; pl.y = 92; pl.dir = 0; pl.moving = false; pl.anim = 0;
     placePet();
   }
-  // спать можно только вечером: с 21:00, а в 22:00 герой засыпает сам
-  const SLEEP_FROM = 21 * 60;
+  // спать можно только вечером: с 21:00. В 22:00 пора домой, а в 2:00 ночи герой засыпает прямо там, где стоит
+  const SLEEP_FROM = 21 * 60, FAINT_AT = 26 * 60; // минуты после полуночи идут дальше: 24:00 = 0:00, 26:00 = 2:00
   const canSleep = () => CV.state.minutes >= SLEEP_FROM;
   function tooEarly() {
     const m = CV.state.minutes, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(Math.floor(m % 60 / 10) * 10).padStart(2, '0');
-    ui.toast(`Ещё рано спать: сейчас ${hh}:${mm}. Лечь можно с 21:00, а в 22:00 сон сморит сам`, '#5a6ad0');
+    ui.toast(`Ещё рано спать: сейчас ${hh}:${mm}. Лечь можно с 21:00. Вернись домой до 2:00 ночи, иначе уснёшь где придётся`, '#5a6ad0');
     CV.sfx('bad');
   }
   // уложить спать из любого места: герой сначала идёт домой (короткая пауза), потом спит у себя
@@ -704,12 +704,17 @@
     fade = 0.001;
     CV.sfx('sleep');
     const scr = $('#sleep');
-    scr.querySelector('b').textContent = forced ? 'Уже поздно — пора домой, спать…' : 'Спокойной ночи…';
+    scr.querySelector('b').textContent = forced ? 'Глаза слипаются… ты уснул прямо там, где стоял' : 'Спокойной ночи…';
+    const late = s.minutes >= 24 * 60; // лёг после полуночи — выспался хуже
     scr.classList.remove('hidden');
     requestAnimationFrame(() => scr.classList.add('on'));
     setTimeout(() => {
       putHome(); // где бы ни уснул — просыпаешься дома
-      s.day++; s.minutes = 7 * 60; s.energy = 100;
+      s.day++; s.minutes = 7 * 60; s.energy = forced ? 50 : late ? 80 : 100;
+      setTimeout(() => {
+        if (forced) ui.toast('Ты уснул не дома, и соседи довели тебя до кровати. Не выспался: энергия 50', '#c24470');
+        else if (late) ui.toast('Лёг после полуночи — не выспался: энергия 80. Ложись до 0:00', '#5a6ad0');
+      }, 4200);
       if (s.onSkates && !CV.frozen()) s.onSkates = false; // зима кончилась — коньки на полку
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
       s.plots.forEach(p => { p.wet = false; });
@@ -1158,7 +1163,10 @@
       if (s.minutes >= 20 * 60 && s.minutes < 21.9 * 60 && !CV.life.rain() && s.starCall !== s.day && !cave && !home && s.talked.timur) {
         s.starCall = s.day; ui.toast('Ясное небо! Капитан Тимур зовёт на причал посмотреть на звёзды', '#5f8ad6');
       }
-      if (s.minutes >= 22 * 60) { s.minutes = 22 * 60; sleep(true); }
+      // сон сам не наступает: в 22:00 напоминание идти домой, в полночь — последнее, в 2:00 герой засыпает где стоит
+      if (s.minutes >= 22 * 60 && s.bedCall !== s.day) { s.bedCall = s.day; ui.toast(home ? '22:00 — пора спать. Ляг в кровать (E)' : '22:00 — пора спать! Иди домой и ляг в кровать', '#5a6ad0'); }
+      if (s.minutes >= 24 * 60 && s.bedCall2 !== s.day) { s.bedCall2 = s.day; ui.toast('Полночь! Ложись скорее: если не дойдёшь до кровати к 2:00, уснёшь прямо там, где стоишь', '#c24470'); }
+      if (s.minutes >= FAINT_AT) { s.minutes = FAINT_AT; sleep(true); }
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
       if (saveT > 8) { saveT = 0; s.player = savePos(); CV.save(); }
@@ -2382,8 +2390,16 @@
     const sky = m < 7.5 ? '#f6a76a' : m < 16.5 ? '#92d4f5' : m < 18.5 ? '#f6a76a' : m < 19.5 ? '#6f6fb8' : '#18224c';
     for (const [wx, wy, ww, wh] of [[52, 8, 12, 9], [66, 8, 12, 9], [52, 19, 12, 9], [66, 19, 12, 9]]) {
       lx.fillStyle = sky; lx.fillRect(wx - cam.x, wy - cam.y, ww, wh);
-      if (m >= 19.5) { lx.fillStyle = '#fff'; lx.fillRect(wx + 3 - cam.x, wy + 2 - cam.y, 1, 1); lx.fillRect(wx + 8 - cam.x, wy + 5 - cam.y, 1, 1); }
+      if (m >= 19.5 && !CV.life.rain()) { lx.fillStyle = '#fff'; lx.fillRect(wx + 3 - cam.x, wy + 2 - cam.y, 1, 1); lx.fillRect(wx + 8 - cam.x, wy + 5 - cam.y, 1, 1); }
       else if (m < 16.5 && m >= 7.5) { lx.fillStyle = '#c9ecff'; lx.fillRect(wx + 1 - cam.x, wy + 1 - cam.y, 3, 1); }
+      if (CV.life.rain()) { // за окном дождь: капли бегут по стеклу, в грозу стекло вспыхивает
+        if (CV.life.storm() && (time % 9) < 0.12) { lx.fillStyle = 'rgba(235,240,255,.8)'; lx.fillRect(wx - cam.x, wy - cam.y, ww, wh); }
+        lx.fillStyle = m >= 19.5 || m < 7.5 ? 'rgba(170,190,230,.8)' : 'rgba(90,120,170,.7)';
+        for (let i = 0; i < 4; i++) {
+          const dx = (i * 5 + wx) % (ww - 1), dy = Math.floor((time * 14 + i * 3.7 + wx * 0.3) % (wh + 2)) - 2;
+          if (dy >= 0 && dy < wh - 1) lx.fillRect(wx + dx - cam.x, wy + dy - cam.y, 1, 2);
+        }
+      }
     }
     // кубки на полке — по числу значков
     const n = CV.ACH.filter(a => (s.ach || {})[a.id]).length;
