@@ -2437,6 +2437,7 @@
     winter: [['#e05a5a', P.yellow], ['#5ac8ff', P.white], ['#4caf50', '#e05a5a'], ['#f2c94c', '#9b5de5']],
     spring: [['#ff8fb1', P.white], ['#7dd87a', '#f2c94c'], ['#c8b6ff', P.white], ['#f9cfe0', '#4caf50']],
     summer: [['#f2c94c', '#e05a5a'], ['#5ac8ff', '#f2c94c'], ['#ff8a3a', P.white], ['#4ef07a', '#5ac8ff']],
+    autumn: [['#d9622b', '#f2c94c'], ['#a8432a', P.white], ['#e0a030', '#7a3b1e'], ['#8a5a2b', '#e05a5a']],
   };
   function giftBoxes(X, Y, spots, se) {
     const px = pen(X, Y), n = CV.seasonTasks.ready(area ? area.id : 'valley');
@@ -2446,8 +2447,8 @@
       px(gx0 + 2, gy0 - 2 - hop, 1, 1, rib); px(gx0 + 4, gy0 - 2 - hop, 1, 1, rib);
     });
   }
-  // весной и летом подарки стоят у чаши фонтана
-  function fountainGifts(o, se) { if (se === 'spring' || se === 'summer') giftBoxes(Math.round(o.x - cam.x), Math.round(o.y - cam.y), [[5, 45], [46, 45], [15, 49], [36, 49]], se); }
+  // весной, летом и осенью подарки стоят у чаши фонтана
+  function fountainGifts(o, se) { if (se !== 'winter') giftBoxes(Math.round(o.x - cam.x), Math.round(o.y - cam.y), [[5, 45], [46, 45], [15, 49], [36, 49]], se); }
   function drawSpray(o) {
     const cx = o.x + 29 - cam.x, cy = o.y + 19 - cam.y;
     lx.fillStyle = P.waterL;

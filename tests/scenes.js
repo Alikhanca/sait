@@ -16,6 +16,7 @@ const SCENES = [
   ['06_winter_night', { day: 23, t: 20.5, at: 'fountain' }],
   ['06c_winter_yolka_gifts', { day: 23, t: 17, at: 'yolka', gifts: true }],
   ['06d_spring_fountain_gifts', { day: 3, t: 12, at: 'yolka', gifts: true }],
+  ['06f_autumn_fountain_gifts', { day: 17, t: 12, at: 'yolka', gifts: true }],
   ['06e_summer_city_fountain_gifts', { day: 10, t: 12, go: 'city', at: [576, 404], gifts: true }],
   ['06b_home_outside_night', { day: 5, t: 21, at: 'home' }],
   ['07_city_day', { day: 3, t: 13, go: 'city' }],

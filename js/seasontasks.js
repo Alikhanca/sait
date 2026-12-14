@@ -1,5 +1,5 @@
 /* CapEdu Valley — сезонные задания с подарками у фонтанов в долине и в городе.
-   Зимой фонтаны превращаются в ёлки, весной и летом задания ждут у самих фонтанов.
+   Зимой фонтаны превращаются в ёлки, весной, летом и осенью задания ждут у самих фонтанов.
    У каждого места по три задания: за каждое — подарок, за все три — главный подарок.
    Каждый сезон задания и подарки новые: они берутся из списков ниже и меняются от года к году. */
 (function () {
@@ -91,17 +91,46 @@
         { id: 'greetC5', t: 'Поздравь с летом пятерых горожан и гостей города', greet: 'city', need: 5, w: 3 },
       ],
     },
+    autumn: {
+      valley: [
+        { id: 'harvest', t: 'Осенний урожай: собери 3 урожая в саду', c: 'harvested', need: 3, w: 2 },
+        { id: 'greetV', t: 'Поздравь с Днём знаний трёх жителей или менторов долины: просто поговори с ними', greet: 'valley', need: 3, w: 1 },
+        { id: 'xpCs', t: 'Снова за учёбу: получи 25 опыта CS50 (библиотека, Код-сад)', xp: 'cs50', need: 25, w: 2 },
+        { id: 'pet', t: 'Погладь Байта: он гоняется за листьями', c: 'petCount', need: 1, w: 1 },
+        { id: 'hoop', t: 'Забрось мяч в кольцо на «Медеу», пока тепло', c: 'hoops', need: 1, w: 2 },
+        { id: 'eat', t: 'Попробуй алматинские яблоки и выпечку: дважды поешь', c: 'ate', need: 2, w: 1 },
+        { id: 'daily', t: 'Выполни поручение дня', c: 'dailyDone', need: 1, w: 2 },
+        { id: 'harvest5', t: 'Большой урожай: собери 5 урожаев', c: 'harvested', need: 5, w: 3 },
+        { id: 'xpMob', t: 'Получи 20 опыта Mobile (мастерская)', xp: 'mobile', need: 20, w: 2 },
+        { id: 'coins80', t: 'Заработай 80 монет', coins: 80, need: 80, w: 2 },
+        { id: 'greetV5', t: 'Поздравь с Днём знаний пятерых соседей и менторов долины', greet: 'valley', need: 5, w: 3 },
+      ],
+      city: [
+        { id: 'goal', t: 'Забей гол на городском стадионе', c: 'goals', need: 1, w: 2 },
+        { id: 'greetC', t: 'Поздравь с Днём знаний трёх горожан: просто поговори с ними', greet: 'city', need: 3, w: 1 },
+        { id: 'xpBack', t: 'Получи 20 опыта Backend (серверная, Docker-склад)', xp: 'backend', need: 20, w: 2 },
+        { id: 'eat', t: 'Согрейся в городе: дважды съешь или выпей что-нибудь', c: 'ate', need: 2, w: 1 },
+        { id: 'stars100', t: 'Набери 100 очков за задания', stars: 100, need: 100, w: 2 },
+        { id: 'xpFull', t: 'Получи 20 опыта Fullstack (ревью кода, Docker-склад)', xp: 'fullstack', need: 20, w: 3 },
+        { id: 'goal2', t: 'Забей гол в два разных дня', c: 'goals', need: 2, w: 3 },
+        { id: 'coins120', t: 'Заработай 120 монет', coins: 120, need: 120, w: 3 },
+        { id: 'daily', t: 'Выполни поручение дня', c: 'dailyDone', need: 1, w: 2 },
+        { id: 'greetC5', t: 'Поздравь с Днём знаний пятерых горожан и гостей города', greet: 'city', need: 5, w: 3 },
+      ],
+    },
   };
   // название окна, подпись над местом, слово для подсказок
   const SE = {
     winter: { name: { valley: 'Ёлка на площади долины', city: 'Городская ёлка' }, label: 'Ёлка', under: { valley: 'Под ёлкой в долине', city: 'Под городской ёлкой' }, word: 'зимы', next: 'Следующей зимой' },
     spring: { name: { valley: 'Весенний фонтан долины', city: 'Весенний фонтан в городе' }, label: 'Фонтан', under: { valley: 'У фонтана в долине', city: 'У фонтана в городе' }, word: 'весны', next: 'Следующей весной' },
     summer: { name: { valley: 'Летний фонтан долины', city: 'Летний фонтан в городе' }, label: 'Фонтан', under: { valley: 'У фонтана в долине', city: 'У фонтана в городе' }, word: 'лета', next: 'Следующим летом' },
+    autumn: { name: { valley: 'Осенний фонтан долины', city: 'Осенний фонтан в городе' }, label: 'Фонтан', under: { valley: 'У фонтана в долине', city: 'У фонтана в городе' }, word: 'осени', next: 'Следующей осенью' },
   };
   const ITEMS = {
     winter: ['coffee', 'baursak', 'apple', 'samsa', 'nan', 'iron', 'silver', 'coffee', 'gold', 'baursak'],
     spring: ['seed', 'baursak', 'apple', 'nan', 'seed', 'copper', 'samsa', 'silver', 'apple'],
     summer: ['apple', 'samsa', 'coffee', 'seed', 'iron', 'nan', 'silver', 'apple', 'gold'],
+    autumn: ['apple', 'apple', 'nan', 'coffee', 'seed', 'copper', 'baursak', 'silver', 'samsa', 'iron'],
   };
   const MAIN = {
     winter: [
@@ -123,9 +152,15 @@
       { stars: 140, coins: 70, item: 'gem' },
       { stars: 100, coins: 100, item: 'diamond' },
     ],
+    autumn: [
+      { stars: 110, coins: 90, item: 'rareseed' },
+      { coins: 140, stars: 70, item: 'gold' },
+      { stars: 140, coins: 60, item: 'gem' },
+      { stars: 120, coins: 100, item: 'diamond' },
+    ],
   };
   const TREES = ['valley', 'city'];
-  const SALT = { winter: 0, spring: 1, summer: 2 }; // у зимы 0: её задания остались такими же, как у прежних ёлок
+  const SALT = { winter: 0, spring: 1, summer: 2, autumn: 3 }; // у зимы 0: её задания остались такими же, как у прежних ёлок
 
   const season = () => CV.state ? CV.season().id : null;
   const active = () => !!SE[season()];
