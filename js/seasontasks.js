@@ -215,6 +215,7 @@
         for (const t of current(tr)) if (t.c) base[t.c] = s[t.c] || 0;
         s.seasonal.trees[tr] = { prog: {}, base, met: [], opened: {}, seen: {} };
       }
+      log();
       const se = SE[season()]; // в первый день игры подсказок и так много — объявление со второго дня
       if (s.day > 1) setTimeout(() => ui.toast(`Новые задания ${se.word}! ${se.label === 'Ёлка' ? 'Ёлки' : 'Фонтаны'} в долине и в городе ждут, под ними подарки`, '#2f8a4f'), 5200);
     }
@@ -235,7 +236,7 @@
     let n = 0;
     for (const t of current(tr)) {
       if (!done(tr, t)) continue;
-      if (!T.seen[t.id]) { T.seen[t.id] = true; setTimeout(() => { ui.toast(`Сезонное задание выполнено! ${SE[season()].under[tr]} тебя ждёт подарок`, '#2f8a4f'); CV.sfx('ok'); }, 700); }
+      if (!T.seen[t.id]) { T.seen[t.id] = true; log(); setTimeout(() => { ui.toast(`Сезонное задание выполнено! ${SE[season()].under[tr]} тебя ждёт подарок`, '#2f8a4f'); CV.sfx('ok'); }, 700); }
       if (!T.opened[t.id]) n++;
     }
     if (allDone(tr) && !T.opened.main) n++;
@@ -307,6 +308,7 @@
       let r = give(id === 'main' ? mainGift(se, tr, y) : gift(se, tr, y, i, list[i]));
       if (id === 'main') r = [r, CV.clothes.seasonGift(se)].filter(Boolean).join(' · '); // и сезонная вещь в шкаф
       T.opened[id] = r;
+      log(); CV.checkAch();
       CV.sfx('coin'); CV.game.cheer(); CV.save();
       ui.close(m);
       ui.toast((id === 'main' ? 'Главный подарок! ' : 'Подарок: ') + r, '#2f8a4f');
@@ -314,5 +316,47 @@
     });
   }
 
-  CV.seasonTasks = { POOL, tasks, current, active, ready, label, open, check };
+  /* ---------- альбом сезонов: летопись каждого сезона — сколько заданий сделано и открыт ли главный подарок ---------- */
+  function log() {
+    const s = CV.state, q = qtr();
+    s.seasonLog = s.seasonLog || {};
+    const e = { se: season(), y: year() };
+    for (const tr of TREES) {
+      const T = s.seasonal.trees[tr]; if (!T) continue;
+      e[tr] = [current(tr).filter(t => done(tr, t)).length, !!T.opened.main];
+    }
+    s.seasonLog[q] = e;
+  }
+  const NAMES = { winter: 'Зима', spring: 'Весна', summer: 'Лето', autumn: 'Осень' };
+  const ORDER = ['spring', 'summer', 'autumn', 'winter'];
+  function album() {
+    const s = CV.state;
+    if (active()) st();
+    const L = s.seasonLog || {}, nowQ = qtr(), years = Math.floor(nowQ / 4) + 1;
+    let html = '';
+    for (let y = years - 1; y >= 0; y--) {
+      html += `<h4 class="px">Год ${y + 1}</h4><div class="salbum-row">`;
+      for (let i = 0; i < 4; i++) {
+        const q = y * 4 + i, e = L[q], se = ORDER[i];
+        if (q > nowQ) { html += `<div class="salbum-card ${se} future"><b class="px">${NAMES[se]}</b><span>впереди</span></div>`; continue; }
+        if (!e) { html += `<div class="salbum-card ${se} empty"><b class="px">${NAMES[se]}</b><span>нет записей</span></div>`; continue; }
+        const line = (tr, n) => { const v = e[tr] || [0, false]; return `<span>${n}: ${v[0]}/3 ${v[1] ? '🎁' : ''}</span>`; };
+        const star = e.valley && e.city && e.valley[1] && e.city[1];
+        html += `<div class="salbum-card ${se} ${q === nowQ ? 'now' : ''}"><b class="px">${NAMES[se]}${star ? ' ★' : ''}</b>${line('valley', 'Долина')}${line('city', 'Город')}${q === nowQ ? '<i>идёт сейчас</i>' : ''}</div>`;
+      }
+      html += '</div>';
+    }
+    const m = ui.open('ask salbum', `<h3 class="px">Альбом сезонов</h3>
+      <p class="hint">Каждый сезон у фонтанов (зимой у ёлок) по три задания. 🎁 — открыт главный подарок, ★ — главные подарки и в долине, и в городе.</p>
+      ${html}<div class="row2"><button class="btn px" data-x>Закрыть</button></div>`);
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+  }
+  // значки за сезоны
+  const mains = s => Object.values(s.seasonLog || {}).filter(e => (e.valley && e.valley[1]) || (e.city && e.city[1]));
+  CV.ACH.push(
+    { id: 'seasonStar', icon: 'chest', n: 'Сезон на отлично', d: 'За один сезон открой главные подарки и в долине, и в городе', t: s => Object.values(s.seasonLog || {}).some(e => e.valley && e.city && e.valley[1] && e.city[1]) },
+    { id: 'seasons4', icon: 'gem', n: 'Все времена года', d: 'Открой главный подарок у фонтана или ёлки весной, летом, осенью и зимой', t: s => new Set(mains(s).map(e => e.se)).size >= 4 },
+  );
+
+  CV.seasonTasks = { POOL, tasks, current, active, ready, label, open, check, album };
 })();

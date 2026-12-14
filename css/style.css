@@ -921,3 +921,15 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .closet-season { display: flex; gap: 8px; align-items: center; justify-content: flex-start; text-align: left; font-size: 13px; margin-top: 8px; cursor: pointer; }
 .ask .closet-season input { width: 20px; height: 20px; flex: none; padding: 0; margin: 0; }
 @media (max-width: 480px) { .closet-wrap { flex-direction: column; align-items: center; } .closet-hero { width: 60px; height: 87px; } }
+/* альбом сезонов */
+.ask.salbum { width: min(560px, 96vw); max-height: 92vh; overflow: auto; }
+.ask.salbum h4 { margin: 12px 0 6px; font-size: 11px; }
+.salbum-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.salbum-card { border: 3px solid #2b1a10; border-radius: 4px; padding: 6px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-height: 70px; }
+.salbum-card b { font-size: 9px; margin-bottom: 4px; }
+.salbum-card i { font-size: 10px; color: #6a5a4a; }
+.salbum-card.spring { background: #fde3ee; } .salbum-card.summer { background: #fff2c2; }
+.salbum-card.autumn { background: #f8d9bf; } .salbum-card.winter { background: #e2eefa; }
+.salbum-card.future, .salbum-card.empty { opacity: .5; }
+.salbum-card.now { outline: 3px solid #f08a3a; }
+@media (max-width: 480px) { .salbum-row { grid-template-columns: repeat(2, 1fr); } }
