@@ -249,14 +249,14 @@
       L.push({ x: R.closet.x, y: R.closet.y, r: 16, label: 'Шкаф: одежда', act: () => CV.clothes.open() });
       CV.furniture.targets(L);
       L.push({ x: R.board.x, y: R.board.y, r: 16, label: CV.todo.ready() ? 'Доска дел · награда!' : 'Доска дел', act: () => CV.todo.open() });
-      if (s.pet) L.push(petTarget());
+      if (s.pet && !CV.hide.on()) L.push(petTarget());
       return L;
     }
     CV.seasonTasks.check(); // сезонные задания: заметить только что выполненные
     if (area) {
       const A = CV.areas.targets(area, pl);
       if (area.id === 'city' && CV.seasonTasks.active()) A.push({ x: 36 * T, y: 23 * T + 16, r: 22, label: CV.seasonTasks.label('city'), act: () => CV.seasonTasks.open('city') }); // городской фонтан (зимой ёлка) с сезонными заданиями
-      if (s.pet) A.push(petTarget());
+      if (s.pet && !CV.hide.on()) A.push(petTarget());
       benchTargets(A, area.objects);
       return A;
     }
@@ -271,7 +271,7 @@
         mv.dir = faceOf(mv, pl); mv.faceT = 2;
         v.act = 'pick'; CV.village.talk(v); v.act = was;
       } });
-      if (s.pet) L.push(petTarget());
+      if (s.pet && !CV.hide.on()) L.push(petTarget());
       for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: 'Добыть: ' + CV.ITEMS[o.k].name.toLowerCase(), act: () => mineOre(o) });
       return L;
     }
@@ -293,7 +293,7 @@
     L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
     L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: 'Лаборатория: искать баги', act: () => CV.mini.bug() });
     L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
-    if (s.pet) L.push(petTarget());
+    if (s.pet && !CV.hide.on()) L.push(petTarget());
     L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
     L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.seasonTasks.active() ? CV.seasonTasks.label('valley') : 'Фонтан', act: fountain });
     L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
@@ -1210,7 +1210,8 @@
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
       if (saveT > 8) { saveT = 0; s.player = savePos(); CV.save(); }
-      if (s.pet) {
+      CV.hide.tick(!cave && !home && !area, pl, pet); // «Найди Байта»: спрятавшийся кот сидит на месте
+      if (s.pet && !CV.hide.on()) {
         const ddx = pl.x - pet.x, ddy = pl.y - pet.y, dd = Math.hypot(ddx, ddy);
         if (dd > 220) placePet();
         else if (dd > (pet.moving ? 18 : 28)) {
@@ -1421,7 +1422,7 @@
   // герой и Байт встают в очередь отрисовки; очередь сортируется по глубине (чем ниже на экране, тем позже)
   function byDepth(list) {
     list.push({ sy: pl.y, player: true });
-    if (CV.state.pet) list.push({ sy: pet.y, pet: true });
+    if (CV.state.pet && (!CV.hide.on() || (!cave && !home && !area))) list.push({ sy: pet.y, pet: true }); // спрятавшийся Байт — только в долине
     return list.sort((a, b) => a.sy - b.sy);
   }
   const drawParticles = () => { for (const p of particles) { lx.fillStyle = p.c; lx.fillRect(Math.round(p.x - cam.x), Math.round(p.y - cam.y), 1, 1); } };

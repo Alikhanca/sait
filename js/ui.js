@@ -112,8 +112,9 @@
       this.layout();
       const q = CV.quests(), todo = q.filter(x => !x.d && !x.course), done = q.filter(x => x.d).length; // курс — отдельной строкой сверху
       const dl = CV.daily && CV.daily.line(); // поручение дня — первой строкой
+      const hl = CV.hide && CV.hide.line(); // Байт спрятался
       const cl = CV.course && CV.course.line(); // учебный курс CapEdu — главная строка
-      $('#h-quests').innerHTML = (cl ? `<li class="course ${cl.done ? 'ok' : ''}" title="Учебный план">${icon('book', 'xs')}<span>${esc(cl.t)}</span></li>` : '') + (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, cl ? 1 : 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
+      $('#h-quests').innerHTML = (cl ? `<li class="course ${cl.done ? 'ok' : ''}" title="Учебный план">${icon('book', 'xs')}<span>${esc(cl.t)}</span></li>` : '') + (hl ? `<li class="daily">${esc(hl.t)}</li>` : '') + (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, cl ? 1 : 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
         + (todo.length > (cl ? 1 : 2) ? `<li class="more">и ещё ${todo.length - (cl ? 1 : 2)}…</li>` : '')
         + `<li class="count">Выполнено: ${done} из ${q.length}</li>`;
       const cli = $('#h-quests .course'); if (cli) cli.onclick = e => { e.stopPropagation(); CV.course.plan(); };
