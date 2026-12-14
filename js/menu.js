@@ -248,7 +248,7 @@ CV.menuScene = function (G) {
     if (mp.st !== 'inside') {
       const px = Math.round(G.VW * mp.f), feet = py + 12 + Math.round(mp.yo);
       const walking = mp.wave <= 0 && mp.dizzy <= 0 && (mp.st === 'walk' || mp.st === 'up' || mp.st === 'down');
-      const ch = CV.chars.player;
+      const ch = CV.clothes.frames(); // в той одежде, что выбрана в шкафу
       let fr, wob = 0;
       if (mp.dizzy > 0) {
         const spin = mp.dizzy > 1.1;

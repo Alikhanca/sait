@@ -771,6 +771,21 @@
       crown(0, 4, p.hatC, p.hatL);
       r(side ? 6 : 7, -1, 2, 1, P.white);
       if (side) r(3, 3, 11, 1, p.hatD); else r(2, 3, 12, 1, p.hatD);
+    } else if (p.hat === 'wreath') { // весенний венок из листьев и цветов
+      const F = [P.pinkL, P.yellow, P.white, P.pink];
+      if (side) { r(3, 1, 11, 2, P.leaf); for (let i = 0; i < 4; i++) r(4 + i * 3, 1, 1, 1, F[i]); }
+      else { r(2, 1, 12, 2, P.leaf); r(2, 2, 12, 1, P.leafD); for (let i = 0; i < 5; i++) r(3 + i * 2 + (i > 2 ? 1 : 0), 1, 1, 1, F[i % 4]); }
+    } else if (p.hat === 'takiya') { // такия: невысокая шапочка с узором
+      crown(0, 3, p.hatC, p.hatL);
+      if (side) { r(3, 2, 11, 1, p.hatD); r(5, 1, 1, 1, p.hatD); r(9, 1, 1, 1, p.hatD); }
+      else { r(2, 2, 12, 1, p.hatD); for (let X = 4; X < 13; X += 3) r(X, 1, 1, 1, p.hatD); }
+    } else if (p.hat === 'phones') { // наушники: дужка через макушку и чашки на ушах
+      if (side) { r(4, -1, 8, 1, p.hatC); r(8, 0, 1, 4, p.hatC); r(7, 4, 3, 4, p.hatD); r(8, 5, 1, 2, p.hatL); }
+      else { r(3, -1, 10, 1, p.hatC); r(2, 0, 1, 5, p.hatC); r(13, 0, 1, 5, p.hatC); r(1, 5, 2, 4, p.hatD); r(13, 5, 2, 4, p.hatD); r(1, 6, 1, 2, p.hatL); r(14, 6, 1, 2, p.hatL); }
+    } else if (p.hat === 'grad') { // шапочка выпускника: квадратная доска и кисточка
+      crown(0, 4, p.hatC, p.hatL);
+      if (side) { r(1, -1, 14, 2, p.hatC); r(1, -1, 14, 1, p.hatL); r(2, 0, 1, 5, p.hatD); r(2, 5, 1, 1, P.yellowL); }
+      else { r(0, -1, 16, 2, p.hatC); r(0, -1, 16, 1, p.hatL); r(8, -1, 1, 1, p.hatD); r(13, 0, 1, 5, p.hatD); r(13, 5, 1, 1, P.yellowL); }
     } else if (p.hat === 'bucket') { // рыбак
       r(4, -1, 8, 1, p.hatL); r(3, 0, 10, 3, p.hatC);
       if (side) r(0, 3, 15, 2, p.hatD); else r(1, 3, 14, 2, p.hatD);

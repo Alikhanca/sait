@@ -304,7 +304,8 @@
       const id = b.dataset.g;
       if (T.opened[id]) return;
       const i = list.findIndex(t => t.id === id);
-      const r = give(id === 'main' ? mainGift(se, tr, y) : gift(se, tr, y, i, list[i]));
+      let r = give(id === 'main' ? mainGift(se, tr, y) : gift(se, tr, y, i, list[i]));
+      if (id === 'main') r = [r, CV.clothes.seasonGift(se)].filter(Boolean).join(' · '); // и сезонная вещь в шкаф
       T.opened[id] = r;
       CV.sfx('coin'); CV.game.cheer(); CV.save();
       ui.close(m);

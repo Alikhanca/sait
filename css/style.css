@@ -907,3 +907,17 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .nd-code { background: #1e1b29; color: #d6f5c6; padding: 12px; border-radius: 8px; font-size: 13px; overflow: auto; }
 @media (max-width: 600px) { .laptop { padding: 6px; } .nd-logo.big { font-size: 40px; } .nd-home { padding-top: 36px; } .lp-dots { display: none; } }
 @media (max-height: 500px) { .nd-logo.big { font-size: 34px; margin-bottom: 12px; } .nd-home { padding-top: 18px; } .nd-btns { margin-top: 12px; } .nd-tips { margin-top: 12px; } }
+/* шкаф с одеждой */
+.ask.closet { width: min(560px, 96vw); max-height: 94vh; overflow: auto; }
+.closet-wrap { display: flex; gap: 12px; align-items: flex-start; }
+.closet-hero { flex: none; width: 90px; height: 130px; image-rendering: pixelated; background: #f3e3c6; border: 3px solid #2b1a10; border-radius: 4px; padding: 6px; }
+.closet-side { flex: 1; min-width: 0; }
+.closet-side .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.closet-side .tabs .btn { padding: 6px 8px; font-size: 9px; }
+.closet-list li.on { background: #fff4d6; }
+.closet-list .sw { flex: none; width: 16px; height: 16px; border: 2px solid #2b1a10; border-radius: 3px; }
+.closet-list li > div { flex: 1; }
+.closet-list .lock { font-size: 14px; }
+.closet-season { display: flex; gap: 8px; align-items: center; justify-content: flex-start; text-align: left; font-size: 13px; margin-top: 8px; cursor: pointer; }
+.ask .closet-season input { width: 20px; height: 20px; flex: none; padding: 0; margin: 0; }
+@media (max-width: 480px) { .closet-wrap { flex-direction: column; align-items: center; } .closet-hero { width: 60px; height: 87px; } }

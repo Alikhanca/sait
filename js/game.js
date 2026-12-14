@@ -238,6 +238,7 @@
   const petTarget = () => ({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
   function targets() {
     const s = CV.state, L = [];
+    CV.todo.check(); // доска дел: заметить, что все дела сделаны
     if (home) {
       const R = CV.homeRoom;
       L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: 'Выйти на улицу', act: leaveHome });
@@ -245,6 +246,9 @@
       L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: интернет и Код-сад', act: () => CV.browser.open() });
       L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
       L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: 'Каталог мебели', act: () => CV.furniture.shop() });
+      L.push({ x: R.closet.x, y: R.closet.y, r: 16, label: 'Шкаф: одежда', act: () => CV.clothes.open() });
+      CV.furniture.targets(L);
+      L.push({ x: R.board.x, y: R.board.y, r: 16, label: CV.todo.ready() ? 'Доска дел · награда!' : 'Доска дел', act: () => CV.todo.open() });
       if (s.pet) L.push(petTarget());
       return L;
     }
@@ -755,6 +759,7 @@
       CV.fest.announce();
       CV.daily.announce();
       CV.furniture.morning();
+      CV.todo.announce();
       CV.village.reset();
       CV.save(); CV.hud.update();
       scr.querySelector('b').textContent = 'День ' + s.day;
@@ -1270,12 +1275,12 @@
   // одежда по сезону (дома — домашняя): готовые наряды кешируются прямо на наборе кадров
   function dress(fr, skates) {
     if (!fr || !fr.pal || fr.pal.dressed || home) return fr;
-    const se = CV.season().id;
+    const se = fr.pal.noSeason ? 'spring' : CV.season().id; // в шкафу можно выключить сезонную одежду
     if (se === 'spring' && !skates) return fr;
     const key = '_w' + se + (skates ? 'S' : '');
     return fr[key] || (fr[key] = CV.makeCharacter(CV.wardrobe(fr.pal, se, skates)));
   }
-  const heroFrames = () => dress(CV.chars.player, !!CV.state.onSkates);
+  const heroFrames = () => dress(CV.clothes.frames(), !!CV.state.onSkates); // одежда из шкафа
   function rinkGate() { // без коньков на каток не пускают
     if (!(pl.gateT > time)) { pl.gateT = time + 3; ui.toast('На лёд — только в коньках. Переобуйся на лавочке у катка', '#5ac8ff'); }
     return true;
@@ -1388,7 +1393,7 @@
     }
   }
   function drawSleep(a) { // голова на подушке, одеяло, улетающие «z»
-    const p = a.t / a.d, img = CV.chars.player[0][0];
+    const p = a.t / a.d, img = CV.clothes.frames()[0][0];
     if (home) {
       lx.drawImage(img, 0, 0, img.width, 11, 17 - cam.x, 30 - cam.y, img.width, 11);
       lx.fillStyle = P.orange; lx.fillRect(11 - cam.x, 41 - cam.y, 30, 3); lx.fillStyle = P.orangeL; lx.fillRect(11 - cam.x, 41 - cam.y, 30, 1);
@@ -2278,6 +2283,7 @@
     }
     const F = CV.furniture, ft = performance.now() / 1000;
     F.drawWall(lx, cam, ft);
+    CV.todo.draw(lx, cam);
     for (const o of byDepth(F.floorItems())) {
       if (o.f) F.drawFloor(lx, cam, ft, o.f);
       else if (o.pet) drawPet();
