@@ -1046,3 +1046,15 @@ table.tc tr.none td { color: #8a7f9a; }
 .fr-nest::after { content: ''; position: absolute; left: 3px; top: -3px; width: 4px; height: 4px; border-radius: 50%; background: #9fd6f2; box-shadow: 4px 0 #9fd6f2; }
 @media (max-width: 640px) { .fr-tree img { width: 36px; } .fr-tree span { font-size: 10px; } }
 .fr-cap { margin: 0 0 6px; font-size: 13px; }
+/* экспедиция в Жибек-Жолы */
+.ask.trip { width: min(760px, 96vw); max-height: 96vh; overflow: auto; }
+.tr-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 8px; }
+.tr-n { opacity: .7; }
+.tr-scene { display: block; width: 100%; aspect-ratio: 2 / 1; image-rendering: pixelated; border: 3px solid var(--ol); border-radius: 6px; background: #9fd6f2; }
+.tr-dots { display: flex; gap: 6px; justify-content: center; margin: 8px 0; }
+.tr-dots i { width: 14px; height: 6px; border-radius: 3px; background: #e0d6c6; }
+.tr-dots i.on { background: #2f8a4a; } .tr-dots i.cur { background: #dd8a3e; }
+.tr-talk { display: flex; gap: 12px; align-items: flex-start; }
+.tr-talk img { width: 72px; height: 72px; image-rendering: pixelated; background: #fff3d6; border: 3px solid var(--ol); border-radius: 8px; flex: none; }
+.tr-talk b { font-size: 14px; } .tr-talk p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
+@media (max-width: 600px) { .tr-talk img { width: 52px; height: 52px; } .tr-talk p { font-size: 13px; } }

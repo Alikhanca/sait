@@ -35,6 +35,7 @@
       { id: 'wreath', name: _t("Весенний венок"), p: { hat: 'wreath' }, season: 'spring' },
       { id: 'panama', name: _t("Летняя панама"), p: { hat: 'bucket', hatC: '#f2d27a', hatL: '#ffe9a0', hatD: '#d4a842' }, season: 'summer' },
       { id: 'hackcap', name: _t("Кепка хакатона"), p: { hat: 'cap', hatC: '#e0457b', hatL: '#f06a96', hatD: '#a82e5a' }, need: [s => !!(s.hack && s.hack.runs), _t("Сыграй в хакатон на острове")] },
+      { id: 'tripcap', name: _t("Тюбетейка путешественника"), p: { hat: 'takiya', hatC: '#7a2a4a', hatL: '#9a3a5e', hatD: '#f2c94c' }, need: [s => !!(s.trip && s.trip.done), _t("Съезди в экспедицию в Жибек-Жолы")] },
       { id: 'grad', name: _t("Шапочка выпускника"), p: { hat: 'grad', hatC: '#24202c', hatL: '#3a3446', hatD: P.yellow }, need: [s => CV.course.doneCount(s) >= CV.course.LESSONS.length, _t("Пройди весь курс CapEdu")] },
     ] },
     { id: 'shoes', name: _t("Обувь"), items: [
