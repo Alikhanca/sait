@@ -1033,3 +1033,16 @@ table.tc tr.none td { color: #8a7f9a; }
 /* Код-сад: капельная трубка */
 .cg-drip { position: absolute; left: 0; right: 0; bottom: 18%; height: 3px; background: #3a7fd0; border-top: 1px solid #93d3f7; pointer-events: none; }
 .cg-drip::after { content: ''; position: absolute; left: 30%; top: 3px; width: 2px; height: 3px; background: #93d3f7; box-shadow: 14px 0 #93d3f7; }
+/* лесная перепись Серика */
+.fr-forest { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 4px; padding: 8px; background: #6aa84f; border: 3px solid #2b1a10; border-radius: 8px; }
+.fr-tree { position: relative; display: flex; flex-direction: column; align-items: center; padding: 4px 0; border-radius: 6px; }
+.fr-tree img { width: 52px; image-rendering: pixelated; }
+.fr-tree b { font-size: 9px; color: #fff; text-shadow: 1px 1px 0 #2b1a10; }
+.fr-tree span { font-size: 12px; font-weight: bold; color: #fff; text-shadow: 1px 1px 0 #2b1a10; }
+.fr-tree.cut { background: rgba(255, 220, 120, .55); } .fr-tree.cut img { opacity: .55; }
+.fr-tree.bad { background: rgba(230, 60, 60, .55); }
+.fr-tree.miss { background: rgba(90, 160, 255, .5); outline: 2px dashed #fff; }
+.fr-nest { position: absolute; top: 10px; left: 50%; margin-left: 2px; width: 12px; height: 6px; background: #7a4a28; border-radius: 0 0 6px 6px; box-shadow: inset 0 2px 0 #a86a3c; }
+.fr-nest::after { content: ''; position: absolute; left: 3px; top: -3px; width: 4px; height: 4px; border-radius: 50%; background: #9fd6f2; box-shadow: 4px 0 #9fd6f2; }
+@media (max-width: 640px) { .fr-tree img { width: 36px; } .fr-tree span { font-size: 10px; } }
+.fr-cap { margin: 0 0 6px; font-size: 13px; }
