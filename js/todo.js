@@ -16,6 +16,7 @@
     { id: 'photo', t: _t("Сделай снимок для альбома (клавиша P)"), c: 'photos', need: 1 },
     { id: 'skate', t: _t("Покатайся на коньках на «Медеу»"), c: 'skates', need: 1, ok: () => CV.season().id === 'winter' },
     { id: 'hoop', t: _t("Забрось мяч в кольцо на «Медеу»"), c: 'hoops', need: 1, ok: () => CV.season().id !== 'winter' },
+    { id: 'cook', t: _t("Приготовь блюдо казахской кухни у Жанар"), c: 'cooked', need: 1, ok: s => (s.cooked || 0) > 0 },
     { id: 'goal', t: _t("Забей гол на стадионе в городе"), c: 'goals', need: 1, ok: s => s.day > 2 },
   ];
   const PRIZE = { energy: 25, coins: 30, stars: 20 };

@@ -559,6 +559,8 @@
     if (v.work === 'bake' && v.mode === 'work') return bakery(first ? INTRO.zhanar : null);
     if (first) return D(INTRO[v.id], [{ t: _t("Приятно познакомиться!") }]);
     if (v.work === 'post' && hasMail()) return D(_t("Тебе уже пришло письмо! Загляни в синий ящик у своего дома."), [{ t: _t("Бегу!") }]);
+    if (v.work === 'garden' && v.mode === 'work' && CV.kitchen && CV.kitchen.herbs(v)) return;
+    if (v.id === 'aidos' && v.mode !== 'home' && CV.security) return CV.security.talk(v, D);
     if (v.mode === 'work') return D(pick(WORK[v.act] || FREE), [{ t: _t("Удачи в работе!") }]);
     if (v.mode === 'home') {
       const m = s.minutes;
@@ -586,6 +588,8 @@
       options: [
         { t: _t("Баурсак · 10 монет (+{0} энергии)", CV.FOOD.baursak), fn: buy('baursak', 10) },
         { t: _t("Лепёшка · 20 монет (+{0} энергии)", CV.FOOD.nan), fn: buy('nan', 20) },
+        { t: _t("Казахская кухня: приготовить блюдо"), fn: () => CV.kitchen.open() },
+        { t: _t("Мука · 5 монет (для бешбармака)"), fn: () => CV.kitchen.buy('flour', 5) },
         { t: _t("Пока ничего") },
       ] });
   }

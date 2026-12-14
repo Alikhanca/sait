@@ -11,6 +11,7 @@
     const s = CV.state, c = s.course || { done: {}, learned: {} }, tr = c.tries || {}, R = [];
     const add = (a, b, v) => R.push([a, b, v == null ? '' : String(v)]);
     add(_t("Ученик"), _t("Имя"), s.name);
+    if (s.klass) add(_t("Ученик"), _t("Класс"), s.klass);
     add(_t("Ученик"), _t("Дней в игре"), s.day);
     add(_t("Ученик"), _t("Время в игре"), hm(s.playSec));
     add(_t("Ученик"), _t("Очки"), s.stars);
@@ -31,6 +32,11 @@
     add(_t("Практика"), _t("Уроки Git"), _t("{0} из {1}", s.git || 0, CV.git.LEVELS.length));
     for (const [id, n] of [['guess', _t("Угадай вывод")], ['assemble', _t("Сборка строки")], ['regex', _t("Регулярка-ловушка")], ['review', _t("Ревью кода")], ['docker', _t("Docker-склад")], ['merge', _t("Конфликт слияния")], ['layout', _t("Вёрстка по макету")], ['outlier', _t("Найди выброс")]])
       add(_t("Практика"), n, p[id] ? _t("пройдено {0} раз", p[id]) : _t("нет"));
+    if (CV.security) {
+      const sc = s.sec || { done: {} };
+      add(_t("Безопасность"), _t("Уроков пройдено"), _t("{0} из {1}", CV.security.score(s), CV.security.LESSONS.length));
+      add(_t("Безопасность"), _t("«Найди фишинг»: игр / лучший"), (sc.phish || 0) + ' / ' + (sc.best || 0) + '/8');
+    }
     add(_t("Практика"), _t("Хакатон: игр / лучший счёт"), s.hack ? (s.hack.runs || 0) + ' / ' + (s.hack.allBest || 0) : '0 / 0');
     add(_t("Привычки"), _t("Поручений дня выполнено"), s.dailyDone || 0);
     add(_t("Привычки"), _t("Лучшая серия поручений"), _t("{0} дн.", s.streak || 0));
@@ -68,10 +74,16 @@
     const m = ui.open('ask report', `<h3 class="px">${_t("Отчёт для учителя")}</h3>
       <p class="hint">${_t("Что прошёл ученик в этом сохранении. Данные хранятся только на этом устройстве.")}</p>
       <div class="rep-wrap">${html}</tbody></table></div>
+      <label class="rep-klass"><span>${_t("Класс")}</span><input data-klass maxlength="20" placeholder="${esc(_t("например, 7А"))}" value="${esc(CV.state.klass || '')}"></label>
+      <div class="row2"><button class="btn px" data-tfile>${_t("Файл для учителя")}</button><button class="btn px" data-tcode>${_t("Код для учителя")}</button></div>
       <div class="row2"><button class="btn px" data-copy>${_t("Скопировать")}</button><button class="btn orange px" data-csv>${_t("Скачать CSV")}</button></div>
       <div class="row2"><button class="btn px" data-x>${_t("Закрыть")}</button></div>`);
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
     m.el.querySelector('[data-csv]').onclick = download;
+    const kl = m.el.querySelector('[data-klass]');
+    kl.onchange = () => { CV.state.klass = kl.value.trim(); CV.save(); };
+    m.el.querySelector('[data-tfile]').onclick = () => { kl.onchange(); CV.teacher.studentFile(); };
+    m.el.querySelector('[data-tcode]').onclick = () => { kl.onchange(); CV.teacher.studentCode(); };
     m.el.querySelector('[data-copy]').onclick = () => {
       const ok = () => { CV.sfx('ok'); ui.toast(_t("Отчёт скопирован текстом"), '#2f8a4a'); };
       const t = text();

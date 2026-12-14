@@ -347,8 +347,9 @@
         return `<li class="${done ? 'done' : ''} ${i === ci ? 'cur' : ''} ${open ? '' : 'lock'}" data-i="${i}">
           <span class="px ls-num">${i + 1}</span><span class="ls-t"><b>${esc(l.title)}</b><small>${esc(l.short)} · ${esc(l.where)}${i === ci && learned ? ' · ' + esc(practiceText(l)) : ''}</small></span><span class="px ls-st">${st}</span></li>`;
       }).join('')}</ol>
-      <div class="row2">${ci < 0 ? `<button class="btn orange px" data-d>${_t("Диплом")}</button>` : ''}<button class="btn px" data-x>${_t("Закрыть")}</button></div>`);
+      <div class="row2">${ci < 0 ? `<button class="btn orange px" data-d>${_t("Диплом")}</button>` : ''}${CV.security ? `<button class="btn px" data-sec>${_t("Безопасность {0}/{1}", CV.security.score(), CV.security.LESSONS.length)}</button>` : ''}<button class="btn px" data-x>${_t("Закрыть")}</button></div>`);
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+    const sec = m.el.querySelector('[data-sec]'); if (sec) sec.onclick = () => { ui.close(m); CV.security.open(); };
     const dd = m.el.querySelector('[data-d]'); if (dd) dd.onclick = () => { ui.close(m); diploma(true); };
     m.el.querySelectorAll('.ls-plan li').forEach(li => li.onclick = () => {
       const i = +li.dataset.i, l = L[i];

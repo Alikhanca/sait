@@ -5,7 +5,8 @@
   const MAX = 5, PER = 10;
 
   // что можно дарить: еда и находки; инструменты и предметы для проектов — нет
-  const GIFTS = ['baursak', 'coffee', 'apple', 'samsa', 'nan', 'gem', 'coal', 'copper', 'iron', 'silver', 'gold', 'diamond', 'crystal'];
+  const GIFTS = ['baursak', 'coffee', 'apple', 'samsa', 'nan', 'gem', 'coal', 'copper', 'iron', 'silver', 'gold', 'diamond', 'crystal',
+    'kurt', 'shubat', 'beshbarmak', 'sorpa']; // блюда казахской кухни любят все
   const LIKES = {
     aidar: ['coffee', 'apple'], madina: ['crystal', 'apple'], erlan: ['coffee', 'gold'], asel: ['samsa', 'crystal'],
     daniyar: ['baursak', 'coffee'], aigerim: ['diamond', 'coffee'], timur: ['samsa', 'gem'],
@@ -53,7 +54,7 @@
     const s = st();
     if (!CV.takeItem(id)) return;
     s.fgift[n.id] = s.day;
-    const love = likes(n.id).includes(id);
+    const love = likes(n.id).includes(id) || !!(CV.DISHES && CV.DISHES[id]);
     CV.sfx(love ? 'win' : 'coin');
     const item = CV.ITEMS[id].name.toLowerCase();
     add(n, love ? 8 : 4);

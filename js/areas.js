@@ -264,6 +264,8 @@
     ui.dialog({ who: info.who, name: info.name, bg: info.bg, text: info.text, options: [
       { t: _t("{0} · {1} монет", CV.ITEMS[info.id].name, info.price), fn: buy(1) },
       { t: _t("3 шт. · {0} монет", info.price * 3), fn: buy(3) },
+      kind === 'fruit' ? { t: _t("Молоко · 6 монет (для курта и шұбата)"), fn: () => CV.kitchen.buy('milk', 6) }
+        : { t: _t("Мясо · 15 монет (для бешбармака и сорпы)"), fn: () => CV.kitchen.buy('meat', 15) },
       { t: _t("Пока ничего") }] });
   }
 

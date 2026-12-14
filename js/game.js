@@ -464,6 +464,7 @@
     CV.sfx(o.k === 'diamond' || o.k === 'gem' || o.k === 'gold' ? 'win' : 'coin');
     ui.toast((lucky ? _t("Удача! ") : '') + '+' + n + ' · ' + CV.ITEMS[o.k].name, col === '#3a3640' ? '#8a8378' : col);
     CV.reward({ xp: { backend: o.k === 'diamond' ? 10 : 2 } });
+    if (CV.kitchen) CV.kitchen.mined();
     if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast(_t("На этом ярусе руда кончилась. Завтра нарастёт новая"), '#b07a4a'), 900);
   }
   // выходы на улицу долины: из шахты и из дома
@@ -2639,6 +2640,7 @@
   };
   $('#btn-leaders').onclick = () => { CV.sfx('click'); ui.leaders(); };
   $('#btn-settings').onclick = () => { CV.sfx('click'); ui.settings(); };
+  $('#btn-teacher').onclick = () => { CV.sfx('click'); CV.teacher.open(); };
 
   toMenu();
   requestAnimationFrame(frame);
