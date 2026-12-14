@@ -46,6 +46,7 @@
     const log = Object.values(s.seasonLog || {});
     add(_t("Сезоны"), _t("Сезонных заданий выполнено"), log.reduce((n, e) => n + (e.valley ? e.valley[0] : 0) + (e.city ? e.city[0] : 0), 0));
     add(_t("Сезоны"), _t("Главных подарков"), log.reduce((n, e) => n + (e.valley && e.valley[1] ? 1 : 0) + (e.city && e.city[1] ? 1 : 0), 0));
+    if (CV.herbarium) add(_t("Сезоны"), _t("Растений в гербарии"), _t("{0} из {1}", CV.herbarium.count(s), CV.herbarium.PLANTS.length));
     const got = s.ach || {};
     add(_t("Значки"), _t("Получено"), _t("{0} из {1}", CV.ACH.filter(a => got[a.id]).length, CV.ACH.length));
     return R;

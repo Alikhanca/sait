@@ -1058,3 +1058,14 @@ table.tc tr.none td { color: #8a7f9a; }
 .tr-talk img { width: 72px; height: 72px; image-rendering: pixelated; background: #fff3d6; border: 3px solid var(--ol); border-radius: 8px; flex: none; }
 .tr-talk b { font-size: 14px; } .tr-talk p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
 @media (max-width: 600px) { .tr-talk img { width: 52px; height: 52px; } .tr-talk p { font-size: 13px; } }
+.modal.pause [data-a=menu] { grid-column: 1 / -1; }
+/* гербарий */
+.ask.herbarium { width: min(560px, 96vw); max-height: 94vh; overflow: auto; }
+.ask.herbarium h4 { margin: 12px 0 4px; font-size: 11px; }
+.hb-list { list-style: none; margin: 0; padding: 0; }
+.hb-list li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
+.hb-list img { width: 42px; height: 54px; image-rendering: pixelated; object-fit: contain; flex: none; background: #f3ead6; border: 2px solid #c9b48a; border-radius: 6px; padding: 2px; }
+.hb-list img.hb-unknown { filter: brightness(0) opacity(.25); }
+.hb-list b { font-size: 14px; } .hb-list small { margin-left: 8px; color: #8a7f9a; }
+.hb-list p { margin: 2px 0 0; font-size: 13px; line-height: 1.35; }
+.hb-list li:not(.got) p { color: #8a7f9a; }
