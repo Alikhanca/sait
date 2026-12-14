@@ -80,7 +80,7 @@ async function shoot(root, out, only) {
       else if (o.at === 'citybld') { const h = A.objects.filter(o => o.kind === 'bld' && !o.hut)[o.k]; P.x = h.x + 40; P.y = h.y + h.img.height + 20; }
     }, o);
     if (o.gifts) await p.evaluate(tr => { // выполнить два сезонных задания — у ёлки или фонтана два подарка
-      if (!CV.seasonTasks) return; // в старых версиях игры сезонных заданий нет
+      if (!CV.seasonTasks || !CV.seasonTasks.active()) return; // в старых версиях игры сезонных заданий нет (или нет в этом сезоне)
       const s = CV.state, A = CV.game.area, ppl = A ? A.npcs : CV.village.list;
       CV.seasonTasks.current(tr).slice(0, 2).forEach(t => {
         if (t.c) s[t.c] = (s[t.c] || 0) + t.need;

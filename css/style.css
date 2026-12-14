@@ -951,3 +951,10 @@ table.rep td:last-child { text-align: right; color: #4a3a2a; }
 /* пауза: кнопок стало больше — в две колонки на широком экране */
 @media (min-width: 600px) { .modal.pause { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(500px, 96vw); } .modal.pause h3, .modal.pause .hint, .modal.pause [data-a=go] { grid-column: 1 / -1; } }
 @media (max-height: 520px) { .modal.pause { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(500px, 96vw); } .modal.pause h3, .modal.pause .hint, .modal.pause [data-a=go] { grid-column: 1 / -1; } }
+@media (max-width: 599px) {
+  .modal.pause { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 94vw; box-sizing: border-box; }
+  .modal.pause h3, .modal.pause .hint, .modal.pause [data-a=go] { grid-column: 1 / -1; }
+  .modal.pause .btn { font-size: 8px; padding: 10px 4px; line-height: 1.5; }
+}
+.modal.pause { max-height: 94vh; overflow: auto; }
+.settings { box-sizing: border-box; max-width: calc(100vw - 24px); }
