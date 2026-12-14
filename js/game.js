@@ -1224,6 +1224,7 @@
         } else pet.moving = false;
         pet.heart = Math.max(0, pet.heart - dt); pet.jump = Math.max(0, (pet.jump || 0) - dt);
       }
+      CV.village.underground = !!cave; // пока герой в шахте, шахтёр не уходит с вагонеткой наверх
       CV.village.update(dt, s.minutes, !cave && !home && !area ? pl : null);
       target = findTarget();
       const vb = villageBodies();
@@ -1891,6 +1892,7 @@
     const C = cave, M = C && C.miner;
     const v = CV.village.list.find(v => v.work === 'mine');
     const on = !!(M && v && v.inside === 'mine' && v.mode === 'work');
+    if (M && M.on && !on && M.v) { M.v = null; CV.ui.toast(_t("{0} закончил смену и поднялся наверх", v.name), '#8a6436'); }
     if (M) M.on = on;
     if (!on) return null;
     if (!M.v) M.v = { id: v.id, x: M.x, y: M.y, dir: M.dir, moving: false, anim: 0, act: 'pick', cart: 'full' };

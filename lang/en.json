@@ -2908,5 +2908,6 @@
  "Нажми на ячейку, куда положить предмет.": "Tap the slot where you want to put the item.",
  "Съесть · +{0} энергии": "Eat · +{0} energy",
  "Переместить": "Move",
- "Предметы можно перетаскивать между ячейками.": "You can drag items between slots."
+ "Предметы можно перетаскивать между ячейками.": "You can drag items between slots.",
+ "{0} закончил смену и поднялся наверх": "{0} finished the shift and went up to the surface"
 }

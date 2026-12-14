@@ -91,6 +91,24 @@
       const stack = tw + mw + gap * 3 > innerWidth;
       hud.classList.toggle('stack', stack);
       hud.style.setProperty('--stack-top', Math.round(t.getBoundingClientRect().bottom + 8) + 'px');
+      // крупный системный шрифт на телефоне (Android увеличивает текст, а не панели) — раздвигаем то, что налезло
+      const q = $('.hud-quests'), btns = $('.hud-buttons');
+      if (q) q.style.marginTop = '';
+      if (btns) btns.style.top = '';
+      const R = el => el && el.offsetParent !== null && getComputedStyle(el).display !== 'none' ? el.getBoundingClientRect() : null;
+      const hit = (a, b) => a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const below = (el, rs, prop) => { // сдвинуть el ниже всех панелей rs, с которыми он пересекается
+        for (let k = 0; k < 4; k++) {
+          const r = R(el); if (!r) return;
+          const lo = Math.max(...rs.filter(x => hit(r, x)).map(x => x.bottom), -1);
+          if (lo < 0) return;
+          if (prop === 'top') el.style.top = Math.round(lo + 6) + 'px';
+          else el.style.marginTop = Math.round(lo + 6 - r.top + (parseFloat(el.style.marginTop) || 0)) + 'px';
+        }
+      };
+      below(btns, [R(t)], 'top');
+      below(q, [R(t), R(btns)], 'margin');
+      below(btns, [R(t), R(m), R(q)], 'top');
       const toasts = $('#toasts');
       if (toasts) toasts.style.top = stack ? Math.round(m.getBoundingClientRect().bottom + 12) + 'px' : '';
     },

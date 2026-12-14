@@ -375,7 +375,7 @@
       if (v.inside) {
         v.moving = false;
         // шахтёр через время выкатывает из шахты полную вагонетку
-        if (v.inside === 'mine' && v.mode === 'work' && (v.inT = (v.inT || 0) - dt) <= 0) { leave(v); v.cart = 'full'; v.task = null; v.dir = 0; say(v, pick([_t("Вагонетка полная!"), _t("Свежая руда!"), _t("Посторонись!")])); }
+        if (v.inside === 'mine' && v.mode === 'work' && !CV.village.underground && (v.inT = (v.inT || 0) - dt) <= 0) { leave(v); v.cart = 'full'; v.task = null; v.dir = 0; say(v, pick([_t("Вагонетка полная!"), _t("Свежая руда!"), _t("Посторонись!")])); }
         continue;
       }
       const tk = v.task;
