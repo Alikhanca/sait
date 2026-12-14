@@ -1211,6 +1211,7 @@
       saveT += dt;
       if (saveT > 8) { saveT = 0; s.player = savePos(); CV.save(); }
       CV.hide.tick(!cave && !home && !area, pl, pet); // «Найди Байта»: спрятавшийся кот сидит на месте
+      CV.wevents.tick(!cave && !home && !area, pl, dt, time); // радуга, первый снег, осенний туман
       if (s.pet && !CV.hide.on()) {
         const ddx = pl.x - pet.x, ddy = pl.y - pet.y, dd = Math.hypot(ddx, ddy);
         if (dd > 220) placePet();
@@ -1587,6 +1588,7 @@
     frost(se);
     rainOr(se);
     if (CV.life.rainbow()) CV.life.drawRainbow(lx, VW, VH, cam);
+    CV.wevents.draw(lx, cam, time, VW, VH);
     // время суток
     dusk(m);
     if (se === 'summer' && m > 18.5) fireflies(Math.min(1, (m - 18.5) / 1.5));
