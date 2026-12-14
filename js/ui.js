@@ -184,12 +184,88 @@
         <button class="btn wide px" data-close>${_t("Закрыть · Esc")}</button>
       </div>`, { onKey: e => { if (e.key === 'i' || e.key === 'I' || e.key === 'ш' || e.key === 'Ш' || e.key === 'Tab') { ui.close(m); return true; } } });
     const grid = $('.inv-grid', m.el), desc = $('.inv-desc', m.el);
+    let moving = -1; // «Переместить»: следующая нажатая ячейка — куда положить
+    function swap(a, b) {
+      if (a === b || a < 0 || b < 0) return;
+      const t = s.inv[a]; s.inv[a] = s.inv[b]; s.inv[b] = t;
+      cur = b; if (b < 8) s.sel = b;
+      CV.sfx('select'); CV.save(); CV.hud.update(); render();
+    }
+    function eat(i) {
+      const it = s.inv[i];
+      if (!it || !CV.FOOD[it.id]) return;
+      if (s.energy >= 100) { CV.ui.toast(_t("Ты и так полон сил — оставь на потом"), '#b5653a'); return; }
+      ui.close(m); CV.eat(it.id);
+    }
+    function pick(i) {
+      if (moving >= 0) { const a = moving; moving = -1; if (a !== i) return swap(a, i); }
+      else if (i === cur && s.inv[i] && CV.FOOD[s.inv[i].id]) return eat(i); // второе нажатие на еду — съесть
+      cur = i; if (cur < 8) { s.sel = cur; CV.hud.update(); } CV.sfx('select'); render();
+    }
+    // перетаскивание мышью и пальцем: схватил предмет — отпустил над другой ячейкой
+    let drag = null, dropped = false; // dropped — проглотить клик, который браузер шлёт после перетаскивания
+    grid.addEventListener('pointerdown', e => {
+      dropped = false;
+      const b = e.target.closest('.slot'); if (!b || !s.inv[+b.dataset.i]) return;
+      drag = { i: +b.dataset.i, x: e.clientX, y: e.clientY, on: false, ghost: null, id: e.pointerId };
+    });
+    const dragMove = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) {
+        drag.on = true;
+        const src = grid.querySelector(`[data-i="${drag.i}"]`), r = src.getBoundingClientRect();
+        drag.ghost = src.cloneNode(true); drag.ghost.className = 'slot inv-ghost';
+        drag.ghost.style.width = r.width + 'px'; drag.ghost.style.height = r.height + 'px';
+        document.body.appendChild(drag.ghost); src.classList.add('dragging');
+      }
+      if (drag.on) {
+        e.preventDefault();
+        drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+        grid.querySelectorAll('.slot.over').forEach(x => x.classList.remove('over'));
+        drag.ghost.style.display = 'none';
+        const t = document.elementFromPoint(e.clientX, e.clientY);
+        drag.ghost.style.display = '';
+        const o = t && t.closest('.inv-grid .slot'); if (o) o.classList.add('over');
+      }
+    };
+    const dragEnd = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = drag; drag = null;
+      if (!d.on) return;
+      d.ghost.remove();
+      const t = document.elementFromPoint(e.clientX, e.clientY), o = t && t.closest('.inv-grid .slot');
+      dropped = true;
+      if (o && e.type === 'pointerup') swap(d.i, +o.dataset.i); else render();
+    };
+    window.addEventListener('pointermove', dragMove, { passive: false });
+    window.addEventListener('pointerup', dragEnd);
+    window.addEventListener('pointercancel', dragEnd);
+    const prevCleanup = m.cleanup;
+    m.cleanup = () => {
+      if (prevCleanup) prevCleanup();
+      if (drag && drag.ghost) drag.ghost.remove();
+      window.removeEventListener('pointermove', dragMove); window.removeEventListener('pointerup', dragEnd); window.removeEventListener('pointercancel', dragEnd);
+    };
     function render() {
-      grid.innerHTML = s.inv.map((it, i) => `<button class="slot ${i === cur ? 'sel' : ''}" data-i="${i}">${it ? icon(it.id) + (it.n > 1 || it.id === 'seed' ? `<span class="n px">${it.n}</span>` : '') : ''}</button>`).join('');
-      grid.querySelectorAll('.slot').forEach(b => b.onclick = () => { cur = +b.dataset.i; if (cur < 8) { s.sel = cur; CV.hud.update(); } CV.sfx('select'); render(); });
-      const it = s.inv[cur];
-      desc.innerHTML = it ? `<div class="px t">${icon(it.id, 'sm')} ${esc(CV.ITEMS[it.id].name)}</div><p>${esc(CV.ITEMS[it.id].desc)}</p>${cur >= 8 ? `<p class="hint">${_t("Предметы из первых 8 ячеек попадают на панель быстрого доступа.")}</p>` : ''}`
+      grid.innerHTML = s.inv.map((it, i) => `<button class="slot ${i === cur ? 'sel' : ''} ${i === moving ? 'moving' : ''}" data-i="${i}">${i < 8 ? `<span class="key px">${i + 1}</span>` : ''}${it ? icon(it.id) + (it.n > 1 || it.id === 'seed' ? `<span class="n px">${it.n}</span>` : '') : ''}</button>`).join('');
+      grid.classList.toggle('pick', moving >= 0);
+      grid.querySelectorAll('.slot').forEach(b => b.onclick = () => {
+        if (dropped) { dropped = false; return; } // клик сразу после перетаскивания не считаем
+        pick(+b.dataset.i);
+      });
+      const it = s.inv[cur], food = it && CV.FOOD[it.id];
+      desc.innerHTML = moving >= 0 ? `<p class="hint">${_t("Нажми на ячейку, куда положить предмет.")}</p><div class="inv-acts"><button class="btn px" data-m="cancel">${_t("Отмена")}</button></div>`
+        : it ? `<div class="px t">${icon(it.id, 'sm')} ${esc(CV.ITEMS[it.id].name)}</div><p>${esc(CV.ITEMS[it.id].desc)}</p>
+          <div class="inv-acts">${food ? `<button class="btn orange px" data-m="eat">${_t("Съесть · +{0} энергии", food)}</button>` : ''}<button class="btn px" data-m="move">${_t("Переместить")}</button></div>
+          ${cur >= 8 ? `<p class="hint">${_t("Предметы из первых 8 ячеек попадают на панель быстрого доступа.")}</p>` : ''}
+          <p class="hint">${_t("Предметы можно перетаскивать между ячейками.")}</p>`
         : `<p class="hint">${_t("Пустая ячейка. Выбери предмет, чтобы прочитать описание.")}</p>`;
+      desc.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+        const a = b.dataset.m; CV.sfx('click');
+        if (a === 'eat') eat(cur);
+        else if (a === 'move') { moving = cur; render(); }
+        else { moving = -1; render(); }
+      });
     }
     render();
     const open = CV.fullstackOpen();

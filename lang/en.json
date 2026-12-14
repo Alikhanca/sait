@@ -2904,5 +2904,9 @@
  "Загляни ко мне вечером, после пяти: есть задачка для программиста.": "Drop by in the evening, after five: I have a puzzle for a programmer.",
  "Казахская кухня: приготовить блюдо": "Kazakh cuisine: cook a dish",
  "Мука · 5 монет (для бешбармака)": "Flour · 5 coins (for beshbarmak)",
- "Для учителя": "For teachers"
+ "Для учителя": "For teachers",
+ "Нажми на ячейку, куда положить предмет.": "Tap the slot where you want to put the item.",
+ "Съесть · +{0} энергии": "Eat · +{0} energy",
+ "Переместить": "Move",
+ "Предметы можно перетаскивать между ячейками.": "You can drag items between slots."
 }

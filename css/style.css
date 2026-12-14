@@ -1097,3 +1097,13 @@ html.projector-ui #h-qpanel, html.projector-ui .hud-buttons #btn-map { display: 
 html.projector-ui .toast { font-size: 16px; }
 html.projector-ui .dlg-text { font-size: 26px; }
 html.projector-ui .dlg-opts .btn { font-size: 14px; }
+
+/* рюкзак: перемещение предметов и еда */
+.inv-grid .slot { touch-action: none; }
+.inv-grid .slot.dragging { opacity: .35; }
+.inv-grid .slot.over { border-color: #2f8a4f; box-shadow: inset 0 0 0 2px #bfe8c8; }
+.inv-grid.pick .slot:not(.moving) { border-style: dashed; }
+.inv-grid .slot.moving { border-color: #e8a13a; box-shadow: inset 0 0 0 2px #ffe0a0; }
+.inv-ghost { position: fixed; z-index: 9999; pointer-events: none; transform: translate(-50%, -50%) scale(1.1); opacity: .9; margin: 0; }
+.inv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.inv-acts .btn { padding: 8px 12px; font-size: 10px; }
