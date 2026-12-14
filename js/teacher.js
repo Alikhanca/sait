@@ -121,7 +121,8 @@
           ${CV.hasSave() ? `<button class="btn px" data-here>${_t("Сохранение с этого компьютера")}</button>` : ''}
           <textarea data-codes rows="3" placeholder="${esc(_t("Или вставь коды учеников (CV1-…), каждый с новой строки"))}"></textarea>
           <button class="btn px" data-add>${_t("Добавить коды")}</button></details>
-        <div class="row2"><button class="btn orange px" data-csv>${_t("Скачать CSV класса")}</button><button class="btn px" data-x>${_t("Закрыть")}</button></div>`;
+        <div class="row2"><button class="btn orange px" data-csv>${_t("Скачать CSV класса")}</button><button class="btn px" data-proj>${_t("Показать урок на проекторе")}</button></div>
+        <div class="row2"><button class="btn px" data-x>${_t("Закрыть")}</button></div>`;
       const q = s => m.el.querySelector(s);
       q('[data-x]').onclick = () => ui.close(m);
       q('[data-k]').onchange = e => { d.cur = e.target.value; k = current(d); put(d); render(); };
@@ -151,6 +152,7 @@
         took(ok, bad);
       };
       q('[data-csv]').onclick = () => download(k);
+      q('[data-proj]').onclick = () => CV.projector.open();
     };
     const m = ui.open('ask teacher', '');
     render();

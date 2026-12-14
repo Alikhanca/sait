@@ -256,6 +256,7 @@
       <label class="row"><span>${_t("Звук")}</span><button class="btn px" data-s="sound"></button></label>
       <label class="row"><span>${_t("Громкость")}</span><input type="range" min="0" max="100" step="5" data-s="vol"></label>
       <label class="row"><span>${_t("Крупный текст")}</span><button class="btn px" data-s="big"></button></label>
+      <label class="row"><span>${_t("Игра на проекторе<small>Крупный текст, без панели заданий и лишних кнопок — классу виден только мир</small>")}</span><button class="btn px" data-s="proj"></button></label>
       <label class="row"><span>${_t("Спокойный режим<small>День идёт вдвое медленнее, в викторинах нет таймера, сообщения висят дольше</small>")}</span><button class="btn px" data-s="calm"></button></label>
       <label class="row"><span>${_t("Сенсорное управление")}</span><button class="btn px" data-s="touch"></button></label>
       <label class="row"><span>${_t("Прогресс")}</span><button class="btn px danger" data-s="reset">${_t("Сбросить")}</button></label>
@@ -267,6 +268,7 @@
       $('[data-s=touch]', m.el).textContent = { auto: _t("Авто"), on: _t("Вкл"), off: _t("Выкл") }[st.touch];
       $('[data-s=big]', m.el).textContent = st.big ? _t("Вкл") : _t("Выкл");
       $('[data-s=calm]', m.el).textContent = st.calm ? _t("Вкл") : _t("Выкл");
+      $('[data-s=proj]', m.el).textContent = st.projector ? _t("Вкл") : _t("Выкл");
       $('[data-s=vol]', m.el).value = st.vol == null ? 100 : st.vol;
     };
     sync();
@@ -276,6 +278,7 @@
     $('[data-s=vol]', m.el).onchange = () => CV.sfx('coin');
     $('[data-s=big]', m.el).onclick = () => { st.big = !st.big; CV.saveSettings(); sync(); CV.sfx('click'); };
     $('[data-s=calm]', m.el).onclick = () => { st.calm = !st.calm; CV.saveSettings(); sync(); CV.sfx('click'); };
+    $('[data-s=proj]', m.el).onclick = () => { CV.projector.toggle(); sync(); CV.sfx('click'); };
     $('[data-s=touch]', m.el).onclick = () => { st.touch = { auto: 'on', on: 'off', off: 'auto' }[st.touch]; CV.saveSettings(); sync(); CV.game.updateTouch(); CV.sfx('click'); };
     $('[data-s=reset]', m.el).onclick = () => {
       CV.sfx('click');
