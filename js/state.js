@@ -98,8 +98,12 @@
   CV.hotOre = () => { const k = ['copper', 'iron', 'silver', 'gold', 'coal']; return k[(CV.state.day * 7 + 3) % k.length]; };
   CV.orePrice = id => Math.round(CV.ORES[id].p * (CV.hotOre() === id ? 1.5 : 1));
 
-  CV.settings = Object.assign({ sound: true, touch: 'auto' }, JSON.parse(localStorage.getItem(SET) || '{}'));
-  CV.saveSettings = () => localStorage.setItem(SET, JSON.stringify(CV.settings));
+  CV.settings = Object.assign({ sound: true, touch: 'auto', vol: 100, big: false, calm: false }, JSON.parse(localStorage.getItem(SET) || '{}'));
+  CV.saveSettings = () => { localStorage.setItem(SET, JSON.stringify(CV.settings)); CV.applySettings(); };
+  // крупный текст — класс на <html>; громкость и спокойный режим читаются там, где нужны
+  CV.applySettings = () => document.documentElement.classList.toggle('big-ui', !!CV.settings.big);
+  CV.volume = () => (CV.settings.sound ? (CV.settings.vol == null ? 100 : CV.settings.vol) / 100 : 0);
+  CV.applySettings();
 
   CV.newState = function (name) {
     return {

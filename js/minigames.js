@@ -146,7 +146,7 @@
       <div class="modal-card quiz">
         <div class="quiz-head"><span class="px">${o.icon ? CV.iconHTML(o.icon, 'sm') : ''} ${esc(o.title)}</span><span class="px qn"></span></div>
         ${o.visual || ''}
-        ${o.limit ? '<div class="qtime"><i></i></div>' : ''}
+        ${o.limit && !CV.settings.calm ? '<div class="qtime"><i></i></div>' : ''}
         <p class="q"></p>
         <pre class="qcode hidden"></pre>
         <div class="opts"></div>
@@ -185,7 +185,7 @@
       }, ok ? 700 : (q.why ? 2200 : 1300));
     }
     let iv = null;
-    if (o.limit) iv = setInterval(() => {
+    if (o.limit && !CV.settings.calm) iv = setInterval(() => { // в спокойном режиме — без таймера
       if (locked) return;
       t += 0.1;
       bar.style.width = Math.max(0, 100 - t / o.limit * 100) + '%';

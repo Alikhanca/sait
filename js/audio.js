@@ -14,7 +14,7 @@
     const s = a.currentTime + t0;
     o.frequency.setValueAtTime(f, s);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, s + dur);
-    gn.gain.setValueAtTime(vol || 0.05, s);
+    gn.gain.setValueAtTime(Math.max(0.0002, (vol || 0.05) * CV.volume()), s); // громкость из настроек
     gn.gain.exponentialRampToValueAtTime(0.0001, s + dur);
     o.connect(gn); gn.connect(a.destination);
     o.start(s); o.stop(s + dur + 0.02);
@@ -37,7 +37,7 @@
   // общий контекст для звуков окружения; без create — только если игрок уже что-то нажал
   CV.audioCtx = create => (ac || create ? ctx() : null);
   CV.sfx = function (name) {
-    if (!CV.settings || !CV.settings.sound) return;
+    if (!CV.settings || !CV.volume()) return;
     try { SFX[name] && SFX[name](); } catch (e) { /* ignore */ }
   };
 })();

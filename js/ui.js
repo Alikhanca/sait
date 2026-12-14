@@ -51,8 +51,9 @@
     if (color) t.style.borderColor = color;
     box.appendChild(t);
     while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => t.classList.add('out'), 2600);
-    setTimeout(() => t.remove(), 3100);
+    const long = CV.settings.big || CV.settings.calm ? 2600 : 0; // крупный текст и спокойный режим — сообщения висят дольше
+    setTimeout(() => t.classList.add('out'), 2600 + long);
+    setTimeout(() => t.remove(), 3100 + long);
   };
 
   /* ---------- HUD ---------- */
@@ -249,6 +250,9 @@
     const m = ui.open('settings', `
       <h3 class="px">Настройки</h3>
       <label class="row"><span>Звук</span><button class="btn px" data-s="sound"></button></label>
+      <label class="row"><span>Громкость</span><input type="range" min="0" max="100" step="5" data-s="vol"></label>
+      <label class="row"><span>Крупный текст</span><button class="btn px" data-s="big"></button></label>
+      <label class="row"><span>Спокойный режим<small>День идёт вдвое медленнее, в викторинах нет таймера, сообщения висят дольше</small></span><button class="btn px" data-s="calm"></button></label>
       <label class="row"><span>Сенсорное управление</span><button class="btn px" data-s="touch"></button></label>
       <label class="row"><span>Прогресс</span><button class="btn px danger" data-s="reset">Сбросить</button></label>
       <div class="keys"><b class="px">Управление</b>
@@ -257,9 +261,16 @@
     const sync = () => {
       $('[data-s=sound]', m.el).textContent = st.sound ? 'Вкл' : 'Выкл';
       $('[data-s=touch]', m.el).textContent = { auto: 'Авто', on: 'Вкл', off: 'Выкл' }[st.touch];
+      $('[data-s=big]', m.el).textContent = st.big ? 'Вкл' : 'Выкл';
+      $('[data-s=calm]', m.el).textContent = st.calm ? 'Вкл' : 'Выкл';
+      $('[data-s=vol]', m.el).value = st.vol == null ? 100 : st.vol;
     };
     sync();
     $('[data-s=sound]', m.el).onclick = () => { st.sound = !st.sound; CV.saveSettings(); sync(); CV.sfx('click'); };
+    $('[data-s=vol]', m.el).oninput = e => { st.vol = +e.target.value; CV.saveSettings(); };
+    $('[data-s=vol]', m.el).onchange = () => CV.sfx('coin');
+    $('[data-s=big]', m.el).onclick = () => { st.big = !st.big; CV.saveSettings(); sync(); CV.sfx('click'); };
+    $('[data-s=calm]', m.el).onclick = () => { st.calm = !st.calm; CV.saveSettings(); sync(); CV.sfx('click'); };
     $('[data-s=touch]', m.el).onclick = () => { st.touch = { auto: 'on', on: 'off', off: 'auto' }[st.touch]; CV.saveSettings(); sync(); CV.game.updateTouch(); CV.sfx('click'); };
     $('[data-s=reset]', m.el).onclick = () => {
       CV.sfx('click');

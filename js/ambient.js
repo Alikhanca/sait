@@ -85,7 +85,7 @@
     if (!a) return;
     if (!master) setup(a);
     const on = CV.settings && CV.settings.sound && !document.hidden, w = on && where();
-    master.gain.setTargetAtTime(w ? 1 : 0, a.currentTime, 0.3);
+    master.gain.setTargetAtTime(w ? CV.volume() : 0, a.currentTime, 0.3);
     if (!w) return;
     const s = CV.state, m = s.minutes / 60, wet = CV.life.rain(), winter = CV.season().id === 'winter', now = a.currentTime;
     // дождь: снаружи громко, дома глуше, в шахте не слышно

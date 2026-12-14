@@ -933,3 +933,11 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .salbum-card.future, .salbum-card.empty { opacity: .5; }
 .salbum-card.now { outline: 3px solid #f08a3a; }
 @media (max-width: 480px) { .salbum-row { grid-template-columns: repeat(2, 1fr); } }
+/* настройки доступности */
+.settings { max-height: 94vh; overflow: auto; max-width: 96vw; }
+.settings .row span small { display: block; font-size: 11px; color: #6a5a4a; margin-top: 3px; }
+.settings .row input[type=range] { width: 140px; accent-color: #f08a3a; }
+html.big-ui .modal { zoom: 1.18; max-width: 82vw; max-height: 80vh; overflow: auto; }
+html.big-ui .toast { font-size: 13px; line-height: 1.7; }
+html.big-ui .hud-quests { zoom: 1.12; }
+html.big-ui .hint { font-size: 1.05em; }
