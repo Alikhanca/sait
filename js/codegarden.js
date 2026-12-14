@@ -5,22 +5,36 @@
   const ui = CV.ui, $ = ui.$, esc = CV.esc;
 
   /* ---------- симуляция: чистая функция, её же исходник уходит в Web Worker ---------- */
-  function simulate(level, tick) {
+  function simulate(level, tick, plan) {
+    plan = plan || tick;
     var P = level.plots.map(function (p) { return { stage: p.stage, dry: p.dry }; });
     var trace = [], mistakes = [], missed = [];
     var harvested = 0, seeds = level.seeds == null ? -1 : level.seeds, seedsUsed = 0;
     var count = { water: 0, plant: 0, harvest: 0 };
     function snap() { return P.map(function (p) { return { stage: p.stage, dry: p.dry }; }); }
+    var drip = level.drip || [], hold = P.map(function () { return 0; }); // hold — сколько ещё дней грядка остаётся мокрой после капельного полива
     for (var d = 0; d < level.days; d++) {
-      if (d > 0) P.forEach(function (p, i) { p.dry = !(level.rain && level.rain[d] && level.rain[d][i]); });
+      var watered = [];
+      if (d > 0) P.forEach(function (p, i) {
+        if (hold[i] > 0) { hold[i]--; p.dry = false; watered[i] = p.stage >= 0 && p.stage < 4; } // трубка поит и сегодня: растение растёт без ведра
+        else p.dry = !(level.rain && level.rain[d] && level.rain[d][i]);
+      });
       var water = level.water == null ? -1 : level.water;
-      var before = snap(), acts = [], watered = [];
+      var before = snap(), acts = [], planned = null;
+      var mkView = function (p, i) { return Object.freeze({ id: i + 1, row: Math.floor(i / 4) + 1, col: (i % 4) + 1, empty: p.stage < 0, stage: p.stage, dry: p.stage >= 0 && p.dry, ready: p.stage >= 4, drip: !!drip[i] }); };
+      if (level.plan) { // режим plan(plots, ctx): один вызов в день, функция сама обходит грядки циклом и возвращает массив действий
+        try {
+          planned = plan(P.map(mkView), Object.freeze({ day: d + 1, days: level.days, water: water < 0 ? Infinity : water, seeds: seeds < 0 ? Infinity : seeds }));
+        } catch (e) { return { error: _t("Ошибка в plan(), день {0}: {1}", (d + 1), (e && e.message ? e.message : e)), trace: trace }; }
+        if (!Array.isArray(planned)) return { error: _t("plan() должна вернуть массив действий, например ['water', 'plant', …]. День {0}", (d + 1)), trace: trace };
+      }
       for (var i = 0; i < P.length; i++) {
         var p = P[i], n = '#' + (i + 1);
-        var view = Object.freeze({ id: i + 1, row: Math.floor(i / 4) + 1, col: (i % 4) + 1, empty: p.stage < 0, stage: p.stage, dry: p.stage >= 0 && p.dry, ready: p.stage >= 4 });
+        var view = mkView(p, i);
         var ctx = Object.freeze({ day: d + 1, days: level.days, water: water < 0 ? Infinity : water, seeds: seeds < 0 ? Infinity : seeds });
         var a;
-        try { a = tick(view, ctx); } catch (e) {
+        if (planned) a = planned[i];
+        else try { a = tick(view, ctx); } catch (e) {
           return { error: _t("Ошибка в tick() на грядке {0}, день {1}: {2}", n, (d + 1), (e && e.message ? e.message : e)), trace: trace };
         }
         if (a === undefined || a === null || a === '') {
@@ -29,7 +43,14 @@
           acts.push(null); continue;
         }
         var bad = null;
-        if (a === 'water') {
+        if (a === 'drip') {
+          if (!drip[i]) bad = _t("у грядки {0} нет капельной трубки — её поливают обычным 'water'", n);
+          else if (p.stage < 0) bad = _t("полил пустую грядку {0}", n);
+          else if (p.stage >= 4) bad = _t("подсолнух {0} созрел — его надо собрать, а не поливать", n);
+          else if (!p.dry) bad = _t("грядка {0} уже мокрая — вода впустую", n);
+          else if (water === 0) bad = _t("вода закончилась, а грядка {0} снова просит полива", n);
+          else { watered[i] = true; p.dry = false; hold[i] = 1; if (water > 0) water--; count.water++; }
+        } else if (a === 'water') {
           if (p.stage < 0) bad = _t("полил пустую грядку {0}", n);
           else if (p.stage >= 4) bad = _t("подсолнух {0} созрел — его надо собрать, а не поливать", n);
           else if (!p.dry) bad = _t("грядка {0} уже мокрая — вода впустую", n);
@@ -41,9 +62,10 @@
           else { p.stage = 0; p.dry = true; if (seeds > 0) seeds--; seedsUsed++; count.plant++; }
         } else if (a === 'harvest') {
           if (p.stage < 4) bad = p.stage < 0 ? _t("на грядке {0} нечего собирать", n) : _t("рано собирать грядку {0} (стадия {1})", n, p.stage);
-          else { p.stage = -1; p.dry = true; harvested++; count.harvest++; }
-        } else bad = _t("неизвестное действие {0} на грядке {1}. Можно: 'water', 'plant', 'harvest'", JSON.stringify(String(a).slice(0, 20)), n);
+          else { p.stage = -1; p.dry = true; hold[i] = 0; harvested++; count.harvest++; }
+        } else bad = _t("неизвестное действие {0} на грядке {1}. Можно: 'water', 'plant', 'harvest'", JSON.stringify(String(a).slice(0, 20)), n) + (drip.length ? ", 'drip'" : '');
         if (bad) { mistakes.push(_t("День {0}: {1}", (d + 1), bad)); acts.push({ a: String(a), bad: true }); }
+        else if (a === 'drip') acts.push({ a: 'water', drip: true });
         else acts.push({ a: a });
       }
       P.forEach(function (p, i) { if (watered[i]) p.stage = Math.min(4, p.stage + 1); });
@@ -85,6 +107,21 @@
       starter: _t("function tick(plot, ctx) {\n  // ctx.water — вёдер осталось сегодня\n  // ctx.day — номер дня\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n"),
       hint: "function tick(plot, ctx) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) return 'water';\n}\n",
     },
+    {
+      id: 5, title: _t("Капельный полив"), strict: false, days: 8, water: 3,
+      goal: _t("В первом ряду (row 1) проложены капельные трубки: plot.drip = true. Действие 'drip' тратит одно ведро, но поит грядку два дня подряд: сегодня и завтра. Вёдер всего 3 в день. Полей капельно всё, что можно, — и урожай будет больше."),
+      plots: L([2, 1, 3, 0, 3, 2, -1, 1, 2, 3, 1, -1]),
+      drip: [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+      starter: _t("function tick(plot, ctx) {\n  // plot.drip — у грядки есть капельная трубка\n  // 'drip' — капельный полив (мокро 2 дня)\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) return 'water';\n}\n"),
+      hint: "function tick(plot, ctx) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) {\n    return plot.drip ? 'drip' : 'water';\n  }\n}\n",
+    },
+    {
+      id: 6, title: _t("Вода по приоритету"), strict: false, days: 4, water: 4, plan: true,
+      goal: _t("Новый режим: функция plan(plots, ctx) вызывается раз в день и получает все 12 грядок. Верни массив действий (acts[plot.id - 1] = 'water'). Воды — 4 ведра на 12 сухих грядок. Обойди грядки циклом и полей сначала те, что ближе к урожаю: отсортируй по plot.stage."),
+      plots: L([0, 1, 3, 0, 2, 1, 3, 0, 2, 1, 2, 0]),
+      starter: _t("function plan(plots, ctx) {\n  const acts = [];\n  let water = ctx.water;\n  // сейчас поливаем по порядку: 1, 2, 3…\n  // подсказка: plots.slice().sort((a, b) => b.stage - a.stage)\n  for (const p of plots) {\n    if (p.ready) acts[p.id - 1] = 'harvest';\n    else if (p.dry && water > 0) {\n      acts[p.id - 1] = 'water';\n      water--;\n    }\n  }\n  return acts;\n}\n"),
+      hint: "function plan(plots, ctx) {\n  const acts = [];\n  let water = ctx.water;\n  const order = plots.slice().sort((a, b) => b.stage - a.stage);\n  for (const p of order) {\n    if (p.ready) acts[p.id - 1] = 'harvest';\n    else if (p.dry && water > 0) {\n      acts[p.id - 1] = 'water';\n      water--;\n    }\n  }\n  return acts;\n}\n",
+    },
   ];
   // эталонные решения ментора — по ним считается цель урожая
   const REF = [
@@ -92,16 +129,31 @@
     p => (p.empty ? 'plant' : p.dry ? 'water' : undefined),
     p => (p.ready ? 'harvest' : p.empty ? 'plant' : p.dry ? 'water' : undefined),
     (p, c) => (p.ready ? 'harvest' : p.empty ? 'plant' : p.dry && c.water > 0 ? 'water' : undefined),
+    (p, c) => (p.ready ? 'harvest' : p.empty ? 'plant' : p.dry && c.water > 0 ? (p.drip ? 'drip' : 'water') : undefined),
+    (plots, c) => {
+      const acts = []; let w = c.water;
+      for (const p of plots.slice().sort((a, b) => b.stage - a.stage)) { if (p.ready) acts[p.id - 1] = 'harvest'; else if (p.dry && w > 0) { acts[p.id - 1] = 'water'; w--; } }
+      return acts;
+    },
   ];
   LEVELS.forEach((lv, i) => { lv.target = simulate(lv, REF[i]).harvested; });
 
   /* ---------- запуск кода игрока в изолированном потоке ---------- */
   const SIM_SRC = simulate.toString();
+  // в Web Worker нет _t: передаём туда переводы всех строк simulate() и маленькую функцию подстановки {0}
+  const SIM_T = (() => {
+    const D = {};
+    for (const m of SIM_SRC.matchAll(/_t\("((?:[^"\\]|\\.)*)"/g)) { const k = JSON.parse('"' + m[1] + '"'); D[k] = CV.i18n ? CV.i18n.raw(k) : k; }
+    return 'var __T = ' + JSON.stringify(D) + ';\nfunction _t(s) { var a = arguments, r = __T[s] || s; return r.replace(/\\{(\\d+)\\}/g, function (m, i) { return a[+i + 1] == null ? "" : String(a[+i + 1]); }); }';
+  })();
   function runCode(code, level, timeout) {
     return new Promise(resolve => {
       let w, url, done = false;
       const finish = r => { if (done) return; done = true; clearTimeout(t); try { w && w.terminate(); } catch (e) { /* */ } if (url) URL.revokeObjectURL(url); resolve(r); };
-      const src = _t("\"use strict\";\n{0}\n;\n{1}\nonmessage = function (e) { if (typeof tick !== \"function\") { postMessage({ error: \"Не нашёл функцию tick(plot, ctx). Объяви её: function tick(plot, ctx) { ... }\" }); return; } try { postMessage(simulate(e.data, tick)); } catch (err) { postMessage({ error: String(err && err.message || err) }); } };", code, SIM_SRC);
+      const fn = level.plan ? 'plan' : 'tick', sig = level.plan ? 'plan(plots, ctx)' : 'tick(plot, ctx)';
+      const noFn = _t("Не нашёл функцию {0}. Объяви её: function {0} { ... }", sig);
+      const src = '"use strict";\n' + code + '\n;\n' + SIM_T + '\n' + SIM_SRC +
+        '\nonmessage = function (e) { if (typeof ' + fn + ' !== "function") { postMessage({ error: ' + JSON.stringify(noFn) + ' }); return; } try { postMessage(simulate(e.data, ' + fn + ')); } catch (err) { postMessage({ error: String(err && err.message || err) }); } };';
       try {
         url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
         w = new Worker(url);
@@ -109,7 +161,7 @@
       const t = setTimeout(() => finish({ error: _t("Код работает слишком долго. Возможно, в нём бесконечный цикл.") }), timeout || 1500);
       w.onmessage = e => finish(e.data);
       w.onerror = e => { e.preventDefault(); finish({ error: (e.message || _t("Ошибка в коде")).replace(/^Uncaught /, '') + (e.lineno > 1 ? _t(" (строка {0})", e.lineno - 1) : '') }); };
-      w.postMessage({ days: level.days, water: level.water, plots: level.plots, rain: level.rain || null, seeds: level.seeds == null ? null : level.seeds });
+      w.postMessage({ days: level.days, water: level.water, plots: level.plots, rain: level.rain || null, seeds: level.seeds == null ? null : level.seeds, drip: level.drip || null, plan: !!level.plan });
     });
   }
 
@@ -120,20 +172,20 @@
     IMG = { dry: CV.spr.plotDry.toDataURL(), wet: CV.spr.plotWet.toDataURL(), crops: CV.spr.crops.map(c => c.toDataURL()) };
     return IMG;
   }
-  function cellHTML(p, act, i) {
+  function cellHTML(p, act, i, drip) {
     const im = imgs();
     const badge = act ? (act.bad ? '<b class="cg-bad">✕</b>' : `<img class="cg-act" src="${CV.iconURL[{ water: 'drop', plant: 'seed', harvest: 'sunflower' }[act.a]]}" alt="">`) : '';
     return `<div class="cg-cell ${act && act.bad ? 'bad' : ''}" title="${_t("Грядка #{0}", i + 1)}">
       <img class="cg-plot" src="${p.stage >= 0 && !p.dry ? im.wet : im.dry}" alt="">
       ${p.stage >= 0 ? `<img class="cg-crop" src="${im.crops[p.stage]}" alt="">` : ''}
-      <span class="cg-n">${i + 1}</span>${badge}</div>`;
+      <span class="cg-n">${i + 1}</span>${drip ? '<i class="cg-drip"></i>' : ''}${badge}</div>`;
   }
 
   /* ---------- призрачный забег: лучший результат уровня идёт рядом с твоим ----------
      Сравниваем урожай, при равенстве побеждает более короткий код (без пробелов и комментариев). */
   const codeLen = src => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/\s+/g, '').length;
-  const ACT_CH = { water: 'w', plant: 'p', harvest: 'h' }, CH_ACT = { w: 'water', p: 'plant', h: 'harvest' };
-  const pack = trace => trace.map(t => t.acts.map(a => (a ? (a.bad ? 'x' : ACT_CH[a.a] || 'x') : '.')).join(''));
+  const ACT_CH = { water: 'w', plant: 'p', harvest: 'h' }, CH_ACT = { w: 'water', p: 'plant', h: 'harvest', d: 'drip' };
+  const pack = trace => trace.map(t => t.acts.map(a => (a ? (a.bad ? 'x' : a.drip ? 'd' : ACT_CH[a.a] || 'x') : '.')).join(''));
   const better = (a, b) => !b || a.h > b.h || (a.h === b.h && a.len < b.len);
   function ghostFor(lv) {
     const i = LEVELS.indexOf(lv);
@@ -148,7 +200,9 @@
     }
     return best;
   }
-  const replay = (lv, acts) => simulate(lv, (v, c) => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]]).trace;
+  const replay = (lv, acts) => simulate(lv, lv.plan
+    ? (plots, c) => plots.map(v => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]])
+    : (v, c) => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]]).trace;
   function miniHTML(plots, acts) {
     const im = imgs();
     return plots.map((p, i) => `<div class="cg-mini ${acts && acts[i] && acts[i].bad ? 'bad' : ''}"><img src="${p.stage >= 0 && !p.dry ? im.wet : im.dry}" alt="">${p.stage >= 0 ? `<img class="cg-mcrop" src="${im.crops[p.stage]}" alt="">` : ''}${acts && acts[i] && !acts[i].bad ? `<i class="cg-ma">${{ water: '💧', plant: '🌱', harvest: '🌻' }[acts[i].a]}</i>` : ''}</div>`).join('');
@@ -162,6 +216,8 @@
     ['plot.stage', _t("стадия: −1 пусто, 0…4")],
     ['plot.id, row, col', _t("номер, ряд (1–3), столбец (1–4)")],
     ['ctx.day, ctx.water', _t("день и сколько вёдер осталось")],
+    ['plot.drip', _t("есть капельная трубка: можно вернуть 'drip' (уровень 5)")],
+    ['plan(plots, ctx)', _t("уровень 6: одна функция на день, все грядки в массиве plots")],
   ];
 
   function open(startLevel) {
@@ -257,7 +313,8 @@
       log.innerHTML = `<p class="cg-muted">${_t("Напиши функцию и нажми «Запустить» (или Ctrl+Enter).")}</p>`;
     }
     function drawBoard(plots, acts, st) {
-      board.innerHTML = plots.map((p, i) => cellHTML(p, acts && acts[i], i)).join('');
+      const dr = LEVELS[li].drip || [];
+      board.innerHTML = plots.map((p, i) => cellHTML(p, acts && acts[i], i, dr[i])).join('');
       status.textContent = st;
     }
 
@@ -311,7 +368,7 @@
       }
       const first = s.codeLevel <= li;
       if (first) s.codeLevel = li + 1;
-      s.gardenCode = ta.value;
+      if (!lv.plan) s.gardenCode = ta.value; // по ночам в саду работает tick(); plan() — только для своего уровня
       // сравнение с призраком и сохранение лучшего забега
       const mine = { h: r.harvested, len: codeLen(ta.value), acts: pack(r.trace) };
       s.ghost = s.ghost || {}; s.ghostWon = s.ghostWon || {};

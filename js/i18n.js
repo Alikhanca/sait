@@ -72,5 +72,7 @@
     try { if (CV.state && CV.save) CV.save(); localStorage.setItem(KEY, l); } catch (e) { /* ignore */ }
     location.reload();
   }
-  CV.i18n = { LANGS, get lang() { return lang; }, set, hash };
+  // перевод без подстановки {0}: для кода, который сам подставит значения (например, в Web Worker)
+  const raw = s => { if (!dict) return s; const r = dict[hash(s)]; return r == null ? s : r; };
+  CV.i18n = { LANGS, get lang() { return lang; }, set, hash, raw };
 })();

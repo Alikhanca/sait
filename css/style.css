@@ -1030,3 +1030,6 @@ table.tc tr.none td { color: #8a7f9a; }
 .tf-backup code { background: #fff; border: 2px dashed #8a7f9a; padding: 6px; text-align: center; font: 14px ui-monospace, Menlo, Consolas, monospace; }
 .tf-opts { display: flex; flex-direction: column; gap: 8px; }
 .tf-opts .btn { white-space: normal; text-align: left; font-size: 10px; line-height: 1.5; }
+/* Код-сад: капельная трубка */
+.cg-drip { position: absolute; left: 0; right: 0; bottom: 18%; height: 3px; background: #3a7fd0; border-top: 1px solid #93d3f7; pointer-events: none; }
+.cg-drip::after { content: ''; position: absolute; left: 30%; top: 3px; width: 2px; height: 3px; background: #93d3f7; box-shadow: 14px 0 #93d3f7; }

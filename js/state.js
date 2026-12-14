@@ -239,7 +239,7 @@
     { id: 'harvest', icon: 'sunflower', n: _t("Первый урожай"), d: _t("Собери подсолнух в саду"), t: s => s.harvested >= 1 },
     { id: 'farmer', icon: 'seed', n: _t("Фермер"), d: _t("Собери 10 подсолнухов"), t: s => s.harvested >= 10 },
     { id: 'books', icon: 'book', n: _t("Библиотекарь"), d: _t("Отсортируй книги в библиотеке"), t: s => s.projects.cs50 > 0 },
-    { id: 'coder', icon: 'bolt', n: _t("Садовник-программист"), d: _t("Пройди все уровни Код-сада"), t: s => (s.codeLevel || 0) >= 4 },
+    { id: 'coder', icon: 'bolt', n: _t("Садовник-программист"), d: _t("Пройди все уровни Код-сада"), t: s => (s.codeLevel || 0) >= (CV.codeGarden ? CV.codeGarden.LEVELS.length : 4) },
     { id: 'bugs', icon: 'bug', n: _t("Охотник за багами"), d: _t("Пройди Лабораторию тестов"), t: () => CV.bonus().qa > 0 },
     { id: 'sql', icon: 'chart', n: _t("Аналитик"), d: _t("Пройди Офис аналитики"), t: () => CV.bonus().sql > 0 },
     { id: 'miner', icon: 'pickaxe', n: _t("Шахтёр"), d: _t("Разбей 10 камней киркой"), t: s => s.rocks.length >= 10 },
