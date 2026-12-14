@@ -48,13 +48,13 @@
 
   /* ---------- NPC ---------- */
   const NPCS = [
-    { id: 'aidar', name: 'Ментор Айдар', tag: 'cs50', x: 198, y: 216, bg: '#d8ccf5' },
-    { id: 'madina', name: 'Ментор Мадина', tag: 'frontend', x: 146, y: 298, bg: '#fbd9b0' },
-    { id: 'erlan', name: 'Ментор Амир', tag: 'backend', x: 662, y: 216, bg: '#c6ece6' },
-    { id: 'asel', name: 'Ментор Асель', tag: 'mobile', x: 588, y: 416, bg: '#f9cfe0' },
-    { id: 'daniyar', name: 'Ментор Данияр', tag: 'qa', x: 978, y: 216, bg: '#d6efc0' },
-    { id: 'aigerim', name: 'Ментор Айгерим', tag: 'data', x: 274, y: 696, bg: '#cfdcf5' },
-    { id: 'timur', name: 'Капитан Тимур', tag: 'git', x: 1032, y: 316, bg: '#d4e6f5' },
+    { id: 'aidar', name: _t("Ментор Айдар"), tag: 'cs50', x: 198, y: 216, bg: '#d8ccf5' },
+    { id: 'madina', name: _t("Ментор Мадина"), tag: 'frontend', x: 146, y: 298, bg: '#fbd9b0' },
+    { id: 'erlan', name: _t("Ментор Амир"), tag: 'backend', x: 662, y: 216, bg: '#c6ece6' },
+    { id: 'asel', name: _t("Ментор Асель"), tag: 'mobile', x: 588, y: 416, bg: '#f9cfe0' },
+    { id: 'daniyar', name: _t("Ментор Данияр"), tag: 'qa', x: 978, y: 216, bg: '#d6efc0' },
+    { id: 'aigerim', name: _t("Ментор Айгерим"), tag: 'data', x: 274, y: 696, bg: '#cfdcf5' },
+    { id: 'timur', name: _t("Капитан Тимур"), tag: 'git', x: 1032, y: 316, bg: '#d4e6f5' },
   ];
   // менторы не стоят столбом: у каждого своё дело, и он переходит между 2–3 местами у своего дома
   const JOBS = {
@@ -235,20 +235,20 @@
   function selectItem(id) { const i = CV.state.inv.findIndex(s => s && s.id === id); if (i >= 0 && i < 8) { CV.state.sel = i; CV.hud.update(); } }
   function hasSel(id) { const it = CV.state.inv[CV.state.sel]; return it && it.id === id; }
 
-  const petTarget = () => ({ x: pet.x, y: pet.y - 4, r: 10, label: 'Погладить Байта', act: petCat });
+  const petTarget = () => ({ x: pet.x, y: pet.y - 4, r: 10, label: _t("Погладить Байта"), act: petCat });
   function targets() {
     const s = CV.state, L = [];
     CV.todo.check(); // доска дел: заметить, что все дела сделаны
     if (home) {
       const R = CV.homeRoom;
-      L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: 'Выйти на улицу', act: leaveHome });
-      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: canSleep() ? 'Лечь спать' : 'Лечь спать (с 21:00)', act: () => { if (!canSleep()) return tooEarly(); animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
-      L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: 'Ноутбук: интернет и Код-сад', act: () => CV.browser.open() });
-      L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: 'Полка значков', act: () => ui.badges() });
-      L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: 'Каталог мебели', act: () => CV.furniture.shop() });
-      L.push({ x: R.closet.x, y: R.closet.y, r: 16, label: 'Шкаф: одежда', act: () => CV.clothes.open() });
+      L.push({ x: R.door.x, y: R.door.y + 6, r: 14, label: _t("Выйти на улицу"), act: leaveHome });
+      L.push({ x: R.bed.x, y: R.bed.y, r: 18, label: canSleep() ? _t("Лечь спать") : _t("Лечь спать (с 21:00)"), act: () => { if (!canSleep()) return tooEarly(); animate('sleep', { end: () => sleep() }); CV.sfx('click'); } });
+      L.push({ x: R.laptop.x, y: R.laptop.y, r: 16, label: _t("Ноутбук: интернет и Код-сад"), act: () => CV.browser.open() });
+      L.push({ x: R.shelf.x, y: R.shelf.y, r: 16, label: _t("Полка значков"), act: () => ui.badges() });
+      L.push({ x: CV.furniture.spot.x, y: CV.furniture.spot.y, r: 12, label: _t("Каталог мебели"), act: () => CV.furniture.shop() });
+      L.push({ x: R.closet.x, y: R.closet.y, r: 16, label: _t("Шкаф: одежда"), act: () => CV.clothes.open() });
       CV.furniture.targets(L);
-      L.push({ x: R.board.x, y: R.board.y, r: 16, label: CV.todo.ready() ? 'Доска дел · награда!' : 'Доска дел', act: () => CV.todo.open() });
+      L.push({ x: R.board.x, y: R.board.y, r: 16, label: CV.todo.ready() ? _t("Доска дел · награда!") : _t("Доска дел"), act: () => CV.todo.open() });
       if (s.pet && !CV.hide.on()) L.push(petTarget());
       return L;
     }
@@ -262,64 +262,64 @@
     }
     if (cave) {
       const C = cave;
-      L.push({ x: C.up.x, y: C.up.y - 4, r: 16, label: C.floor === 1 ? 'Выйти наружу' : 'Подняться на ярус ' + (C.floor - 1), act: goUp });
-      if (C.term) L.push({ x: C.term.x, y: C.term.y - 4, r: 14, label: 'Старый терминал: сборка строки', act: () => CV.mini.assemble() });
-      if (C.down) L.push({ x: C.down.x, y: C.down.y, r: 16, label: 'Спуститься на ярус ' + (C.floor + 1), act: goDown });
+      L.push({ x: C.up.x, y: C.up.y - 4, r: 16, label: C.floor === 1 ? _t("Выйти наружу") : _t("Подняться на ярус {0}", C.floor - 1), act: goUp });
+      if (C.term) L.push({ x: C.term.x, y: C.term.y - 4, r: 14, label: _t("Старый терминал: сборка строки"), act: () => CV.mini.assemble() });
+      if (C.down) L.push({ x: C.down.x, y: C.down.y, r: 16, label: _t("Спуститься на ярус {0}", (C.floor + 1)), act: goDown });
       const mv = C.miner && C.miner.on && C.miner.v;
-      if (mv) L.push({ x: mv.x, y: mv.y - 4, r: 24, label: 'Говорить: Бауыржан', act: () => {
+      if (mv) L.push({ x: mv.x, y: mv.y - 4, r: 24, label: _t("Говорить: Бауыржан"), act: () => {
         const v = CV.village.list.find(v => v.work === 'mine'), was = v.act;
         mv.dir = faceOf(mv, pl); mv.faceT = 2;
         v.act = 'pick'; CV.village.talk(v); v.act = was;
       } });
       if (s.pet && !CV.hide.on()) L.push(petTarget());
-      for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: 'Добыть: ' + CV.ITEMS[o.k].name.toLowerCase(), act: () => mineOre(o) });
+      for (const o of C.ores) if (!o.gone) L.push({ x: o.x, y: o.y - 4, r: 12, ore: true, label: _t("Добыть: {0}", CV.ITEMS[o.k].name.toLowerCase()), act: () => mineOre(o) });
       return L;
     }
-    L.push({ x: W.cave.x, y: W.cave.y - 10, r: 16, label: 'Войти в шахту', act: enterCave });
+    L.push({ x: W.cave.x, y: W.cave.y - 10, r: 16, label: _t("Войти в шахту"), act: enterCave });
     { const fh = CV.holiday(); if (fh) { const p = CV.fest.spot(); L.push({ x: p.x, y: p.y - 6, r: 18, label: fh.label, act: CV.fest.visit }); } } // праздник на площади
-    if (s.git) L.push({ x: W.boat.x, y: W.boat.y - 18, r: 16, label: 'Плыть на остров хакатона', act: () => enterArea('island') });
-    L.push({ x: W.pierSign.x, y: W.pierSign.y, r: 14, label: 'Git-причал', act: () => CV.git.talk() });
-    L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: 'Обменник', act: () => CV.cave.exchange() });
-    for (const n of NPCS) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить', act: () => talk(n), npc: n });
-    for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: 'Говорить: ' + v.name, act: () => { CV.friends.met(v); CV.village.talk(v); }, npc: v });
-    for (const h of Object.values(W.huts)) L.push({ x: h.door.x, y: h.door.y - 2, r: 13, label: 'Постучать', act: () => CV.village.knock(h.id) });
+    if (s.git) L.push({ x: W.boat.x, y: W.boat.y - 18, r: 16, label: _t("Плыть на остров хакатона"), act: () => enterArea('island') });
+    L.push({ x: W.pierSign.x, y: W.pierSign.y, r: 14, label: _t("Git-причал"), act: () => CV.git.talk() });
+    L.push({ x: W.kiosk.x, y: W.kiosk.y + 2, r: 18, label: _t("Обменник"), act: () => CV.cave.exchange() });
+    for (const n of NPCS) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: _t("Говорить"), act: () => talk(n), npc: n });
+    for (const v of CV.village.list) if (!v.inside) L.push({ x: v.x, y: v.y - 4, r: 16, label: _t("Говорить: {0}", v.name), act: () => { CV.friends.met(v); CV.village.talk(v); }, npc: v });
+    for (const h of Object.values(W.huts)) L.push({ x: h.door.x, y: h.door.y - 2, r: 13, label: _t("Постучать"), act: () => CV.village.knock(h.id) });
     const B = W.buildings;
-    L.push({ x: B.home.door.x, y: B.home.door.y, r: 18, label: 'Войти домой', act: enterHome });
-    L.push({ x: B.bakery.door.x, y: B.bakery.door.y, r: 16, label: 'Пекарня', act: () => CV.village.bakery() });
-    L.push({ x: W.mailbox.x, y: W.mailbox.y - 4, r: 12, label: CV.village.hasMail() ? 'Почта: новое письмо!' : 'Почтовый ящик', act: () => CV.village.readMail() });
-    L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: 'Библиотека: задача', act: () => CV.mini.sort() });
-    if (CV.life.alert()) L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Ночной алерт: прод упал!', act: CV.life.nightDuty });
-    else L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: 'Шахта: чинить сервер', act: () => CV.mini.server() });
-    L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: 'Мастерская: собрать', act: () => CV.mini.app() });
-    L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: 'Лаборатория: искать баги', act: () => CV.mini.bug() });
-    L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: 'Офис: SQL-запросы', act: () => CV.mini.sql() });
+    L.push({ x: B.home.door.x, y: B.home.door.y, r: 18, label: _t("Войти домой"), act: enterHome });
+    L.push({ x: B.bakery.door.x, y: B.bakery.door.y, r: 16, label: _t("Пекарня"), act: () => CV.village.bakery() });
+    L.push({ x: W.mailbox.x, y: W.mailbox.y - 4, r: 12, label: CV.village.hasMail() ? _t("Почта: новое письмо!") : _t("Почтовый ящик"), act: () => CV.village.readMail() });
+    L.push({ x: B.library.door.x, y: B.library.door.y, r: 18, label: _t("Библиотека: задача"), act: () => CV.mini.sort() });
+    if (CV.life.alert()) L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: _t("Ночной алерт: прод упал!"), act: CV.life.nightDuty });
+    else L.push({ x: B.mine.door.x, y: B.mine.door.y, r: 18, label: _t("Шахта: чинить сервер"), act: () => CV.mini.server() });
+    L.push({ x: B.workshop.door.x, y: B.workshop.door.y, r: 18, label: _t("Мастерская: собрать"), act: () => CV.mini.app() });
+    L.push({ x: B.qalab.door.x, y: B.qalab.door.y, r: 18, label: _t("Лаборатория: искать баги"), act: () => CV.mini.bug() });
+    L.push({ x: B.office.door.x, y: B.office.door.y, r: 18, label: _t("Офис: SQL-запросы"), act: () => CV.mini.sql() });
     if (s.pet && !CV.hide.on()) L.push(petTarget());
-    L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? 'Пустой сундук' : 'Тайник!', act: openSecret });
-    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.seasonTasks.active() ? CV.seasonTasks.label('valley') : 'Фонтан', act: fountain });
-    L.push({ x: W.board.x, y: W.board.y, r: 16, label: 'Читать', act: board });
-    L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: 'Сундук', act: shop });
-    L.push({ x: W.terminal.x, y: W.terminal.y, r: 14, label: 'Код-сад', act: () => CV.codeGarden.open() });
+    L.push({ x: W.secret.x, y: W.secret.y, r: 14, label: s.secret ? _t("Пустой сундук") : _t("Тайник!"), act: openSecret });
+    L.push({ x: W.fountain.x, y: W.fountain.y + 6, r: 22, label: CV.fullstackOpen() && !s.demoDone ? 'Demo Day!' : CV.seasonTasks.active() ? CV.seasonTasks.label('valley') : _t("Фонтан"), act: fountain });
+    L.push({ x: W.board.x, y: W.board.y, r: 16, label: _t("Читать"), act: board });
+    L.push({ x: W.chest.x, y: W.chest.y, r: 14, label: _t("Сундук"), act: shop });
+    L.push({ x: W.terminal.x, y: W.terminal.y, r: 14, label: _t("Код-сад"), act: () => CV.codeGarden.open() });
     W.plots.forEach((p, i) => {
       const st = s.plots[i], pp = plotPos(i);
-      L.push({ x: pp.x, y: pp.y, r: 9, plot: i, label: st.s >= 4 ? 'Собрать' : st.s < 0 ? 'Посадить' : 'Полить', act: () => plotAct(i) });
+      L.push({ x: pp.x, y: pp.y, r: 9, plot: i, label: st.s >= 4 ? _t("Собрать") : st.s < 0 ? _t("Посадить") : _t("Полить"), act: () => plotAct(i) });
     });
-    W.rocks.forEach(rk => { if (!rk.broken) L.push({ x: rk.x, y: rk.y - 3, r: 12, label: 'Разбить', act: () => breakRock(rk) }); });
+    W.rocks.forEach(rk => { if (!rk.broken) L.push({ x: rk.x, y: rk.y - 3, r: 12, label: _t("Разбить"), act: () => breakRock(rk) }); });
     benchTargets(L, W.objects);
-    if (!CV.frozen()) for (const hp of W.hoops) L.push({ x: hp.x + hp.dir * 34, y: hp.y, r: 26, label: 'Бросить мяч в кольцо', act: () => throwBall(hp) });
+    if (!CV.frozen()) for (const hp of W.hoops) L.push({ x: hp.x + hp.dir * 34, y: hp.y, r: 26, label: _t("Бросить мяч в кольцо"), act: () => throwBall(hp) });
     return L;
   }
   // на любую лавочку можно присесть (зимние лавочки у городского катка — только зимой)
   function benchTargets(L, objs) {
     for (const o of objs) if (o.img === CV.spr.bench && !(o.winter && !CV.frozen()) && !(o.warm && CV.frozen()))
-      L.push({ x: o.x + 15, y: o.y + 6, r: 16, label: 'Сесть на лавочку', act: () => sitOn(o) });
+      L.push({ x: o.x + 15, y: o.y + 6, r: 16, label: _t("Сесть на лавочку"), act: () => sitOn(o) });
   }
   function findTarget() {
     if (pl.sit) { // на лавочке у катка можно переобуться: E — коньки, шаг — встать
       const st = pl.sit, s = CV.state;
-      if (st.shoe) return { label: st.shoe.on ? 'Надеваю коньки…' : 'Переобуваюсь…', act: () => {} };
-      if (s.onSkates) return { label: 'Снять коньки', act: () => startShoe(false) };
-      if (nearRink(st.b)) return { label: 'Надеть коньки', act: () => startShoe(true) };
-      return { label: 'Встать', act: () => standUp(0) };
+      if (st.shoe) return { label: st.shoe.on ? _t("Надеваю коньки…") : _t("Переобуваюсь…"), act: () => {} };
+      if (s.onSkates) return { label: _t("Снять коньки"), act: () => startShoe(false) };
+      if (nearRink(st.b)) return { label: _t("Надеть коньки"), act: () => startShoe(true) };
+      return { label: _t("Встать"), act: () => standUp(0) };
     }
     const d = DIRV[pl.dir];
     const fx = pl.x + d[0] * 11, fy = pl.y - 3 + d[1] * 11;
@@ -329,7 +329,7 @@
       if (dist < t.r && dist < bd) { bd = dist; best = t; }
     }
     // в руке еда или находка — можно подарить (раз в день каждому)
-    if (best && best.npc) { const gid = CV.friends.giftable(best.npc); if (gid) { const n = best.npc; return Object.assign({}, best, { label: 'Подарить: ' + CV.ITEMS[gid].name, act: () => CV.friends.gift(n, gid) }); } }
+    if (best && best.npc) { const gid = CV.friends.giftable(best.npc); if (gid) { const n = best.npc; return Object.assign({}, best, { label: _t("Подарить: {0}", CV.ITEMS[gid].name), act: () => CV.friends.gift(n, gid) }); } }
     return best;
   }
   function act() {
@@ -348,7 +348,7 @@
       CV.addItem('crystal');
       animate('lift', { item: 'crystal' });
       CV.sfx('win'); burst(i, P.pinkL);
-      ui.toast('Кристальный цветок! Продай его Сауле на ярмарке за 120 монет. ' + CV.reward({ stars: 40, xp: { frontend: 40 } }), P.pink);
+      ui.toast(_t("Кристальный цветок! Продай его Сауле на ярмарке за 120 монет. {0}", CV.reward({ stars: 40, xp: { frontend: 40 } })), P.pink);
       CV.hud.update(); CV.save();
       return;
     }
@@ -364,12 +364,12 @@
         const first = s.projects.frontend === 0;
         s.projects.frontend++;
         CV.reward({ stars: 80, xp: { frontend: first ? 40 : 20 } });
-        ui.result({ win: true, title: 'Фронтенд-проект вырос!', stats: [[String(s.harvested), 'компонентов'], [String(s.projects.frontend), 'проектов']], text: 'Три компонента — и интерфейс готов. Так и собирают сайты: из маленьких переиспользуемых кусочков.', reward: '+80 очков · +XP Frontend', onClose: () => afterProject('frontend') });
-      } else ui.toast('Компонент собран! ' + r);
+        ui.result({ win: true, title: _t("Фронтенд-проект вырос!"), stats: [[String(s.harvested), _t("компонентов")], [String(s.projects.frontend), _t("проектов")]], text: _t("Три компонента — и интерфейс готов. Так и собирают сайты: из маленьких переиспользуемых кусочков."), reward: _t("+80 очков · +XP Frontend"), onClose: () => afterProject('frontend') });
+      } else ui.toast(_t("Компонент собран! {0}", r));
     } else if (p.s < 0) {
       // редкое семя сажаем, если оно выбрано в рюкзаке или обычных семян не осталось
       const rare = CV.count('rareseed') > 0 && (hasSel('rareseed') || CV.count('seed') <= 0);
-      if (!rare && CV.count('seed') <= 0) { ui.toast('Семена закончились. Купи в сундуке у сада или спроси Мадину', '#c24470'); CV.sfx('bad'); return; }
+      if (!rare && CV.count('seed') <= 0) { ui.toast(_t("Семена закончились. Купи в сундуке у сада или спроси Мадину"), '#c24470'); CV.sfx('bad'); return; }
       if (!CV.useEnergy(2)) return;
       const sid = rare ? 'rareseed' : 'seed';
       selectItem(sid);
@@ -378,7 +378,7 @@
       faceTo(plotPos(i));
       animate('plant', { at: plotPos(i) });
       CV.sfx('plant'); burst(i, P.soilL);
-      ui.toast(rare ? 'Кристальное семя посажено! Поливай — вырастет кристальный цветок' : 'Идея посажена. Теперь полей её лейкой', rare ? P.pink : undefined);
+      ui.toast(rare ? _t("Кристальное семя посажено! Поливай — вырастет кристальный цветок") : _t("Идея посажена. Теперь полей её лейкой"), rare ? P.pink : undefined);
       CV.save();
     } else {
       selectItem('can');
@@ -396,8 +396,8 @@
     CV.sfx('rock');
     for (let i = 0; i < 12; i++) particles.push({ x: rk.x, y: rk.y - 4, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 50, l: 0.6, c: i % 2 ? P.stone : P.stoneD });
     const coins = 5 + Math.floor(Math.random() * 11);
-    if (Math.random() < 0.25) { CV.addItem('gem'); float('gem', '+1', P.tealL); ui.toast('Внутри кристалл! +' + coins + ' монет', P.teal); }
-    else ui.toast('+' + coins + ' монет');
+    if (Math.random() < 0.25) { CV.addItem('gem'); float('gem', '+1', P.tealL); ui.toast(_t("Внутри кристалл! +{0} монет", coins), P.teal); }
+    else ui.toast(_t("+{0} монет", coins));
     CV.reward({ coins });
   }
 
@@ -415,7 +415,7 @@
       setFloor(1, CV.cave.level(1).spawn);
       CV.sfx('click');
       const s = CV.state;
-      if (!s.caveHint) { s.caveHint = true; setTimeout(() => ui.toast('Подойди к руде и нажми E. Продать добычу можно в обменнике у входа', '#b07a4a'), 400); }
+      if (!s.caveHint) { s.caveHint = true; setTimeout(() => ui.toast(_t("Подойди к руде и нажми E. Продать добычу можно в обменнике у входа"), '#b07a4a'), 400); }
       else ui.toast(CV.FLOORS[1].n, '#b07a4a');
       CV.save();
     });
@@ -437,7 +437,7 @@
     const f = cave.floor + 1, need = CV.FLOORS[f].need;
     if (CV.pickLevel() < need) {
       CV.sfx('bad');
-      ui.toast('Здесь порода твёрже. Нужна ' + CV.PICKS[need].n.toLowerCase() + ': купи её в обменнике', '#c24470');
+      ui.toast(_t("Здесь порода твёрже. Нужна {0}: купи её в обменнике", CV.PICKS[need].n.toLowerCase()), '#c24470');
       return;
     }
     fadeTo(() => { const L = CV.cave.level(f); setFloor(f, L.spawn); ui.toast(CV.FLOORS[f].n, '#b07a4a'); CV.save(); });
@@ -462,9 +462,9 @@
     float(CV.itemIcon(o.k), '+' + n, col === '#3a3640' ? '#c9c2b8' : col);
     for (let i = 0; i < 16; i++) particles.push({ x: o.x, y: o.y - 5, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 50, l: 0.7, c: i % 3 ? col : '#fff' });
     CV.sfx(o.k === 'diamond' || o.k === 'gem' || o.k === 'gold' ? 'win' : 'coin');
-    ui.toast((lucky ? 'Удача! ' : '') + '+' + n + ' · ' + CV.ITEMS[o.k].name, col === '#3a3640' ? '#8a8378' : col);
+    ui.toast((lucky ? _t("Удача! ") : '') + '+' + n + ' · ' + CV.ITEMS[o.k].name, col === '#3a3640' ? '#8a8378' : col);
     CV.reward({ xp: { backend: o.k === 'diamond' ? 10 : 2 } });
-    if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast('На этом ярусе руда кончилась. Завтра нарастёт новая', '#b07a4a'), 900);
+    if (cave.ores.every(x => x.gone)) setTimeout(() => ui.toast(_t("На этом ярусе руда кончилась. Завтра нарастёт новая"), '#b07a4a'), 900);
   }
   // выходы на улицу долины: из шахты и из дома
   const CAVE_OUT = () => ({ x: W.cave.x, y: W.cave.y + 12, dir: 0 });
@@ -484,7 +484,7 @@
       putAt({ x: 88, y: 108, dir: 3 });
       CV.sfx('click');
       const s = CV.state;
-      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast('Твой дом! Кровать — лечь спать (с 21:00), ноутбук — интернет и Код-сад, полка — твои значки', P.orange), 400); }
+      if (!s.homeHint) { s.homeHint = true; setTimeout(() => ui.toast(_t("Твой дом! Кровать — лечь спать (с 21:00), ноутбук — интернет и Код-сад, полка — твои значки"), P.orange), 400); }
     });
   }
   function leaveHome() {
@@ -505,7 +505,7 @@
       CV.sfx('click');
       const s = CV.state; s.visited = s.visited || {};
       const first = !s.visited[id]; s.visited[id] = true;
-      setTimeout(() => ui.toast(id === 'city' ? (first ? 'Добро пожаловать в Город! Загляни к акиму в ратушу, на рынок, в парк и на стадион' : 'Город') : (first ? 'Остров хакатона! Поговори с Камилой у сцены' : 'Остров хакатона'), id === 'city' ? '#9b5de5' : '#e0457b'), 350);
+      setTimeout(() => ui.toast(id === 'city' ? (first ? _t("Добро пожаловать в Город! Загляни к акиму в ратушу, на рынок, в парк и на стадион") : _t("Город")) : (first ? _t("Остров хакатона! Поговори с Камилой у сцены") : _t("Остров хакатона")), id === 'city' ? '#9b5de5' : '#e0457b'), 350);
       CV.save();
     });
   }
@@ -517,17 +517,17 @@
 
   function shop() {
     const s = CV.state;
-    const m = ui.open('shop', `<h3 class="px">${CV.iconHTML('chest', 'sm')} Сундук сада</h3>
-      <p>Здесь можно купить семена идей и продать находки.</p>
-      <button class="btn orange px" data-b>Купить 3 семени · 15 ${CV.iconHTML('coin', 'xs')}</button>
-      <button class="btn px" data-g>Продать кристаллы (${CV.count('gem')}) · 25 ${CV.iconHTML('coin', 'xs')}</button>
-      <button class="btn ghost px" data-x>Закрыть</button>`);
+    const m = ui.open('shop', `<h3 class="px">${_t("{0} Сундук сада", CV.iconHTML('chest', 'sm'))}</h3>
+      <p>${_t("Здесь можно купить семена идей и продать находки.")}</p>
+      <button class="btn orange px" data-b>${_t("Купить 3 семени · 15 {0}", CV.iconHTML('coin', 'xs'))}</button>
+      <button class="btn px" data-g>${_t("Продать кристаллы ({0}) · 25 {1}", CV.count('gem'), CV.iconHTML('coin', 'xs'))}</button>
+      <button class="btn ghost px" data-x>${_t("Закрыть")}</button>`);
     m.el.querySelector('[data-b]').onclick = () => {
-      if (s.coins < 15) { ui.toast('Не хватает монет. Реши задачу в любой зоне!', '#c24470'); CV.sfx('bad'); return; }
-      s.coins -= 15; CV.addItem('seed', 3); CV.sfx('coin'); ui.toast('+3 семени идеи'); CV.save(); ui.close(m); shop();
+      if (s.coins < 15) { ui.toast(_t("Не хватает монет. Реши задачу в любой зоне!"), '#c24470'); CV.sfx('bad'); return; }
+      s.coins -= 15; CV.addItem('seed', 3); CV.sfx('coin'); ui.toast(_t("+3 семени идеи")); CV.save(); ui.close(m); shop();
     };
     m.el.querySelector('[data-g]').onclick = () => {
-      const n = CV.count('gem'); if (!n) { ui.toast('Кристаллов нет. Разбивай камни киркой'); return; }
+      const n = CV.count('gem'); if (!n) { ui.toast(_t("Кристаллов нет. Разбивай камни киркой")); return; }
       CV.takeItem('gem', n); s.coins += n * 25; CV.sfx('coin'); CV.hud.update(); CV.save(); ui.close(m); shop();
     };
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
@@ -537,17 +537,17 @@
   function fountain() {
     const s = CV.state;
     if (CV.seasonTasks.active() && !(CV.fullstackOpen() && !s.demoDone)) return CV.seasonTasks.open('valley'); // сезонные задания с подарками (зимой здесь ёлка)
-    if (s.demoDone) { ui.toast('Demo Day уже пройден! Можно дальше прокачивать навыки', P.yellowD); return; }
+    if (s.demoDone) { ui.toast(_t("Demo Day уже пройден! Можно дальше прокачивать навыки"), P.yellowD); return; }
     if (!CV.fullstackOpen()) {
       const miss = [];
       if (!s.projects.cs50) miss.push('CS50'); if (!s.projects.frontend) miss.push('Frontend');
       if (!s.projects.backend) miss.push('Backend'); if (!s.projects.mobile) miss.push('Mobile');
-      ui.toast('Demo Day откроется после проектов в зонах: ' + miss.join(', '), P.yellowD);
+      ui.toast(_t("Demo Day откроется после проектов в зонах: {0}", miss.join(', ')), P.yellowD);
       return;
     }
-    ui.dialog({ who: 'aidar', name: 'Ментор Айдар', tag: 'fullstack', bg: '#fbe3a0',
-      text: 'Вот и Demo Day! Все менторы собрались у фонтана. Покажешь, что вырастил в долине? Жюри задаст пару вопросов.',
-      options: [{ t: 'Показать проекты!', fn: () => CV.mini.demo() }, { t: 'Ещё не готов' }] });
+    ui.dialog({ who: 'aidar', name: _t("Ментор Айдар"), tag: 'fullstack', bg: '#fbe3a0',
+      text: _t("Вот и Demo Day! Все менторы собрались у фонтана. Покажешь, что вырастил в долине? Жюри задаст пару вопросов."),
+      options: [{ t: _t("Показать проекты!"), fn: () => CV.mini.demo() }, { t: _t("Ещё не готов") }] });
   }
 
   function talk(n) {
@@ -567,39 +567,39 @@
     const D = (text, options) => ui.dialog({ who: n.id, name: n.name, tag: n.tag, bg: n.bg, text, options });
     if (n.id === 'aidar') {
       if (first) {
-        return D('Добро пожаловать в долину! Каждый проект здесь начинается с идеи. Хочешь проверить, как ты думаешь алгоритмами?', [
-          { t: 'Давай задачу!', fn: () => CV.mini.sort() },
-          { t: 'Сначала осмотрюсь', fn: () => D('Конечно! Держи конспект CS50 — он в рюкзаке. Загляни в сад, шахту и мастерскую: там ждут другие менторы. Когда соберёшь проект в каждой зоне, приходи к фонтану на Demo Day.', [{ t: 'Договорились' }]) },
+        return D(_t("Добро пожаловать в долину! Каждый проект здесь начинается с идеи. Хочешь проверить, как ты думаешь алгоритмами?"), [
+          { t: _t("Давай задачу!"), fn: () => CV.mini.sort() },
+          { t: _t("Сначала осмотрюсь"), fn: () => D(_t("Конечно! Держи конспект CS50 — он в рюкзаке. Загляни в сад, шахту и мастерскую: там ждут другие менторы. Когда соберёшь проект в каждой зоне, приходи к фонтану на Demo Day."), [{ t: _t("Договорились") }]) },
         ]);
       }
-      if (CV.fullstackOpen() && !s.demoDone) return D('Ты собрал проект в каждой зоне! Иди к фонтану на площади — начинается Demo Day.', [{ t: 'Иду!' }]);
-      return D(s.projects.cs50 ? 'Ещё одна полка ждёт! С каждым разом книг больше, а очков — тоже.' : 'Книги в библиотеке перепутались. Расставишь их пузырьковой сортировкой?', [
-        { t: 'Давай задачу!', fn: () => CV.mini.sort() }, { t: 'Позже' }]);
+      if (CV.fullstackOpen() && !s.demoDone) return D(_t("Ты собрал проект в каждой зоне! Иди к фонтану на площади — начинается Demo Day."), [{ t: _t("Иду!") }]);
+      return D(s.projects.cs50 ? _t("Ещё одна полка ждёт! С каждым разом книг больше, а очков — тоже.") : _t("Книги в библиотеке перепутались. Расставишь их пузырьковой сортировкой?"), [
+        { t: _t("Давай задачу!"), fn: () => CV.mini.sort() }, { t: _t("Позже") }]);
     }
     if (n.id === 'madina') {
       let extra = '';
-      if (CV.count('seed') === 0) { CV.addItem('seed', 3); extra = ' Держи ещё три семени!'; }
-      if (!s.codeLevel) return D('Сад — это фронтенд: из семени идеи вырастает интерфейс. Посади семя и поливай: каждый полив — вопрос по HTML, CSS или JS. А ещё рядом стоит пульт Код-сада: напиши на JavaScript функцию полива, и сад будет расти сам, пока ты спишь!' + extra, [
-        { t: 'Открыть Код-сад', fn: () => CV.codeGarden.open() }, { t: 'Вёрстка по макету', fn: () => CV.mini.layout() }, { t: 'Понятно!' }]);
-      return D('Твой код уже ухаживает за садом по ночам. Хочешь улучшить программу или пройти следующий уровень?' + extra, [
-        { t: 'Открыть Код-сад', fn: () => CV.codeGarden.open() }, { t: 'Вёрстка по макету', fn: () => CV.mini.layout() }, { t: 'Позже' }]);
+      if (CV.count('seed') === 0) { CV.addItem('seed', 3); extra = _t(" Держи ещё три семени!"); }
+      if (!s.codeLevel) return D(_t("Сад — это фронтенд: из семени идеи вырастает интерфейс. Посади семя и поливай: каждый полив — вопрос по HTML, CSS или JS. А ещё рядом стоит пульт Код-сада: напиши на JavaScript функцию полива, и сад будет расти сам, пока ты спишь!{0}", extra), [
+        { t: _t("Открыть Код-сад"), fn: () => CV.codeGarden.open() }, { t: _t("Вёрстка по макету"), fn: () => CV.mini.layout() }, { t: _t("Понятно!") }]);
+      return D(_t("Твой код уже ухаживает за садом по ночам. Хочешь улучшить программу или пройти следующий уровень?{0}", extra), [
+        { t: _t("Открыть Код-сад"), fn: () => CV.codeGarden.open() }, { t: _t("Вёрстка по макету"), fn: () => CV.mini.layout() }, { t: _t("Позже") }]);
     }
     if (n.id === 'erlan') {
-      return D(s.projects.backend ? 'Сервер работает, но нагрузка растёт. Подежуришь ещё смену?' : 'В шахте гудят сервера, но сегодня что-то сломалось: запросы падают с ошибками. Поможешь починить? Ответь правильно хотя бы на 4 запроса из 6.', [
-        { t: 'Чиню!', fn: () => CV.mini.server() }, { t: 'Позже' }]);
+      return D(s.projects.backend ? _t("Сервер работает, но нагрузка растёт. Подежуришь ещё смену?") : _t("В шахте гудят сервера, но сегодня что-то сломалось: запросы падают с ошибками. Поможешь починить? Ответь правильно хотя бы на 4 запроса из 6."), [
+        { t: _t("Чиню!"), fn: () => CV.mini.server() }, { t: _t("Позже") }]);
     }
     if (n.id === 'daniyar') {
-      return D(CV.bonus().qa ? 'Новая сборка — новые баги. Проверишь ещё партию функций?' : 'Я тестировщик. Программисты прислали функции, а тесты падают. Найди строку с ошибкой — сравни, что ждали и что получили.', [
-        { t: 'Ищу баги!', fn: () => CV.mini.bug() }, { t: 'Регулярка-ловушка', fn: () => CV.mini.regex() }, { t: 'Позже' }]);
+      return D(CV.bonus().qa ? _t("Новая сборка — новые баги. Проверишь ещё партию функций?") : _t("Я тестировщик. Программисты прислали функции, а тесты падают. Найди строку с ошибкой — сравни, что ждали и что получили."), [
+        { t: _t("Ищу баги!"), fn: () => CV.mini.bug() }, { t: _t("Регулярка-ловушка"), fn: () => CV.mini.regex() }, { t: _t("Позже") }]);
     }
     if (n.id === 'aigerim') {
-      return D(CV.bonus().sql ? 'Руководству нужны свежие цифры. Соберёшь ещё пару запросов?' : 'В офисе аналитики все ответы лежат в таблице students. Собери SQL-запрос из частей: SELECT, WHERE, ORDER BY и LIMIT — и достань нужные данные.', [
-        { t: 'Пишу запрос!', fn: () => CV.mini.sql() }, { t: 'Найди выброс', fn: () => CV.mini.outlier() }, { t: 'Позже' }]);
+      return D(CV.bonus().sql ? _t("Руководству нужны свежие цифры. Соберёшь ещё пару запросов?") : _t("В офисе аналитики все ответы лежат в таблице students. Собери SQL-запрос из частей: SELECT, WHERE, ORDER BY и LIMIT — и достань нужные данные."), [
+        { t: _t("Пишу запрос!"), fn: () => CV.mini.sql() }, { t: _t("Найди выброс"), fn: () => CV.mini.outlier() }, { t: _t("Позже") }]);
     }
     if (n.id === 'timur') return CV.git.talk();
     if (n.id === 'asel') {
-      return D(s.projects.mobile ? 'Дизайнер прислал новый макет. Соберёшь ещё один экран?' : 'В мастерской собираем мобильные приложения. Расставь компоненты экрана в правильном порядке — и приложение готово к релизу.', [
-        { t: 'Собираю!', fn: () => CV.mini.app() }, { t: 'Позже' }]);
+      return D(s.projects.mobile ? _t("Дизайнер прислал новый макет. Соберёшь ещё один экран?") : _t("В мастерской собираем мобильные приложения. Расставь компоненты экрана в правильном порядке — и приложение готово к релизу."), [
+        { t: _t("Собираю!"), fn: () => CV.mini.app() }, { t: _t("Позже") }]);
     }
   }
 
@@ -612,29 +612,29 @@
     if (s.petDay !== s.day) {
       s.petDay = s.day; s.petCount = (s.petCount || 0) + 1;
       s.energy = Math.min(100, s.energy + 10);
-      ui.toast('Байт мурлычет. +10 энергии', P.orange);
+      ui.toast(_t("Байт мурлычет. +10 энергии"), P.orange);
       CV.hud.update(); CV.save();
-    } else ui.toast('Мррр… Байт уже сегодня тебя подбодрил', P.orange);
+    } else ui.toast(_t("Мррр… Байт уже сегодня тебя подбодрил"), P.orange);
   }
   function placePet() { pet.x = pl.x - 16; pet.y = pl.y + 2; pet.moving = false; }
 
   function openSecret() {
     const s = CV.state;
-    if (s.secret) { ui.toast('Сундук пуст. Ты уже нашёл здесь клад'); return; }
+    if (s.secret) { ui.toast(_t("Сундук пуст. Ты уже нашёл здесь клад")); return; }
     s.secret = true;
     CV.addItem('gem', 3);
     animate('lift', { item: 'gem' });
     CV.sfx('win');
     for (let i = 0; i < 24; i++) particles.push({ x: W.secret.x, y: W.secret.y - 8, vx: (Math.random() - 0.5) * 70, vy: -30 - Math.random() * 50, l: 0.9, c: i % 2 ? P.yellow : P.tealL });
     const r = CV.reward({ stars: 100, coins: 50 });
-    ui.result({ win: true, title: 'Тайник в лесу!', stats: [['3', 'кристалла'], ['50', 'монет']], text: 'Кристаллы можно продать в сундуке у сада. Исследуй долину дальше — она стала больше.', reward: r });
+    ui.result({ win: true, title: _t("Тайник в лесу!"), stats: [['3', _t("кристалла")], ['50', _t("монет")]], text: _t("Кристаллы можно продать в сундуке у сада. Исследуй долину дальше — она стала больше."), reward: r });
   }
 
   /* ---------- карта мира ---------- */
   // окно карты: холст, точки на ней и моргающая метка «ты здесь»
   function openMap(title, w, h, k, below) {
     const m = ui.open('worldmap', `<h3 class="px">${title}</h3><canvas class="map-cv" width="${w}" height="${h}"></canvas>
-      ${below}<button class="btn px" data-x>Закрыть · M</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
+      ${below}<button class="btn px" data-x>${_t("Закрыть · M")}</button>`, { onKey: e => { if (e.code === 'KeyM') { ui.close(m); return true; } } });
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
     const c = m.el.querySelector('canvas'), x = c.getContext('2d');
     x.imageSmoothingEnabled = true;
@@ -651,12 +651,12 @@
     if (mode !== 'game') return;
     if (area) return showAreaMap();
     const s = CV.state, k = 4;
-    const { m, c, x, dot, blinkMe } = openMap('Карта долины', CV.MW * k, CV.MH * k, k, '<div class="map-legend"></div>');
+    const { m, c, x, dot, blinkMe } = openMap(_t("Карта долины"), CV.MW * k, CV.MH * k, k, '<div class="map-legend"></div>');
     x.drawImage(W.groundCanvas, 0, 0, c.width, c.height);
     for (const o of W.objects) if (o.kind === 'tree') { x.fillStyle = 'rgba(45,117,54,.85)'; x.fillRect(Math.round((o.x + 11) / T * k), Math.round((o.y + 20) / T * k), 3, 3); }
     const zones = [
       ['library', 'CS50', P.purple], ['mine', 'Backend', P.teal], ['workshop', 'Mobile', P.pink],
-      ['qalab', 'QA', '#6aa83a'], ['office', 'SQL', P.blue], ['bakery', 'Пекарня', '#b5653a'], ['home', 'Дом', P.orange],
+      ['qalab', 'QA', '#6aa83a'], ['office', 'SQL', P.blue], ['bakery', _t("Пекарня"), '#b5653a'], ['home', _t("Дом"), P.orange],
     ];
     for (const [key, , col] of zones) {
       const b = W.buildings[key];
@@ -670,14 +670,12 @@
     for (const h of Object.values(W.huts)) { x.fillStyle = P.ol; x.fillRect(h.x / T * k + 1, h.y / T * k + 6, 14, 11); x.fillStyle = CV.HUTS[h.id].roof; x.fillRect(h.x / T * k + 2, h.y / T * k + 7, 12, 9); }
     for (const v of CV.village.list) if (!v.inside) dot(v.x, v.y - 6, CV.PALS[v.id].shirt, 2);
     blinkMe(savePos(), 3);
-    m.el.querySelector('.map-legend').innerHTML = zones.map(([key, n, col]) => `<span><i style="background:${col}"></i>${CV.esc(W.buildings[key].label)}</span>`).join('')
-      + `<span><i style="background:${P.orange}"></i>Сад · Frontend</span><span><i style="background:#b07a4a"></i>Шахта · руда</span><span><i style="background:${P.yellowD}"></i>Обменник</span><span><i style="background:#5f8ad6"></i>Домики и жители улицы</span><span><i style="background:${P.yellow}"></i>Ментор, с которым ты ещё не говорил</span><span><i style="background:#ff3b3b"></i>Ты здесь</span>`
-      + (!s.secret && CV.bonus().qa + CV.bonus().sql > 0 ? `<span><i style="background:#fff"></i>Что-то спрятано в лесу…</span>` : '');
+    m.el.querySelector('.map-legend').innerHTML = `${zones.map(([key, n, col]) => `<span><i style="background:${col}"></i>${CV.esc(W.buildings[key].label)}</span>`).join('')}<span><i style="background:${P.orange}"></i>${_t("Сад · Frontend")}</span><span><i style="background:#b07a4a"></i>${_t("Шахта · руда")}</span><span><i style="background:${P.yellowD}"></i>${_t("Обменник")}</span><span><i style="background:#5f8ad6"></i>${_t("Домики и жители улицы")}</span><span><i style="background:${P.yellow}"></i>${_t("Ментор, с которым ты ещё не говорил")}</span><span><i style="background:#ff3b3b"></i>${_t("Ты здесь")}</span>${(!s.secret && CV.bonus().qa + CV.bonus().sql > 0 ? `<span><i style="background:#fff"></i>${_t("Что-то спрятано в лесу…")}</span>` : '')}`;
   }
 
   function showAreaMap() {
     const A = area, k = 6;
-    const hint = A.id === 'city' ? 'Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на северо-востоке.' : 'Лодка до Git-причала ждёт на южном мостике.';
+    const hint = A.id === 'city' ? _t("Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на северо-востоке.") : _t("Лодка до Git-причала ждёт на южном мостике.");
     const { c, x, dot, blinkMe } = openMap(CV.esc(A.name), A.MW * k, A.MH * k, k, `<p class="hint">${hint}</p>`);
     x.drawImage(A.groundCanvas, 0, 0, c.width, c.height);
     for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
@@ -689,14 +687,14 @@
   function afterProject(zone) {
     if (!CV.state.pet) {
       CV.state.pet = true; placePet();
-      setTimeout(() => ui.toast('К тебе прибился котик Байт! Погладь его: подойди и нажми E', P.orange), 1500);
+      setTimeout(() => ui.toast(_t("К тебе прибился котик Байт! Погладь его: подойди и нажми E"), P.orange), 1500);
     }
     CV.hud.update();
     CV.save();
     if (CV.fullstackOpen() && !CV.state.demoDone && !CV.state.fsAnnounced) {
       CV.state.fsAnnounced = true;
-      setTimeout(() => ui.toast('Fullstack открыт! Иди к фонтану на площади — Demo Day', P.yellowD), 300);
-    } else ui.toast('Проект в зоне ' + CV.DIRS[zone].name + ' готов!', CV.DIRS[zone].color);
+      setTimeout(() => ui.toast(_t("Fullstack открыт! Иди к фонтану на площади — Demo Day"), P.yellowD), 300);
+    } else ui.toast(_t("Проект в зоне {0} готов!", CV.DIRS[zone].name), CV.DIRS[zone].color);
   }
 
   function burst(i, col) {
@@ -715,7 +713,7 @@
   const canSleep = () => CV.state.minutes >= SLEEP_FROM;
   function tooEarly() {
     const m = CV.state.minutes, hh = String(Math.floor(m / 60)).padStart(2, '0'), mm = String(Math.floor(m % 60 / 10) * 10).padStart(2, '0');
-    ui.toast(`Ещё рано спать: сейчас ${hh}:${mm}. Лечь можно с 21:00. Вернись домой до 2:00 ночи, иначе уснёшь где придётся`, '#5a6ad0');
+    ui.toast(_t("Ещё рано спать: сейчас {0}:{1}. Лечь можно с 21:00. Вернись домой до 2:00 ночи, иначе уснёшь где придётся", hh, mm), '#5a6ad0');
     CV.sfx('bad');
   }
   // тёмный экран сна с подписью
@@ -731,7 +729,7 @@
     if (sleeping) return;
     if (!canSleep()) { ui.closeAll(); return tooEarly(); }
     ui.closeAll(); CV.paused = true; sleeping = true;
-    sleepScreen(home ? 'Ложишься в кровать…' : 'Идёшь домой спать…');
+    sleepScreen(home ? _t("Ложишься в кровать…") : _t("Идёшь домой спать…"));
     setTimeout(() => { sleeping = false; sleep(); }, home ? 900 : 2200);
   }
   let sleeping = false;
@@ -744,13 +742,13 @@
     fade = 0.001;
     CV.sfx('sleep');
     const late = s.minutes >= 24 * 60; // лёг после полуночи — выспался хуже
-    const scr = sleepScreen(forced ? 'Глаза слипаются… ты уснул прямо там, где стоял' : 'Спокойной ночи…');
+    const scr = sleepScreen(forced ? _t("Глаза слипаются… ты уснул прямо там, где стоял") : _t("Спокойной ночи…"));
     setTimeout(() => {
       putHome(); // где бы ни уснул — просыпаешься дома
       s.day++; s.minutes = 7 * 60; s.energy = forced ? 50 : late ? 80 : 100;
       setTimeout(() => {
-        if (forced) ui.toast('Ты уснул не дома, и соседи довели тебя до кровати. Не выспался: энергия 50', '#c24470');
-        else if (late) ui.toast('Лёг после полуночи — не выспался: энергия 80. Ложись до 0:00', '#5a6ad0');
+        if (forced) ui.toast(_t("Ты уснул не дома, и соседи довели тебя до кровати. Не выспался: энергия 50"), '#c24470');
+        else if (late) ui.toast(_t("Лёг после полуночи — не выспался: энергия 80. Ложись до 0:00"), '#5a6ad0');
       }, 4200);
       if (s.onSkates && !CV.frozen()) s.onSkates = false; // зима кончилась — коньки на полку
       if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
@@ -762,18 +760,18 @@
       CV.todo.announce();
       CV.village.reset();
       CV.save(); CV.hud.update();
-      scr.querySelector('b').textContent = 'День ' + s.day;
+      scr.querySelector('b').textContent = _t("День {0}", s.day);
       CV.codeGarden.night().then(r => {
         if (!r) return;
         CV.save(); CV.hud.update();
         setTimeout(() => {
-          if (r.error) { ui.toast('Код-сад ночью упал с ошибкой: ' + r.error.slice(0, 80), '#c24470'); return; }
+          if (r.error) { ui.toast(_t("Код-сад ночью упал с ошибкой: {0}", r.error.slice(0, 80)), '#c24470'); return; }
           const parts = [];
-          if (r.grown) parts.push('подросло ' + r.grown);
-          if (r.planted) parts.push('посажено ' + r.planted);
-          if (r.harvested) parts.push('собрано ' + r.harvested);
-          if (r.crystals) parts.push('кристальных цветов: ' + r.crystals);
-          ui.toast(parts.length ? 'Твой код ночью: ' + parts.join(', ') : 'Твой код ночью отдыхал: в саду нечего было делать', '#ef8a3a');
+          if (r.grown) parts.push(_t("подросло {0}", r.grown));
+          if (r.planted) parts.push(_t("посажено {0}", r.planted));
+          if (r.harvested) parts.push(_t("собрано {0}", r.harvested));
+          if (r.crystals) parts.push(_t("кристальных цветов: {0}", r.crystals));
+          ui.toast(parts.length ? _t("Твой код ночью: {0}", parts.join(', ')) : _t("Твой код ночью отдыхал: в саду нечего было делать"), '#ef8a3a');
           if (r.projects) setTimeout(() => afterProject('frontend'), 1200);
         }, 1600);
       });
@@ -781,7 +779,7 @@
     setTimeout(() => {
       scr.classList.remove('on');
       setTimeout(() => { scr.classList.add('hidden'); CV.paused = !!ui.top(); sleeping = false; }, 600);
-      if (!s.wakeHint) { s.wakeHint = 1; setTimeout(() => ui.toast('Доброе утро! Ты дома. Выход — дверь внизу', P.orange), 700); }
+      if (!s.wakeHint) { s.wakeHint = 1; setTimeout(() => ui.toast(_t("Доброе утро! Ты дома. Выход — дверь внизу"), P.orange), 700); }
     }, 2600);
   }
 
@@ -801,9 +799,9 @@
     CV.hud.build();
     updateTouch();
     CV.save();
-    if (!state.talked.aidar) setTimeout(() => ui.toast('Ты у себя дома. Выйди через дверь внизу и найди ментора Айдара у библиотеки с фиолетовой крышей', P.purple), 600);
+    if (!state.talked.aidar) setTimeout(() => ui.toast(_t("Ты у себя дома. Выйди через дверь внизу и найди ментора Айдара у библиотеки с фиолетовой крышей"), P.purple), 600);
     else {
-      setTimeout(() => ui.toast('Ты дома. Выход — дверь внизу', P.orange), 600);
+      setTimeout(() => ui.toast(_t("Ты дома. Выход — дверь внизу"), P.orange), 600);
       if (!(state.daily && state.daily.day === state.day && state.daily.done)) CV.daily.announce();
     }
   }
@@ -947,7 +945,7 @@
     if (skateD < 350) return;
     skateD = 0; s.skateDay = s.day; s.skates = (s.skates || 0) + 1;
     s.energy = Math.min(100, s.energy + 10);
-    ui.toast('Покатался на катке! +10 энергии', '#5ac8ff'); CV.sfx('ok');
+    ui.toast(_t("Покатался на катке! +10 энергии"), '#5ac8ff'); CV.sfx('ok');
     CV.hud.update(); CV.save();
   }
   /* ---------- лавочки: можно посидеть и отдохнуть ---------- */
@@ -956,7 +954,7 @@
     pl.x = b.x + (pl.x < b.x + 15 ? 9 : 21); pl.y = b.sy + 1; // левое или правое место — какое ближе
     pl.dir = 0; pl.vx = pl.vy = 0; pl.moving = false; pl.anim = 0;
     CV.sfx('click');
-    if (!CV.state.sitHint) { CV.state.sitHint = 1; ui.toast('Присел на лавочку: энергия понемногу восстанавливается. Встать — E или шаг в сторону', '#8a5634'); }
+    if (!CV.state.sitHint) { CV.state.sitHint = 1; ui.toast(_t("Присел на лавочку: энергия понемногу восстанавливается. Встать — E или шаг в сторону"), '#8a5634'); }
   }
   function standUp(dir) {
     const st = pl.sit, b = st.b; pl.sit = null;
@@ -980,18 +978,18 @@
   const SHOE_T = 10; // переобуться — 10 секунд
   function startShoe(on) {
     pl.sit.shoe = { on, t: 0 }; CV.sfx('click');
-    ui.toast(on ? 'Шнуруешь коньки… (10 секунд)' : 'Снимаешь коньки… (10 секунд)', '#5ac8ff');
+    ui.toast(on ? _t("Шнуруешь коньки… (10 секунд)") : _t("Снимаешь коньки… (10 секунд)"), '#5ac8ff');
   }
   function tickSit(dt, moved) {
     const st = pl.sit;
     if (st.area !== area || cave || home || tr) { pl.sit = null; return; }
-    if (moved >= 0) { if (st.shoe) ui.toast('Переобуться не успел', '#c24470'); return standUp(moved); }
+    if (moved >= 0) { if (st.shoe) ui.toast(_t("Переобуться не успел"), '#c24470'); return standUp(moved); }
     if (st.shoe) {
       st.shoe.t += dt;
       if (Math.floor(st.shoe.t * 3) !== Math.floor((st.shoe.t - dt) * 3)) CV.sfx('click'); // шнурки
       if (st.shoe.t >= SHOE_T) {
         const s = CV.state; s.onSkates = st.shoe.on; st.shoe = null; CV.save(); CV.sfx('ok');
-        ui.toast(s.onSkates ? 'Коньки надеты! Можно выходить на лёд' : 'Снова в ботинках', '#5ac8ff');
+        ui.toast(s.onSkates ? _t("Коньки надеты! Можно выходить на лёд") : _t("Снова в ботинках"), '#5ac8ff');
       }
     }
     st.t += dt;
@@ -1104,11 +1102,11 @@
     const sh = pl.shot, t0 = sh.t; sh.t += dt;
     if (t0 < 0.85 && sh.t >= 0.85) {
       const s = CV.state, hp = sh.hp;
-      if (!sh.made) { CV.sfx('click'); float(null, 'Мимо!', '#ffffff'); }
+      if (!sh.made) { CV.sfx('click'); float(null, _t("Мимо!"), '#ffffff'); }
       else {
         sparkle(hp.x, hp.y - hp.h, ['#f08a3a', '#ffffff', P.yellowL], 12); CV.sfx('coin');
-        if (s.hoopDay !== s.day) { s.hoopDay = s.day; s.hoops = (s.hoops || 0) + 1; s.energy = Math.min(100, s.energy + 10); ui.toast('Попал в кольцо! +10 энергии', '#f08a3a'); CV.hud.update(); CV.save(); }
-        else float(null, 'Попал!', P.yellowL);
+        if (s.hoopDay !== s.day) { s.hoopDay = s.day; s.hoops = (s.hoops || 0) + 1; s.energy = Math.min(100, s.energy + 10); ui.toast(_t("Попал в кольцо! +10 энергии"), '#f08a3a'); CV.hud.update(); CV.save(); }
+        else float(null, _t("Попал!"), P.yellowL);
       }
     }
     if (sh.t >= 1.3 || area || cave || home) pl.shot = null;
@@ -1170,12 +1168,12 @@
         const k = 1 - Math.exp(-dt * (L > 0.05 ? 2.2 : 0.6));
         pl.vx = (pl.vx || 0) + (tvx - (pl.vx || 0)) * k; pl.vy = (pl.vy || 0) + (tvy - (pl.vy || 0)) * k;
         if (L < 0.05 && Math.hypot(pl.vx, pl.vy) < 4) pl.vx = pl.vy = 0;
-        if (!s.iceHint) { s.iceHint = 1; ui.toast('Каток! На льду скользишь — тормози заранее', '#5ac8ff'); }
+        if (!s.iceHint) { s.iceHint = 1; ui.toast(_t("Каток! На льду скользишь — тормози заранее"), '#5ac8ff'); }
       } else pl.vx = pl.vy = 0;
       pl.moving = L > 0.05 || (ice && (pl.vx || pl.vy));
       if (pl.moving) {
         const slow = s.onSkates && !ice && !cave && !home; // в коньках по земле — медленно
-        if (slow && L > 0.05 && !s.skateWalkHint) { s.skateWalkHint = 1; ui.toast('В коньках по земле идёшь медленно. Переобуться можно на лавочке', '#5ac8ff'); }
+        if (slow && L > 0.05 && !s.skateWalkHint) { s.skateWalkHint = 1; ui.toast(_t("В коньках по земле идёшь медленно. Переобуться можно на лавочке"), '#5ac8ff'); }
         const sp = 74 * (slow ? 0.55 : 1) * Math.min(1, L) / (L || 1);
         const mx = ice ? pl.vx * dt : dx * sp * dt, my = ice ? pl.vy * dt : dy * sp * dt;
         const box0 = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : cave ? (x, y) => CV.cave.blocked(cave, x - 5, y - 4, x + 5, y + 1) : home ? (x, y) => CV.homeRoom.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
@@ -1202,11 +1200,11 @@
       CV.life.tick();
       // ясный вечер: капитан зовёт смотреть на звёзды (раз за вечер)
       if (s.minutes >= 20 * 60 && s.minutes < 21.9 * 60 && !CV.life.rain() && s.starCall !== s.day && !cave && !home && s.talked.timur) {
-        s.starCall = s.day; ui.toast('Ясное небо! Капитан Тимур зовёт на причал посмотреть на звёзды', '#5f8ad6');
+        s.starCall = s.day; ui.toast(_t("Ясное небо! Капитан Тимур зовёт на причал посмотреть на звёзды"), '#5f8ad6');
       }
       // сон сам не наступает: в 22:00 напоминание идти домой, в полночь — последнее, в 2:00 герой засыпает где стоит
-      if (s.minutes >= 22 * 60 && s.bedCall !== s.day) { s.bedCall = s.day; ui.toast(home ? '22:00 — пора спать. Ляг в кровать (E)' : '22:00 — пора спать! Иди домой и ляг в кровать', '#5a6ad0'); }
-      if (s.minutes >= 24 * 60 && s.bedCall2 !== s.day) { s.bedCall2 = s.day; ui.toast('Полночь! Ложись скорее: если не дойдёшь до кровати к 2:00, уснёшь прямо там, где стоишь', '#c24470'); }
+      if (s.minutes >= 22 * 60 && s.bedCall !== s.day) { s.bedCall = s.day; ui.toast(home ? _t("22:00 — пора спать. Ляг в кровать (E)") : _t("22:00 — пора спать! Иди домой и ляг в кровать"), '#5a6ad0'); }
+      if (s.minutes >= 24 * 60 && s.bedCall2 !== s.day) { s.bedCall2 = s.day; ui.toast(_t("Полночь! Ложись скорее: если не дойдёшь до кровати к 2:00, уснёшь прямо там, где стоишь"), '#c24470'); }
       if (s.minutes >= FAINT_AT) { s.minutes = FAINT_AT; sleep(true); }
       if (Math.floor(s.minutes) % 10 === 0) CV.hud.update();
       saveT += dt;
@@ -1251,7 +1249,7 @@
       if (mp.st === 'inside') { mp.t = 0; mp.dizzyAfter = true; } else { mp.dizzy = 2; mp.wave = 0; }
     } else if (mode === 'game' && !CV.paused && !ui.top()) {
       pl.dizzy = 1.6; pl.moving = false; pet.jump = 0.5;
-      CV.sfx('bad'); ui.toast('Ой, всё кружится!', P.purple);
+      CV.sfx('bad'); ui.toast(_t("Ой, всё кружится!"), P.purple);
     }
   }
   addEventListener('devicemotion', e => {
@@ -1285,7 +1283,7 @@
   }
   const heroFrames = () => dress(CV.clothes.frames(), !!CV.state.onSkates); // одежда из шкафа
   function rinkGate() { // без коньков на каток не пускают
-    if (!(pl.gateT > time)) { pl.gateT = time + 3; ui.toast('На лёд — только в коньках. Переобуйся на лавочке у катка', '#5ac8ff'); }
+    if (!(pl.gateT > time)) { pl.gateT = time + 3; ui.toast(_t("На лёд — только в коньках. Переобуйся на лавочке у катка"), '#5ac8ff'); }
     return true;
   }
   // поза с зонтом: левая рука поднята и держит ручку (кадры строятся один раз на персонажа и сезон)
@@ -1505,7 +1503,7 @@
     roads('valley', W.tileAt, CV.MW, CV.MH, seNow, CV.life.puddles(), beachTile, W.plaza);
     // «Медеу»: зимой каток, в остальные сезоны — стритбольная площадка
     lx.drawImage(W.medeuImg[seNow === 'winter' ? 'winter' : 'warm'], W.medeu.x - 4 - cam.x, W.medeu.y - 4 - cam.y);
-    W.medeuLabel.text = seNow === 'winter' ? 'Каток «Медеу»' : '«Медеу» · стритбол';
+    W.medeuLabel.text = seNow === 'winter' ? _t("Каток «Медеу»") : _t("«Медеу» · стритбол");
     W.medeuLabel.color = seNow === 'winter' ? '#2f6fd6' : '#d06a1a';
     // блики на воде (на льду — редкие искры)
     const vx0 = cam.x / T - 1, vx1 = (cam.x + VW) / T + 1, vy0 = cam.y / T - 1, vy1 = (cam.y + VH) / T + 1;
@@ -1603,7 +1601,7 @@
       A.rinkOn = ice; A.score = [0, 0]; b.x = f.x + f.w / 2; b.y = f.y + f.h / 2; b.vx = b.vy = b.h = b.vh = 0;
       for (const w of A.walkers) if (w.ice) { if (!w.summer) w.summer = { name: w.name, lines: w.lines }; Object.assign(w, ice ? w.ice : w.summer); }
     }
-    A.scoreLabel.text = (ice ? 'Хоккей · ' : 'Стадион · ') + A.score[0] + ':' + A.score[1];
+    A.scoreLabel.text = (ice ? _t("Хоккей · ") : _t("Стадион · ")) + A.score[0] + ':' + A.score[1];
     A.scoreLabel.y = ice ? 2.2 * T : 3 * T; // над бортиком
     // кто стоит на пути: игрок или другой прохожий (если уже касаемся и отходим — не мешает)
     const blockW = (w, nx, ny) => {
@@ -1633,7 +1631,7 @@
           if (Math.random() < 0.55) {
             b.vx = (left ? 1 : -1) * (45 + Math.random() * 45); b.vy = (Math.random() - 0.5) * 90; b.by = null;
             if (Math.hypot(pl.x - b.x, pl.y - b.y) < 140) CV.sfx('click');
-            if (Math.hypot(pl.x - b.x, pl.y - b.y) < 90) sayTo(w, ['Сэйв!', 'Мимо!', 'Не пройдёт!'][Math.floor(Math.random() * 3)], 1.2);
+            if (Math.hypot(pl.x - b.x, pl.y - b.y) < 90) sayTo(w, [_t("Сэйв!"), _t("Мимо!"), _t("Не пройдёт!")][Math.floor(Math.random() * 3)], 1.2);
           }
         } else if (close && Math.hypot(b.vx, b.vy) < 15) { // шайба остановилась у ворот — выбивает в поле
           w.save = 0.6; b.vx = (left ? 1 : -1) * 75; b.vy = (Math.random() - 0.5) * 70; b.by = null;
@@ -1695,7 +1693,7 @@
       const s = CV.state, kick = pl.moving && !pl.kickT;
       let strong = false;
       if (kick && s.energy >= 1) { s.energy -= 1; CV.hud.update(); strong = true; pl.kickT = 0.3; b.by = 'me'; CV.sfx('click'); }
-      else if (kick && !(pl.tiredT > time)) { pl.tiredT = time + 4; ui.toast('Нет сил на удар. Посиди на лавочке или перекуси', '#c24470'); }
+      else if (kick && !(pl.tiredT > time)) { pl.tiredT = time + 4; ui.toast(_t("Нет сил на удар. Посиди на лавочке или перекуси"), '#c24470'); }
       const kx = b.x - pl.x, ky = b.y - pl.y, kl = Math.hypot(kx, ky) || 1, sp = strong ? 110 : 40;
       b.vx = kx / kl * sp; b.vy = ky / kl * sp; if (strong && !ice) b.vh = 35;
       b.x = pl.x + kx / kl * 8; b.y = pl.y + ky / kl * 8;
@@ -1715,8 +1713,8 @@
         if (A.score[0] >= 10 || A.score[1] >= 10) A.score = [0, 0];
         if (b.by === 'me') { // гол забил герой: первый за день — +10 энергии
           const s = CV.state;
-          if (s.goalDay !== s.day) { s.goalDay = s.day; s.goals = (s.goals || 0) + 1; s.energy = Math.min(100, s.energy + 10); ui.toast((ice ? 'Шайба в воротах!' : 'Гол!') + ' +10 энергии', ice ? '#2f6fd6' : '#4caf50'); CV.hud.update(); CV.save(); }
-          else float(null, 'ГОЛ!', P.yellowL);
+          if (s.goalDay !== s.day) { s.goalDay = s.day; s.goals = (s.goals || 0) + 1; s.energy = Math.min(100, s.energy + 10); ui.toast(_t("{0} +10 энергии", ice ? _t("Шайба в воротах!") : _t("Гол!")), ice ? '#2f6fd6' : '#4caf50'); CV.hud.update(); CV.save(); }
+          else float(null, _t("ГОЛ!"), P.yellowL);
           pl.cheer = 0.9;
         }
         b.by = null;
@@ -1730,29 +1728,29 @@
   const sayTo = (o, text, t) => { o.say = text; o.sayT = t || Math.min(4.5, 1.8 + text.length * 0.05); };
   const first = o => o.name.split(' ').pop();
   const TALKS = [
-    ['Привет! Как учёба?', 'Потихоньку. Вчера разобрался с промисами!', 'Круто! Я до них ещё не дошла.'],
-    ['Слышал, в кафе новая головоломка?', 'Да! Угадал вывод с первого раза.', 'Везёт! Я ошибся в цикле.'],
-    ['Куда спешишь?', 'На Docker-склад, посылка горит!', 'Беги, не задерживаю!'],
-    ['Видел счёт на стадионе?', 'Красные опять ведут!', 'Синие отыграются, вот увидишь.'],
-    ['Ты на хакатон пойдёшь?', 'Конечно! Уже собрал команду.', 'Возьмите меня тестировщиком!'],
-    ['Какой у тебя любимый язык?', 'Python. А у тебя?', 'JavaScript — он везде!'],
-    ['Говорят, в долине растут подсолнухи-компоненты.', 'Правда? Надо съездить посмотреть.'],
+    [_t("Привет! Как учёба?"), _t("Потихоньку. Вчера разобрался с промисами!"), _t("Круто! Я до них ещё не дошла.")],
+    [_t("Слышал, в кафе новая головоломка?"), _t("Да! Угадал вывод с первого раза."), _t("Везёт! Я ошибся в цикле.")],
+    [_t("Куда спешишь?"), _t("На Docker-склад, посылка горит!"), _t("Беги, не задерживаю!")],
+    [_t("Видел счёт на стадионе?"), _t("Красные опять ведут!"), _t("Синие отыграются, вот увидишь.")],
+    [_t("Ты на хакатон пойдёшь?"), _t("Конечно! Уже собрал команду."), _t("Возьмите меня тестировщиком!")],
+    [_t("Какой у тебя любимый язык?"), _t("Python. А у тебя?"), _t("JavaScript — он везде!")],
+    [_t("Говорят, в долине растут подсолнухи-компоненты."), _t("Правда? Надо съездить посмотреть.")],
   ];
   const REPLY = {
-    aliya: ['Привет! Код-ревью ждёт!', 'Здравствуй! Не забывай про тесты.'],
-    dana: ['Заходи на капучино!', 'Привет! Сегодня новая головоломка.'],
-    ruslan: ['Привет! Ящик тяжёлый, посторонись!', 'Контейнеры сами себя не отгрузят.'],
-    akim: ['Добрый день! Как вам наш город?', 'Здравствуйте! Заходите в ратушу.'],
-    guest: ['Здравствуйте! Красивый у вас город.', 'Привет! Фото на память?'],
-    aidar: ['Привет! Читаю про алгоритмы.', 'Доброе утро! Заходи в библиотеку.'],
-    madina: ['Привет! Смотри, какой макет!', 'Здравствуй! Цвет кнопки хорош?'],
-    erlan: ['Привет! Сервер отвечает 200.', 'Здорово! Не роняй прод.'],
-    asel: ['Привет! Тестирую новое приложение.', 'Хай! Поставь лайк моему приложению.'],
-    daniyar: ['Привет! Ловлю жука.', 'Тихо, тихо… баг где-то рядом!'],
-    aigerim: ['Привет! График растёт.', 'Здравствуй! Данные не врут.'],
-    timur: ['Йо-хо! Попутного ветра!', 'Привет, юнга!'],
+    aliya: [_t("Привет! Код-ревью ждёт!"), _t("Здравствуй! Не забывай про тесты.")],
+    dana: [_t("Заходи на капучино!"), _t("Привет! Сегодня новая головоломка.")],
+    ruslan: [_t("Привет! Ящик тяжёлый, посторонись!"), _t("Контейнеры сами себя не отгрузят.")],
+    akim: [_t("Добрый день! Как вам наш город?"), _t("Здравствуйте! Заходите в ратушу.")],
+    guest: [_t("Здравствуйте! Красивый у вас город."), _t("Привет! Фото на память?")],
+    aidar: [_t("Привет! Читаю про алгоритмы."), _t("Доброе утро! Заходи в библиотеку.")],
+    madina: [_t("Привет! Смотри, какой макет!"), _t("Здравствуй! Цвет кнопки хорош?")],
+    erlan: [_t("Привет! Сервер отвечает 200."), _t("Здорово! Не роняй прод.")],
+    asel: [_t("Привет! Тестирую новое приложение."), _t("Хай! Поставь лайк моему приложению.")],
+    daniyar: [_t("Привет! Ловлю жука."), _t("Тихо, тихо… баг где-то рядом!")],
+    aigerim: [_t("Привет! График растёт."), _t("Здравствуй! Данные не врут.")],
+    timur: [_t("Йо-хо! Попутного ветра!"), _t("Привет, юнга!")],
   };
-  const HI = ['Привет, {n}!', 'Здравствуйте, {n}!', 'Доброго дня, {n}!', 'Как дела, {n}?'];
+  const HI = [_t("Привет, {n}!"), _t("Здравствуйте, {n}!"), _t("Доброго дня, {n}!"), _t("Как дела, {n}?")];
   const pickL = a => a[Math.floor(Math.random() * a.length)];
   const coolUntil = {};
   const coolOk = (k, ms) => { const now = performance.now(); if ((coolUntil[k] || 0) > now) return false; coolUntil[k] = now + ms; return true; };
@@ -2490,11 +2488,11 @@
       // на телефоне снизу кнопки, поэтому подпись яруса — под верхними панелями
       const ref = document.querySelector(touch ? '.hud-time' : '#hotbar'), rr = ref ? ref.getBoundingClientRect() : null;
       const y = touch ? (rr ? rr.bottom * CV.dpr : 0) + fb * 2 + 10 * CV.dpr : (rr ? rr.top * CV.dpr : cv.height) - fb * 0.8 - 8 * CV.dpr;
-      labelPill(CV.FLOORS[cave.floor].n + ' · руды: ' + left, cv.width / 2, y, '#b07a4a', fb, true);
+      labelPill(_t("{0} · руды: {1}", CV.FLOORS[cave.floor].n, left), cv.width / 2, y, '#b07a4a', fb, true);
     }
     if (home) {
       const fb = Math.round(Math.max(12 * CV.dpr, 3.2 * S));
-      labelPill('Твой дом · день ' + CV.state.day, cv.width / 2, Math.max(fb * 3, (-cam.y - 6) * S), P.orange, fb, true);
+      labelPill(_t("Твой дом · день {0}", CV.state.day), cv.width / 2, Math.max(fb * 3, (-cam.y - 6) * S), P.orange, fb, true);
     }
     for (const l of cave || home ? [] : area ? area.labels : W.labels) {
       if (l.winter && !CV.frozen()) continue; // надпись катка — только зимой
@@ -2553,7 +2551,7 @@
     }
     else if (mode === 'menu' && (mp.wave > 0 || mp.dizzy > 0) && mp.st !== 'inside') {
       const fs = Math.max(11, Math.round(3.4 * S));
-      labelPill(mp.dizzy > 0 ? 'Ой-ой-ой!' : sk.night || sk.u > 0.9 ? 'Спокойной ночи!' : 'Привет!', Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
+      labelPill(mp.dizzy > 0 ? _t("Ой-ой-ой!") : sk.night || sk.u > 0.9 ? _t("Спокойной ночи!") : _t("Привет!"), Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
     }
     requestAnimationFrame(frame);
   }
@@ -2565,8 +2563,8 @@
   function newGame() {
     const go = net.mode === 'supa' ? () => fresh(net.acc.nick) : () => ui.askName(fresh);
     if (CV.hasSave()) {
-      const m = ui.open('ask', `<h3 class="px">Новая игра?</h3><p>Текущий прогресс будет удалён${net.acc ? ' и в аккаунте' : ''}.</p>
-        <div class="row2"><button class="btn px" data-n>Отмена</button><button class="btn orange px" data-y>Начать</button></div>`);
+      const m = ui.open('ask', `<h3 class="px">${_t("Новая игра?")}</h3><p>${_t("Текущий прогресс будет удалён{0}.", net.acc ? _t(" и в аккаунте") : '')}</p>
+        <div class="row2"><button class="btn px" data-n>${_t("Отмена")}</button><button class="btn orange px" data-y>${_t("Начать")}</button></div>`);
       m.el.querySelector('[data-n]').onclick = () => ui.close(m);
       m.el.querySelector('[data-y]').onclick = () => { ui.close(m); CV.clearSave(); go(); };
     } else go();
@@ -2574,16 +2572,16 @@
   // прогресс на устройстве, ещё не привязанный к аккаунту, можно забрать в аккаунт
   function adopt(s) { s.acc = net.uid; s.name = net.acc.nick; startGame(s); }
   // коротко о сохранении: день, очки, монеты и когда играли
-  const saveInfo = s => `день ${s.day}, ${s.stars} очков, ${s.coins} монет` + (s.saved ? ` · ${new Date(s.saved).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}` : '');
+  const saveInfo = s => _t("день {0}, {1} очков, {2} монет{3}", s.day, s.stars, s.coins, (s.saved ? ` · ${new Date(s.saved).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}` : ''));
   function afterAuth(r) {
     refreshMenu();
     if (r.conflict) { // и на устройстве, и в аккаунте есть игра — выбирает игрок
       const { local, remote } = r.conflict;
-      const m = ui.open('ask', `<h3 class="px">Какую игру оставить?</h3>
-        <p><b>В аккаунте ${CV.esc(net.acc.nick)}:</b> ${CV.esc(saveInfo(remote))}</p>
-        <p><b>На этом устройстве:</b> ${CV.esc(saveInfo(local))}</p>
-        <p class="hint">Вторая игра будет удалена.</p>
-        <div class="row2"><button class="btn px" data-d>С устройства</button><button class="btn orange px" data-a>Из аккаунта</button></div>`, { closable: false });
+      const m = ui.open('ask', `<h3 class="px">${_t("Какую игру оставить?")}</h3>
+        <p>${_t("<b>В аккаунте {0}:</b> {1}", CV.esc(net.acc.nick), CV.esc(saveInfo(remote)))}</p>
+        <p>${_t("<b>На этом устройстве:</b> {0}", CV.esc(saveInfo(local)))}</p>
+        <p class="hint">${_t("Вторая игра будет удалена.")}</p>
+        <div class="row2"><button class="btn px" data-d>${_t("С устройства")}</button><button class="btn orange px" data-a>${_t("Из аккаунта")}</button></div>`, { closable: false });
       m.el.querySelector('[data-a]').onclick = () => { ui.close(m); CV.putSave(remote); startGame(CV.load()); };
       m.el.querySelector('[data-d]').onclick = () => { ui.close(m); adopt(local); };
       return;
@@ -2591,9 +2589,9 @@
     if (r.hasSave) { const s = CV.load(); if (s) return startGame(s); }
     const local = CV.load();
     if (local && !local.acc) {
-      const m = ui.open('ask', `<h3 class="px">Прогресс на устройстве</h3>
-        <p>Здесь уже есть игра: день ${local.day}, ${local.stars} очков. Перенести её в аккаунт ${CV.esc(net.acc.nick)}?</p>
-        <div class="row2"><button class="btn px" data-n>Начать заново</button><button class="btn orange px" data-y>Перенести</button></div>`, { closable: false });
+      const m = ui.open('ask', `<h3 class="px">${_t("Прогресс на устройстве")}</h3>
+        <p>${_t("Здесь уже есть игра: день {0}, {1} очков. Перенести её в аккаунт {2}?", local.day, local.stars, CV.esc(net.acc.nick))}</p>
+        <div class="row2"><button class="btn px" data-n>${_t("Начать заново")}</button><button class="btn orange px" data-y>${_t("Перенести")}</button></div>`, { closable: false });
       m.el.querySelector('[data-n]').onclick = () => { ui.close(m); CV.clearSave(); fresh(net.acc.nick); };
       m.el.querySelector('[data-y]').onclick = () => { ui.close(m); adopt(local); };
       return;
@@ -2604,7 +2602,7 @@
     if (mode !== 'menu') return;
     const b = $('#btn-account');
     b.hidden = net.mode !== 'supa';
-    b.textContent = net.acc ? '👤 ' + net.acc.nick : 'Войти';
+    b.textContent = net.acc ? '👤 ' + net.acc.nick : _t("Войти");
     $('#btn-continue').disabled = !CV.hasSave();
   }
   net.onChange(refreshMenu);
@@ -2625,7 +2623,7 @@
     if (net.mode === 'supa') {
       if (net.acc) return adopt(s); // сохранение без аккаунта на устройстве вошедшего игрока
       startGame(s);
-      setTimeout(() => ui.toast('Игра без аккаунта: рекорды не попадут в общую таблицу. Войди в меню → «Войти»', P.yellowD), 1200);
+      setTimeout(() => ui.toast(_t("Игра без аккаунта: рекорды не попадут в общую таблицу. Войди в меню → «Войти»"), P.yellowD), 1200);
       return;
     }
     if (net.mode === 'claude') { // ник ещё не занят за аккаунтом — сначала занять

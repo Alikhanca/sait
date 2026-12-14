@@ -24,7 +24,7 @@
       const g = x.levels[k];
       if (g && Number.isFinite(g.len) && Number.isFinite(g.h) && Array.isArray(g.acts) && g.acts.length <= 8 && g.acts.every(a => typeof a === 'string' && /^[wph.x]{12}$/.test(a))) levels[k] = { len: Math.max(1, Math.round(g.len)), h: Math.round(g.h), acts: g.acts };
     }
-    return { id, nick: x.nick.trim().slice(0, 16) || 'Игрок', levels };
+    return { id, nick: x.nick.trim().slice(0, 16) || _t("Игрок"), levels };
   }
 
   /* ---------- ник: те же правила, что в supabase/accounts.sql ---------- */
@@ -35,12 +35,12 @@
   const RESERVED = ['ментор', 'mentor', 'капитан', 'аким', 'игрок'].map(net.nickKey);
   net.nickErr = function (raw) {
     const n = net.normNick(raw);
-    if (n.length < 2) return 'Ник слишком короткий: нужно хотя бы 2 символа';
-    if (n.length > 14) return 'Ник слишком длинный: не больше 14 символов';
-    if (!/^[A-Za-z0-9А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі _.-]+$/.test(n)) return 'В нике можно буквы, цифры, пробел, точку, _ и -';
-    if (/^[ _.-]|[ _.-]$/.test(n)) return 'Ник не может начинаться или заканчиваться знаком';
+    if (n.length < 2) return _t("Ник слишком короткий: нужно хотя бы 2 символа");
+    if (n.length > 14) return _t("Ник слишком длинный: не больше 14 символов");
+    if (!/^[A-Za-z0-9А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі _.-]+$/.test(n)) return _t("В нике можно буквы, цифры, пробел, точку, _ и -");
+    if (/^[ _.-]|[ _.-]$/.test(n)) return _t("Ник не может начинаться или заканчиваться знаком");
     const k = net.nickKey(n);
-    if (RESERVED.some(r => k.startsWith(r)) || k === net.nickKey('ты')) return 'Этот ник занят игрой, выбери другой';
+    if (RESERVED.some(r => k.startsWith(r)) || k === net.nickKey('ты')) return _t("Этот ник занят игрой, выбери другой");
     return '';
   };
 
@@ -117,12 +117,12 @@
     setInterval(() => { if (!document.hidden) pull(); }, 30000);
 
     const ERR = {
-      taken: 'Этот ник уже занят. Если это твой аккаунт — нажми «Войти»',
-      bad_nick: 'Такой ник нельзя: 2–14 символов, буквы, цифры, пробел, . _ -',
-      bad_pass: 'Пароль: от 4 до 64 символов',
-      wrong: 'Неверный ник или пароль',
-      locked: 'Слишком много неверных паролей. Подожди 5 минут',
-      net: 'Нет связи с сервером. Проверь интернет',
+      taken: _t("Этот ник уже занят. Если это твой аккаунт — нажми «Войти»"),
+      bad_nick: _t("Такой ник нельзя: 2–14 символов, буквы, цифры, пробел, . _ -"),
+      bad_pass: _t("Пароль: от 4 до 64 символов"),
+      wrong: _t("Неверный ник или пароль"),
+      locked: _t("Слишком много неверных паролей. Подожди 5 минут"),
+      net: _t("Нет связи с сервером. Проверь интернет"),
     };
     const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep) : Promise.resolve());
 
@@ -208,11 +208,11 @@
     const key = net.nickKey(nick);
     try {
       const q = await db.collection('players').where('key', '==', key).limit(5).get();
-      if (q.docs.some(d => d.id !== net.uid)) return { err: 'Этот ник уже занят другим игроком' };
+      if (q.docs.some(d => d.id !== net.uid)) return { err: _t("Этот ник уже занят другим игроком") };
       await db.collection('players').doc(net.uid).set({ nick, key, ts: Date.now() });
       net.acc = { nick }; emit();
       return { ok: true, nick };
-    } catch (e) { return { err: 'Нет связи с базой. Попробуй ещё раз' }; }
+    } catch (e) { return { err: _t("Нет связи с базой. Попробуй ещё раз") }; }
   };
 
   async function init() {

@@ -63,17 +63,17 @@
       el.innerHTML = `
         <div class="panel hud-time">
           <div class="hud-top"><span class="season-chip px" id="h-season"></span><span class="hud-day px" id="h-day"></span><span class="hud-clock px" id="h-clock"></span></div>
-          <div class="energy" title="Энергия"><img class="ico sm" src="${CV.iconURL.bolt}" alt=""><div class="bar"><i id="h-energy"></i><b class="px" id="h-en"></b></div></div>
+          <div class="energy" title="${_t("Энергия")}"><img class="ico sm" src="${CV.iconURL.bolt}" alt=""><div class="bar"><i id="h-energy"></i><b class="px" id="h-en"></b></div></div>
         </div>
         <div class="hud-right">
           <div class="panel hud-money"><span>${icon('coin', 'sm')}<b class="px" id="h-coins"></b></span><span>${icon('star', 'sm')}<b class="px" id="h-stars"></b></span></div>
-          <div class="panel hud-quests" id="h-qpanel"><h4 class="px">Задание</h4><ul id="h-quests"></ul></div>
+          <div class="panel hud-quests" id="h-qpanel"><h4 class="px">${_t("Задание")}</h4><ul id="h-quests"></ul></div>
         </div>
         <div class="hud-bottom"><div class="panel hotbar" id="hotbar"></div></div>
         <div class="hud-buttons">
-          <button class="hbtn px" id="btn-map" title="Карта (M)">M</button>
-          <button class="hbtn" id="btn-bag" title="Рюкзак (I)">${icon('chest')}</button>
-          <button class="hbtn px" id="btn-pause" title="Меню (Esc)">II</button>
+          <button class="hbtn px" id="btn-map" title="${_t("Карта (M)")}">M</button>
+          <button class="hbtn" id="btn-bag" title="${_t("Рюкзак (I)")}">${icon('chest')}</button>
+          <button class="hbtn px" id="btn-pause" title="${_t("Меню (Esc)")}">II</button>
         </div>`;
       $('#btn-bag').onclick = () => { CV.sfx('click'); ui.inventory(); };
       $('#btn-map').onclick = () => { CV.sfx('click'); CV.game.showMap(); };
@@ -96,12 +96,12 @@
     },
     update() {
       const s = CV.state; if (!s || !$('#h-day')) return;
-      $('#h-day').textContent = 'День ' + s.day;
+      $('#h-day').textContent = _t("День {0}", s.day);
       const se = CV.season(), left = CV.seasonLeft();
       const chip = $('#h-season');
       chip.style.background = se.c;
-      chip.innerHTML = `${se.n}<small>${left === 1 ? 'посл. день' : 'ещё ' + left + ' дн.'}</small>`;
-      chip.title = se.n + ': ' + (left === 1 ? 'последний день сезона' : 'до конца сезона ' + left + ' дн.');
+      chip.innerHTML = `${se.n}<small>${left === 1 ? _t("посл. день") : _t("ещё {0} дн.", left)}</small>`;
+      chip.title = se.n + ': ' + (left === 1 ? _t("последний день сезона") : _t("до конца сезона {0} дн.", left));
       const hh = Math.floor(s.minutes / 60) % 24, mm = Math.floor(s.minutes % 60 / 10) * 10;
       $('#h-clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
       const e = $('#h-energy');
@@ -115,9 +115,8 @@
       const dl = CV.daily && CV.daily.line(); // поручение дня — первой строкой
       const hl = CV.hide && CV.hide.line(); // Байт спрятался
       const cl = CV.course && CV.course.line(); // учебный курс CapEdu — главная строка
-      $('#h-quests').innerHTML = (cl ? `<li class="course ${cl.done ? 'ok' : ''}" title="Учебный план">${icon('book', 'xs')}<span>${esc(cl.t)}</span></li>` : '') + (hl ? `<li class="daily">${esc(hl.t)}</li>` : '') + (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, cl ? 1 : 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
-        + (todo.length > (cl ? 1 : 2) ? `<li class="more">и ещё ${todo.length - (cl ? 1 : 2)}…</li>` : '')
-        + `<li class="count">Выполнено: ${done} из ${q.length}</li>`;
+      $('#h-quests').innerHTML = `${((cl ? `<li class="course ${cl.done ? 'ok' : ''}" title="${_t("Учебный план")}">${icon('book', 'xs')}<span>${esc(cl.t)}</span></li>` : '') + (hl ? `<li class="daily">${esc(hl.t)}</li>` : '') + (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, cl ? 1 : 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
+        + (todo.length > (cl ? 1 : 2) ? `<li class="more">${_t("и ещё {0}…", todo.length - (cl ? 1 : 2))}</li>` : ''))}<li class="count">${_t("Выполнено: {0} из {1}", done, q.length)}</li>`;
       const cli = $('#h-quests .course'); if (cli) cli.onclick = e => { e.stopPropagation(); CV.course.plan(); };
       CV.course && CV.course.check();
       const hb = $('#hotbar');
@@ -152,7 +151,7 @@
         if (e.key === 'Enter' || e.key === ' ') { pick(0); return true; }
         return false;
       } });
-    const opts = o.options || [{ t: 'Понятно' }];
+    const opts = o.options || [{ t: _t("Понятно") }];
     const tx = $('.dlg-text', m.el), oc = $('.dlg-opts', m.el);
     let i = 0, done = false;
     const full = o.text;
@@ -174,52 +173,52 @@
     let cur = s.sel;
     const m = ui.open('inventory', `
       <div class="inv-left">
-        <h3 class="px">Рюкзак</h3>
+        <h3 class="px">${_t("Рюкзак")}</h3>
         <div class="inv-grid"></div>
         <div class="inv-desc panel-in"></div>
       </div>
       <div class="inv-right">
-        <h3 class="px">Навыки</h3>
+        <h3 class="px">${_t("Навыки")}</h3>
         <div class="skills"></div>
         <p class="note px"></p>
-        <button class="btn wide px" data-close>Закрыть · Esc</button>
+        <button class="btn wide px" data-close>${_t("Закрыть · Esc")}</button>
       </div>`, { onKey: e => { if (e.key === 'i' || e.key === 'I' || e.key === 'ш' || e.key === 'Ш' || e.key === 'Tab') { ui.close(m); return true; } } });
     const grid = $('.inv-grid', m.el), desc = $('.inv-desc', m.el);
     function render() {
       grid.innerHTML = s.inv.map((it, i) => `<button class="slot ${i === cur ? 'sel' : ''}" data-i="${i}">${it ? icon(it.id) + (it.n > 1 || it.id === 'seed' ? `<span class="n px">${it.n}</span>` : '') : ''}</button>`).join('');
       grid.querySelectorAll('.slot').forEach(b => b.onclick = () => { cur = +b.dataset.i; if (cur < 8) { s.sel = cur; CV.hud.update(); } CV.sfx('select'); render(); });
       const it = s.inv[cur];
-      desc.innerHTML = it ? `<div class="px t">${icon(it.id, 'sm')} ${esc(CV.ITEMS[it.id].name)}</div><p>${esc(CV.ITEMS[it.id].desc)}</p>${cur >= 8 ? '<p class="hint">Предметы из первых 8 ячеек попадают на панель быстрого доступа.</p>' : ''}`
-        : '<p class="hint">Пустая ячейка. Выбери предмет, чтобы прочитать описание.</p>';
+      desc.innerHTML = it ? `<div class="px t">${icon(it.id, 'sm')} ${esc(CV.ITEMS[it.id].name)}</div><p>${esc(CV.ITEMS[it.id].desc)}</p>${cur >= 8 ? `<p class="hint">${_t("Предметы из первых 8 ячеек попадают на панель быстрого доступа.")}</p>` : ''}`
+        : `<p class="hint">${_t("Пустая ячейка. Выбери предмет, чтобы прочитать описание.")}</p>`;
     }
     render();
     const open = CV.fullstackOpen();
     $('.skills', m.el).innerHTML = ['cs50', 'frontend', 'backend', 'mobile', 'fullstack'].map(k => {
       const d = CV.DIRS[k], xp = s.xp[k];
       const locked = k === 'fullstack' && !open && !xp;
-      return `<div class="skill"><div class="sk-top"><span>${icon(d.icon, 'sm')} ${d.name}</span><span>${locked ? 'закрыто' : 'ур. ' + CV.level(xp)}</span></div>
+      return `<div class="skill"><div class="sk-top"><span>${icon(d.icon, 'sm')} ${d.name}</span><span>${locked ? _t("закрыто") : _t("ур. {0}", CV.level(xp))}</span></div>
         <div class="sk-bar"><i style="width:${locked ? 0 : xp % 100}%;background:${d.color}"></i></div></div>`;
     }).join('');
-    $('.note', m.el).textContent = open ? 'Fullstack открыт! Иди к фонтану на площади — там Demo Day.' : 'Fullstack откроется, когда соберёшь проект в каждой зоне';
+    $('.note', m.el).textContent = open ? _t("Fullstack открыт! Иди к фонтану на площади — там Demo Day.") : _t("Fullstack откроется, когда соберёшь проект в каждой зоне");
     $('[data-close]', m.el).onclick = () => ui.close(m);
   };
 
   /* ---------- пауза ---------- */
   ui.pause = function () {
     const m = ui.open('pause', `
-      <h3 class="px">Пауза</h3>
-      <button class="btn orange px" data-a="go">Продолжить</button>
-      <button class="btn px" data-a="bag">Рюкзак и навыки</button>
-      <button class="btn px" data-a="ach">Значки · ${CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length}/${CV.ACH.length}</button>
-      <button class="btn px" data-a="plan">Учебный план · ${CV.course.doneCount()}/${CV.course.LESSONS.length}</button>
-      <button class="btn px" data-a="pf">Портфолио</button>
-      <button class="btn px" data-a="friends">Друзья</button>
-      <button class="btn px" data-a="album">Фотоальбом</button>
-      <button class="btn px" data-a="salbum">Альбом сезонов</button>
-      <button class="btn px" data-a="report">Отчёт для учителя</button>
-      <button class="btn px" data-a="set">Настройки</button>
-      <button class="btn px" data-a="menu">Выйти в меню</button>
-      <p class="hint">Прогресс сохраняется автоматически</p>`);
+      <h3 class="px">${_t("Пауза")}</h3>
+      <button class="btn orange px" data-a="go">${_t("Продолжить")}</button>
+      <button class="btn px" data-a="bag">${_t("Рюкзак и навыки")}</button>
+      <button class="btn px" data-a="ach">${_t("Значки · {0}/{1}", CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length, CV.ACH.length)}</button>
+      <button class="btn px" data-a="plan">${_t("Учебный план · {0}/{1}", CV.course.doneCount(), CV.course.LESSONS.length)}</button>
+      <button class="btn px" data-a="pf">${_t("Портфолио")}</button>
+      <button class="btn px" data-a="friends">${_t("Друзья")}</button>
+      <button class="btn px" data-a="album">${_t("Фотоальбом")}</button>
+      <button class="btn px" data-a="salbum">${_t("Альбом сезонов")}</button>
+      <button class="btn px" data-a="report">${_t("Отчёт для учителя")}</button>
+      <button class="btn px" data-a="set">${_t("Настройки")}</button>
+      <button class="btn px" data-a="menu">${_t("Выйти в меню")}</button>
+      <p class="hint">${_t("Прогресс сохраняется автоматически")}</p>`);
     m.el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       CV.sfx('click');
       const a = b.dataset.a;
@@ -240,35 +239,37 @@
   ui.badges = function () {
     const s = CV.state, got = s.ach || {};
     const n = CV.ACH.filter(a => got[a.id]).length;
-    const m = ui.open('badges', `<h3 class="px">Значки · ${n}/${CV.ACH.length}</h3>
-      <div class="badge-grid">${CV.ACH.map(a => `<div class="badge ${got[a.id] ? 'got' : ''}">${icon(a.icon)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span>${got[a.id] ? `<small class="px">день ${got[a.id]}</small>` : ''}</div>`).join('')}</div>
-      <p class="hint">За каждый значок +25 очков</p>
-      <button class="btn wide px" data-x>Закрыть · B</button>`, { onKey: e => { if (e.code === 'KeyB') { ui.close(m); return true; } } });
+    const m = ui.open('badges', `<h3 class="px">${_t("Значки · {0}/{1}", n, CV.ACH.length)}</h3>
+      <div class="badge-grid">${CV.ACH.map(a => `<div class="badge ${got[a.id] ? 'got' : ''}">${icon(a.icon)}<b>${esc(a.n)}</b><span>${esc(a.d)}</span>${got[a.id] ? `<small class="px">${_t("день {0}", got[a.id])}</small>` : ''}</div>`).join('')}</div>
+      <p class="hint">${_t("За каждый значок +25 очков")}</p>
+      <button class="btn wide px" data-x>${_t("Закрыть · B")}</button>`, { onKey: e => { if (e.code === 'KeyB') { ui.close(m); return true; } } });
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   };
 
   ui.settings = function () {
     const st = CV.settings;
     const m = ui.open('settings', `
-      <h3 class="px">Настройки</h3>
-      <label class="row"><span>Звук</span><button class="btn px" data-s="sound"></button></label>
-      <label class="row"><span>Громкость</span><input type="range" min="0" max="100" step="5" data-s="vol"></label>
-      <label class="row"><span>Крупный текст</span><button class="btn px" data-s="big"></button></label>
-      <label class="row"><span>Спокойный режим<small>День идёт вдвое медленнее, в викторинах нет таймера, сообщения висят дольше</small></span><button class="btn px" data-s="calm"></button></label>
-      <label class="row"><span>Сенсорное управление</span><button class="btn px" data-s="touch"></button></label>
-      <label class="row"><span>Прогресс</span><button class="btn px danger" data-s="reset">Сбросить</button></label>
-      <div class="keys"><b class="px">Управление</b>
-        <p><kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>B</kbd> — значки · <kbd>O</kbd> — портфолио · <kbd>Esc</kbd> — меню</p></div>
-      <button class="btn green px" data-close>Готово</button>`);
+      <h3 class="px">${_t("Настройки")}</h3>
+      <label class="row"><span>${_t("Язык")}</span><button class="btn px" data-s="lang">${CV.i18n.LANGS[CV.i18n.lang]}</button></label>
+      <label class="row"><span>${_t("Звук")}</span><button class="btn px" data-s="sound"></button></label>
+      <label class="row"><span>${_t("Громкость")}</span><input type="range" min="0" max="100" step="5" data-s="vol"></label>
+      <label class="row"><span>${_t("Крупный текст")}</span><button class="btn px" data-s="big"></button></label>
+      <label class="row"><span>${_t("Спокойный режим<small>День идёт вдвое медленнее, в викторинах нет таймера, сообщения висят дольше</small>")}</span><button class="btn px" data-s="calm"></button></label>
+      <label class="row"><span>${_t("Сенсорное управление")}</span><button class="btn px" data-s="touch"></button></label>
+      <label class="row"><span>${_t("Прогресс")}</span><button class="btn px danger" data-s="reset">${_t("Сбросить")}</button></label>
+      <div class="keys"><b class="px">${_t("Управление")}</b>
+        <p>${_t("<kbd>WASD</kbd>/<kbd>стрелки</kbd> — ходить · <kbd>E</kbd>/<kbd>Пробел</kbd> — действие · <kbd>1–8</kbd> — предмет · <kbd>I</kbd> — рюкзак · <kbd>M</kbd> — карта · <kbd>B</kbd> — значки · <kbd>O</kbd> — портфолио · <kbd>Esc</kbd> — меню")}</p></div>
+      <button class="btn green px" data-close>${_t("Готово")}</button>`);
     const sync = () => {
-      $('[data-s=sound]', m.el).textContent = st.sound ? 'Вкл' : 'Выкл';
-      $('[data-s=touch]', m.el).textContent = { auto: 'Авто', on: 'Вкл', off: 'Выкл' }[st.touch];
-      $('[data-s=big]', m.el).textContent = st.big ? 'Вкл' : 'Выкл';
-      $('[data-s=calm]', m.el).textContent = st.calm ? 'Вкл' : 'Выкл';
+      $('[data-s=sound]', m.el).textContent = st.sound ? _t("Вкл") : _t("Выкл");
+      $('[data-s=touch]', m.el).textContent = { auto: _t("Авто"), on: _t("Вкл"), off: _t("Выкл") }[st.touch];
+      $('[data-s=big]', m.el).textContent = st.big ? _t("Вкл") : _t("Выкл");
+      $('[data-s=calm]', m.el).textContent = st.calm ? _t("Вкл") : _t("Выкл");
       $('[data-s=vol]', m.el).value = st.vol == null ? 100 : st.vol;
     };
     sync();
     $('[data-s=sound]', m.el).onclick = () => { st.sound = !st.sound; CV.saveSettings(); sync(); CV.sfx('click'); };
+    $('[data-s=lang]', m.el).onclick = () => { const L = Object.keys(CV.i18n.LANGS); CV.i18n.set(L[(L.indexOf(CV.i18n.lang) + 1) % L.length]); };
     $('[data-s=vol]', m.el).oninput = e => { st.vol = +e.target.value; CV.saveSettings(); };
     $('[data-s=vol]', m.el).onchange = () => CV.sfx('coin');
     $('[data-s=big]', m.el).onclick = () => { st.big = !st.big; CV.saveSettings(); sync(); CV.sfx('click'); };
@@ -276,8 +277,8 @@
     $('[data-s=touch]', m.el).onclick = () => { st.touch = { auto: 'on', on: 'off', off: 'auto' }[st.touch]; CV.saveSettings(); sync(); CV.game.updateTouch(); CV.sfx('click'); };
     $('[data-s=reset]', m.el).onclick = () => {
       CV.sfx('click');
-      const c = ui.open('ask', `<h3 class="px">Сбросить прогресс?</h3><p>Сохранение будет удалено, игра начнётся заново.</p>
-        <div class="row2"><button class="btn px" data-n>Отмена</button><button class="btn danger px" data-y>Сбросить</button></div>`);
+      const c = ui.open('ask', `<h3 class="px">${_t("Сбросить прогресс?")}</h3><p>${_t("Сохранение будет удалено, игра начнётся заново.")}</p>
+        <div class="row2"><button class="btn px" data-n>${_t("Отмена")}</button><button class="btn danger px" data-y>${_t("Сбросить")}</button></div>`);
       $('[data-n]', c.el).onclick = () => ui.close(c);
       $('[data-y]', c.el).onclick = () => { CV.clearSave(); CV.state = null; ui.closeAll(); CV.game.toMenu(); };
     };
@@ -289,23 +290,23 @@
   ui.leadersHTML = function (hiId) {
     if (shared()) {
       const L = CV.net.rows.slice(0, 8);
-      if (!L.length) return '<p class="hint">Пока никого. Пройди Demo Day первым!</p>';
+      if (!L.length) return `<p class="hint">${_t("Пока никого. Пройди Demo Day первым!")}</p>`;
       return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id === CV.net.uid ? 'me' : ''}"><span>${i + 1} · ${esc(x.nick)}</span><b class="px">${fmt(x.score)}</b></div>`).join('');
     }
     const L = CV.leaders().slice(0, 8);
     return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id && String(x.id) === String(hiId) ? 'me' : ''}"><span>${i + 1} · ${esc(x.n)}</span><b class="px">${fmt(x.s)}</b></div>`).join('');
   };
   ui.leadersNote = () => shared()
-    ? 'Общая таблица: имя и лучший результат видят все, у кого есть доступ к игре.'
-    : 'Таблица хранится на этом устройстве. Игроки А–Д — пример для сравнения.';
+    ? _t("Общая таблица: имя и лучший результат видят все, у кого есть доступ к игре.")
+    : _t("Таблица хранится на этом устройстве. Игроки А–Д — пример для сравнения.");
   if (CV.net) CV.net.onChange(() => {
     document.querySelectorAll('.lead-list').forEach(el => { el.innerHTML = ui.leadersHTML(el.dataset.hi); });
     document.querySelectorAll('.lead-note').forEach(el => { el.textContent = ui.leadersNote(); });
   });
   ui.leaders = function () {
-    const m = ui.open('leaders', `<h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list">${ui.leadersHTML()}</div>
+    const m = ui.open('leaders', `<h3 class="px">${_t("{0} Лидеры", icon('star', 'sm'))}</h3><div class="lead-list">${ui.leadersHTML()}</div>
       <p class="hint lead-note">${esc(ui.leadersNote())}</p>
-      <button class="btn px" data-close>Назад</button>`);
+      <button class="btn px" data-close>${_t("Назад")}</button>`);
     $('[data-close]', m.el).onclick = () => ui.close(m);
   };
 
@@ -313,18 +314,18 @@
   // без сервера — любое имя; в артефакте Claude ник занимается за аккаунтом и должен быть свободен
   ui.askName = function (cb, preset) {
     const net = CV.net, shared = net && net.mode === 'claude';
-    const m = ui.open('ask', `<h3 class="px">Как тебя зовут?</h3>
-      <input class="px" maxlength="14" placeholder="Ник" value="${esc(shared && net.acc ? net.acc.nick : preset && preset !== 'Ты' ? preset : '')}">
+    const m = ui.open('ask', `<h3 class="px">${_t("Как тебя зовут?")}</h3>
+      <input class="px" maxlength="14" placeholder="${_t("Ник")}" value="${esc(shared && net.acc ? net.acc.nick : preset && preset !== _t("Ты") ? preset : '')}">
       <p class="hint err" hidden></p>
-      <p class="hint">${shared ? 'Ник уникален: у другого игрока такого же не будет.' : 'Имя появится в таблице лидеров'}</p>
-      <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn orange px" data-go>Играть</button></div>`, {
+      <p class="hint">${shared ? _t("Ник уникален: у другого игрока такого же не будет.") : _t("Имя появится в таблице лидеров")}</p>
+      <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn orange px" data-go>${_t("Играть")}</button></div>`, {
       onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
     const inp = $('input', m.el), err = $('.err', m.el), btn = $('[data-go]', m.el);
     setTimeout(() => inp.focus(), 50);
     let busy = false;
     async function go() {
       if (busy) return;
-      if (!shared) { const n = inp.value.trim() || 'Ты'; ui.close(m); cb(n); return; }
+      if (!shared) { const n = inp.value.trim() || _t("Ты"); ui.close(m); cb(n); return; }
       busy = true; btn.disabled = true; err.hidden = true;
       const r = await net.claim(inp.value);
       busy = false; btn.disabled = false;
@@ -339,14 +340,14 @@
   ui.account = function (done, tab) {
     const net = CV.net;
     let reg = tab !== 'in';
-    const m = ui.open('ask account', `<h3 class="px">Аккаунт</h3>
-      <div class="tabs2"><button class="btn px" data-t="reg">Новый игрок</button><button class="btn px" data-t="in">Войти</button></div>
-      <input class="px" data-nick maxlength="14" placeholder="Ник" autocomplete="username" autocapitalize="off" spellcheck="false">
-      <input class="px" data-pass type="password" maxlength="64" placeholder="Пароль" autocomplete="current-password">
-      <input class="px" data-pass2 type="password" maxlength="64" placeholder="Повтори пароль" autocomplete="new-password">
+    const m = ui.open('ask account', `<h3 class="px">${_t("Аккаунт")}</h3>
+      <div class="tabs2"><button class="btn px" data-t="reg">${_t("Новый игрок")}</button><button class="btn px" data-t="in">${_t("Войти")}</button></div>
+      <input class="px" data-nick maxlength="14" placeholder="${_t("Ник")}" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input class="px" data-pass type="password" maxlength="64" placeholder="${_t("Пароль")}" autocomplete="current-password">
+      <input class="px" data-pass2 type="password" maxlength="64" placeholder="${_t("Повтори пароль")}" autocomplete="new-password">
       <p class="hint err" hidden></p>
       <p class="hint" data-about></p>
-      <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn orange px" data-go></button></div>`, {
+      <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn orange px" data-go></button></div>`, {
       onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
     const $n = $('[data-nick]', m.el), $p = $('[data-pass]', m.el), $p2 = $('[data-pass2]', m.el);
     const err = $('.err', m.el), btn = $('[data-go]', m.el);
@@ -355,10 +356,10 @@
       m.el.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('orange', (b.dataset.t === 'reg') === reg));
       $p2.hidden = !reg;
       $p.autocomplete = reg ? 'new-password' : 'current-password';
-      btn.textContent = reg ? 'Создать' : 'Войти';
+      btn.textContent = reg ? _t("Создать") : _t("Войти");
       $('[data-about]', m.el).textContent = reg
-        ? 'Ник уникален: второго аккаунта с таким ником не будет. Запомни пароль — с ним можно войти на любом устройстве, прогресс сохранится.'
-        : 'Войди своим ником и паролем — прогресс загрузится с сервера.';
+        ? _t("Ник уникален: второго аккаунта с таким ником не будет. Запомни пароль — с ним можно войти на любом устройстве, прогресс сохранится.")
+        : _t("Войди своим ником и паролем — прогресс загрузится с сервера.");
       show('');
     }
     m.el.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { reg = b.dataset.t === 'reg'; paint(); $n.focus(); }; });
@@ -370,16 +371,16 @@
       const nick = $n.value, pass = $p.value;
       if (reg) {
         const bad = net.nickErr(nick); if (bad) return show(bad);
-        if (pass.length < 4) return show('Пароль: хотя бы 4 символа');
-        if (pass !== $p2.value) return show('Пароли не совпадают');
-      } else if (!nick.trim() || !pass) return show('Введи ник и пароль');
+        if (pass.length < 4) return show(_t("Пароль: хотя бы 4 символа"));
+        if (pass !== $p2.value) return show(_t("Пароли не совпадают"));
+      } else if (!nick.trim() || !pass) return show(_t("Введи ник и пароль"));
       busy = true; btn.disabled = true; show('');
       const r = reg ? await net.register(nick, pass) : await net.login(nick, pass);
       busy = false; btn.disabled = false;
       if (r.err) return show(r.err);
       CV.sfx('coin');
       ui.close(m);
-      ui.toast((reg ? 'Аккаунт создан: ' : 'С возвращением, ') + r.nick + '!', '#3d8a2a');
+      ui.toast((reg ? _t("Аккаунт создан: ") : _t("С возвращением, ")) + r.nick + '!', '#3d8a2a');
       if (done) done(Object.assign({ reg }, r));
     }
     btn.onclick = go;
@@ -387,15 +388,15 @@
   };
   ui.accountInfo = function (onOut) {
     const net = CV.net;
-    const m = ui.open('ask account', `<h3 class="px">Аккаунт</h3>
-      <p>Ты вошёл как <b class="px">${esc(net.acc.nick)}</b></p>
-      <p class="hint">Прогресс сохраняется в аккаунте. На другом устройстве войди тем же ником и паролем.</p>
-      <div class="row2"><button class="btn px" data-b>Назад</button><button class="btn px" data-out>Выйти</button></div>`);
+    const m = ui.open('ask account', `<h3 class="px">${_t("Аккаунт")}</h3>
+      <p>${_t("Ты вошёл как")} <b class="px">${esc(net.acc.nick)}</b></p>
+      <p class="hint">${_t("Прогресс сохраняется в аккаунте. На другом устройстве войди тем же ником и паролем.")}</p>
+      <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn px" data-out>${_t("Выйти")}</button></div>`);
     $('[data-b]', m.el).onclick = () => ui.close(m);
     $('[data-out]', m.el).onclick = async () => {
       const b = $('[data-out]', m.el); b.disabled = true;
       await net.logout();
-      ui.close(m); ui.toast('Ты вышел из аккаунта');
+      ui.close(m); ui.toast(_t("Ты вышел из аккаунта"));
       if (onOut) onOut();
     };
   };
@@ -408,7 +409,7 @@
       ${o.stats ? `<div class="stats">${o.stats.map(s => `<div class="stat"><b class="px">${esc(s[0])}</b><span>${esc(s[1])}</span></div>`).join('')}</div>` : ''}
       ${o.text ? `<p>${o.text}</p>` : ''}
       ${o.reward ? `<p class="reward px">${esc(o.reward)}</p>` : ''}
-      <div class="row2">${o.retry ? '<button class="btn px" data-r>Ещё раз</button>' : ''}<button class="btn green px" data-ok>Готово</button></div>`,
+      <div class="row2">${o.retry ? `<button class="btn px" data-r>${_t("Ещё раз")}</button>` : ''}<button class="btn green px" data-ok>${_t("Готово")}</button></div>`,
     { onKey: e => { if (e.key === 'Enter' || e.key === ' ') { ok(); return true; } }, onClose: o.onClose });
     function ok() { CV.sfx('click'); ui.close(m); }
     $('[data-ok]', m.el).onclick = ok;
@@ -425,29 +426,29 @@
     CV.sfx('win');
     const m = ui.open('finale', `
       <canvas class="fireworks"></canvas>
-      <h1 class="px title-gold">Demo Day пройден!</h1>
+      <h1 class="px title-gold">${_t("Demo Day пройден!")}</h1>
       <div class="fin-cols">
         <div class="modal-card fin-main">
-          <div class="px small">Твоё сильнейшее направление</div>
+          <div class="px small">${_t("Твоё сильнейшее направление")}</div>
           <div class="fin-dir"><div class="fin-ico" style="background:${d.color}">${icon(d.icon)}</div>
             <div><div class="px big" style="color:${d.color}">${d.name}</div><p>${esc(d.desc)}</p></div></div>
           <div class="stats">
-            <div class="stat"><b class="px">${fmt(score)}</b><span>очков</span></div>
-            <div class="stat"><b class="px">${CV.totalProjects()}</b><span>проектов</span></div>
-            <div class="stat"><b class="px">${s.day} дн.</b><span>в долине</span></div>
+            <div class="stat"><b class="px">${fmt(score)}</b><span>${_t("очков")}</span></div>
+            <div class="stat"><b class="px">${CV.totalProjects()}</b><span>${_t("проектов")}</span></div>
+            <div class="stat"><b class="px">${_t("{0} дн.", s.day)}</b><span>${_t("в долине")}</span></div>
           </div>
-          <a class="btn orange wide px" href="https://capedu.kz" target="_blank" rel="noopener">Записаться в capedu.kz</a>
-          <div class="row2"><button class="btn px" data-share>Поделиться</button><button class="btn px" data-again>Играть ещё</button></div>
-          <button class="btn ghost px" data-cont>Остаться в долине</button>
+          <a class="btn orange wide px" href="https://capedu.kz" target="_blank" rel="noopener">${_t("Записаться в capedu.kz")}</a>
+          <div class="row2"><button class="btn px" data-share>${_t("Поделиться")}</button><button class="btn px" data-again>${_t("Играть ещё")}</button></div>
+          <button class="btn ghost px" data-cont>${_t("Остаться в долине")}</button>
         </div>
-        <div class="modal-card fin-lead"><h3 class="px">${icon('star', 'sm')} Лидеры</h3><div class="lead-list" data-hi="${id}">${ui.leadersHTML(id)}</div><p class="hint lead-note">${esc(ui.leadersNote())}</p></div>
+        <div class="modal-card fin-lead"><h3 class="px">${_t("{0} Лидеры", icon('star', 'sm'))}</h3><div class="lead-list" data-hi="${id}">${ui.leadersHTML(id)}</div><p class="hint lead-note">${esc(ui.leadersNote())}</p></div>
       </div>`, { wrap: 'full night', closable: false });
-    const text = `Я прошёл Demo Day в CapEdu Valley: ${fmt(score)} очков, моё направление — ${d.name}! capedu.kz`;
+    const text = _t("Я прошёл Demo Day в CapEdu Valley: {0} очков, моё направление — {1}! capedu.kz", fmt(score), d.name);
     $('[data-share]', m.el).onclick = async () => {
       CV.sfx('click');
       try {
         if (navigator.share) await navigator.share({ title: 'CapEdu Valley', text, url: location.href });
-        else { await navigator.clipboard.writeText(text + ' ' + location.href); ui.toast('Ссылка скопирована!'); }
+        else { await navigator.clipboard.writeText(text + ' ' + location.href); ui.toast(_t("Ссылка скопирована!")); }
       } catch (e) { /* отменено */ }
     };
     $('[data-again]', m.el).onclick = () => { CV.sfx('click'); CV.clearSave(); ui.closeAll(); CV.game.toMenu(); };

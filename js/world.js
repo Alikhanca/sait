@@ -175,13 +175,13 @@
     W.labels.push({ text: label, x: x + 48, y: y - 4, color });
     return b;
   }
-  building('library', 7, 7, CV.spr.library, 'Библиотека · CS50', P.purple);
-  building('mine', 36, 7, CV.spr.mine, 'Шахта-серверная · Backend', P.teal);
-  building('workshop', 36, 19, CV.spr.workshop, 'Мастерская · Mobile', P.pink);
-  building('qalab', 56, 7, CV.spr.qalab, 'Лаборатория тестов · QA', '#6aa83a');
-  building('office', 12, 37, CV.spr.office, 'Офис аналитики · SQL', P.blue);
-  building('bakery', 27, 7, CV.spr.bakery, 'Пекарня', '#b5653a');
-  building('home', 16, SR - 6, CV.spr.cottage, 'Твой дом', P.orange);
+  building('library', 7, 7, CV.spr.library, _t("Библиотека · CS50"), P.purple);
+  building('mine', 36, 7, CV.spr.mine, _t("Шахта-серверная · Backend"), P.teal);
+  building('workshop', 36, 19, CV.spr.workshop, _t("Мастерская · Mobile"), P.pink);
+  building('qalab', 56, 7, CV.spr.qalab, _t("Лаборатория тестов · QA"), '#6aa83a');
+  building('office', 12, 37, CV.spr.office, _t("Офис аналитики · SQL"), P.blue);
+  building('bakery', 27, 7, CV.spr.bakery, _t("Пекарня"), '#b5653a');
+  building('home', 16, SR - 6, CV.spr.cottage, _t("Твой дом"), P.orange);
   // почтовый ящик у твоего дома
   W.mailbox = { x: 352, y: SR * T - 6 };
   W.mailboxObj = addObj({ img: CV.spr.mailbox[0], x: W.mailbox.x - 7, y: W.mailbox.y - 22, sy: W.mailbox.y, kind: 'mailbox', shadow: 5 });
@@ -194,8 +194,8 @@
     h.obj = addObj({ img: CV.spr.huts[id], x, y, sy: y + 60, kind: 'hut', hut: h });
     solid(x + 5, y + 38, 54, 22);
   });
-  W.labels.push({ text: 'Жилая улица', x: 25 * T, y: (SR - 3) * T, color: P.orange });
-  W.labels.push({ text: 'Пляж', x: 86 * T, y: 40 * T, color: '#d9a23a' });
+  W.labels.push({ text: _t("Жилая улица"), x: 25 * T, y: (SR - 3) * T, color: P.orange });
+  W.labels.push({ text: _t("Пляж"), x: 86 * T, y: 40 * T, color: '#d9a23a' });
   // клумбы перед заборчиком: за ними ухаживает садовница
   W.beds = [];
   [272, 336].concat(Object.values(W.huts).map(h => h.x + 32)).forEach((bx, i) => {
@@ -204,11 +204,11 @@
     addObj({ img: CV.spr.bed[i % 3], x: bx - 10, y: b.y - 14, sy: b.y, kind: 'bed', bed: b });
     solid(bx - 9, b.y - 7, 18, 7);
   });
-  W.labels.push({ text: 'Море', x: 80 * T, y: 9 * T, color: P.water });
-  W.labels.push({ text: 'Лес', x: 60 * T, y: 36 * T, color: P.leafD });
-  W.labels.push({ text: 'Луг', x: 18 * T, y: 49 * T, color: P.pink });
-  W.labels.push({ text: 'Сад · Frontend', x: 10.9 * T, y: 20.4 * T, color: P.orange }); // за калиткой, чтобы не закрывать Мадину
-  W.labels.push({ text: 'Площадь · Fullstack', x: 25 * T, y: 22.3 * T, color: P.yellowD, below: true });
+  W.labels.push({ text: _t("Море"), x: 80 * T, y: 9 * T, color: P.water });
+  W.labels.push({ text: _t("Лес"), x: 60 * T, y: 36 * T, color: P.leafD });
+  W.labels.push({ text: _t("Луг"), x: 18 * T, y: 49 * T, color: P.pink });
+  W.labels.push({ text: _t("Сад · Frontend"), x: 10.9 * T, y: 20.4 * T, color: P.orange }); // за калиткой, чтобы не закрывать Мадину
+  W.labels.push({ text: _t("Площадь · Fullstack"), x: 25 * T, y: 22.3 * T, color: P.yellowD, below: true });
 
   // рудная шахта: вход в холме и обменник рядом
   W.cave = { x: 38 * T, y: 39 * T };
@@ -216,14 +216,14 @@
     const c = W.cave;
     addObj({ img: CV.spr.caveEntrance, x: c.x - 42, y: c.y - 54, sy: c.y + 2, kind: 'cave' });
     solid(c.x - 40, c.y - 22, 28, 24); solid(c.x + 11, c.y - 22, 29, 24); solid(c.x - 12, c.y - 22, 23, 14);
-    W.labels.push({ text: 'Шахта · руда', x: c.x, y: c.y - 54, color: '#b07a4a' });
+    W.labels.push({ text: _t("Шахта · руда"), x: c.x, y: c.y - 54, color: '#b07a4a' });
   }
   W.kiosk = { x: 43 * T, y: 42 * T };
   {
     const k = W.kiosk;
     addObj({ img: CV.spr.kioskFront, x: k.x - 28, y: k.y - 46, sy: k.y, kind: 'kiosk' });
     solid(k.x - 26, k.y - 18, 52, 18);
-    W.labels.push({ text: 'Обменник', x: k.x, y: k.y - 50, color: P.yellowD });
+    W.labels.push({ text: _t("Обменник"), x: k.x, y: k.y - 50, color: P.yellowD });
   }
   W.clearZone = { x0: W.cave.x - 60, y0: W.cave.y - 72, x1: W.kiosk.x + 40, y1: W.kiosk.y + 8 };
 
@@ -249,7 +249,7 @@
       solid(px - 3, py - 5, 6, 4);
     }
     for (const bx of [r.x + 22, r.x + r.w - 52]) { addObj({ img: CV.spr.bench, x: bx, y: r.y + r.h + 12, sy: r.y + r.h + 26, kind: 'deco' }); solid(bx + 1, r.y + r.h + 16, 28, 8); } // за лавочками остаётся проход вдоль бортика
-    W.medeuLabel = { text: 'Каток «Медеу»', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6' }; // надпись меняется по сезону (game.js)
+    W.medeuLabel = { text: _t("Каток «Медеу»"), x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6' }; // надпись меняется по сезону (game.js)
     W.labels.push(W.medeuLabel);
   }
 
@@ -257,11 +257,11 @@
   W.pierSign = { x: 1046, y: 252 };
   addObj({ img: CV.spr.sign, x: W.pierSign.x - 11, y: W.pierSign.y - 25, sy: W.pierSign.y, kind: 'sign', shadow: 6 });
   solid(W.pierSign.x - 3, W.pierSign.y - 4, 6, 4);
-  W.labels.push({ text: 'Git-причал', x: W.pierSign.x, y: W.pierSign.y - 30, color: '#f05033' });
+  W.labels.push({ text: _t("Git-причал"), x: W.pierSign.x, y: W.pierSign.y - 30, color: '#f05033' });
   W.boat = { x: 70 * T + 8, y: 19 * T + 2 };
   addObj({ img: CV.spr.boat, x: W.boat.x - 20, y: W.boat.y - 22, sy: W.boat.y, kind: 'boat' });
   // северная дорога уходит в город
-  W.labels.push({ text: 'Город ↑', x: 25 * T, y: 3.4 * T, color: '#9b5de5', below: true });
+  W.labels.push({ text: _t("Город ↑"), x: 25 * T, y: 3.4 * T, color: '#9b5de5', below: true });
 
   // доска объявлений и сундук с семенами
   W.board = { x: 21 * T + 15, y: 13 * T + 8 };

@@ -40,6 +40,8 @@ async function browser(opts = {}) {
   await ctx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CV = window.CV || {};' }));
   await ctx.route(/^https?:/, r => r.abort());
   if (opts.deterministic !== false) await ctx.addInitScript(deterministic);
+  // CV_LANG=en|kk — прогнать тесты на другом языке (переживает localStorage.clear при старте)
+  if (process.env.CV_LANG) await ctx.addInitScript(l => localStorage.setItem('capedu-valley-lang', l), process.env.CV_LANG);
   return { b, ctx };
 }
 

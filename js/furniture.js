@@ -4,20 +4,20 @@
   const CV = window.CV, P = CV.P, ui = CV.ui, esc = CV.esc;
 
   const ITEMS = [
-    { id: 'clock', name: 'Часы', price: 40, desc: 'Над кроватью. Стрелки показывают время в долине.' },
-    { id: 'poster', name: 'Постер «Hello, World!»', price: 60, desc: 'Над столом. С этой строки начинал каждый программист.' },
-    { id: 'books', name: 'Книжный шкаф', price: 90, desc: 'Каждое утро: +5 XP CS50 — читаешь перед завтраком.', solid: { x: 44, y: 44, w: 12, h: 24 } },
-    { id: 'lamp', name: 'Торшер', price: 50, desc: 'Вечером даёт тёплый свет — в доме уютно.', solid: { x: 40, y: 108, w: 8, h: 6 } },
-    { id: 'aqua', name: 'Аквариум', price: 150, desc: 'Рыбки плавают и радуют: каждое утро +5 очков.', solid: { x: 119, y: 104, w: 28, h: 10 } },
-    { id: 'cactus', name: 'Кактус', price: 25, desc: 'На подоконнике. Не требует полива — как хороший код, который просто работает.' },
-    { id: 'garland', name: 'Гирлянда', price: 45, desc: 'Под потолком. Вечером огоньки мигают разными цветами.' },
-    { id: 'dombra', name: 'Домбыра', price: 100, desc: 'Висит на стене у кровати. Подойди и нажми E — сыграешь кюй: раз в день +10 очков.' },
-    { id: 'syrmak', name: 'Сырмак', price: 90, desc: 'Казахский войлочный ковёр с узором «кошкар мүйіз» — в уголке у шкафа.' },
-    { id: 'sofa', name: 'Диван', price: 140, desc: 'Под доской дел. Посиди на нём: раз в день +20 энергии.', solid: { x: 202, y: 44, w: 32, h: 12 } },
-    { id: 'monitor', name: 'Второй монитор', price: 110, desc: 'На столе рядом с ноутбуком. Каждое утро +5 XP Backend: логи на втором экране.' },
-    { id: 'beanbag', name: 'Кресло-мешок', price: 70, desc: 'Мягкое и большое: в нём удобно читать конспекты. Каждое утро +3 XP CS50.', solid: { x: 181, y: 108, w: 15, h: 8 } },
-    { id: 'cattower', name: 'Домик для Байта', price: 80, desc: 'Когтеточка с домиком. Байт доволен: каждое утро +3 очка.', solid: { x: 203, y: 108, w: 17, h: 10 } },
-    { id: 'ficus', name: 'Фикус', price: 60, desc: 'Большое растение в углу. С ним в доме свежо и зелено.', solid: { x: 224, y: 110, w: 10, h: 8 } },
+    { id: 'clock', name: _t("Часы"), price: 40, desc: _t("Над кроватью. Стрелки показывают время в долине.") },
+    { id: 'poster', name: _t("Постер «Hello, World!»"), price: 60, desc: _t("Над столом. С этой строки начинал каждый программист.") },
+    { id: 'books', name: _t("Книжный шкаф"), price: 90, desc: _t("Каждое утро: +5 XP CS50 — читаешь перед завтраком."), solid: { x: 44, y: 44, w: 12, h: 24 } },
+    { id: 'lamp', name: _t("Торшер"), price: 50, desc: _t("Вечером даёт тёплый свет — в доме уютно."), solid: { x: 40, y: 108, w: 8, h: 6 } },
+    { id: 'aqua', name: _t("Аквариум"), price: 150, desc: _t("Рыбки плавают и радуют: каждое утро +5 очков."), solid: { x: 119, y: 104, w: 28, h: 10 } },
+    { id: 'cactus', name: _t("Кактус"), price: 25, desc: _t("На подоконнике. Не требует полива — как хороший код, который просто работает.") },
+    { id: 'garland', name: _t("Гирлянда"), price: 45, desc: _t("Под потолком. Вечером огоньки мигают разными цветами.") },
+    { id: 'dombra', name: _t("Домбыра"), price: 100, desc: _t("Висит на стене у кровати. Подойди и нажми E — сыграешь кюй: раз в день +10 очков.") },
+    { id: 'syrmak', name: _t("Сырмак"), price: 90, desc: _t("Казахский войлочный ковёр с узором «кошкар мүйіз» — в уголке у шкафа.") },
+    { id: 'sofa', name: _t("Диван"), price: 140, desc: _t("Под доской дел. Посиди на нём: раз в день +20 энергии."), solid: { x: 202, y: 44, w: 32, h: 12 } },
+    { id: 'monitor', name: _t("Второй монитор"), price: 110, desc: _t("На столе рядом с ноутбуком. Каждое утро +5 XP Backend: логи на втором экране.") },
+    { id: 'beanbag', name: _t("Кресло-мешок"), price: 70, desc: _t("Мягкое и большое: в нём удобно читать конспекты. Каждое утро +3 XP CS50."), solid: { x: 181, y: 108, w: 15, h: 8 } },
+    { id: 'cattower', name: _t("Домик для Байта"), price: 80, desc: _t("Когтеточка с домиком. Байт доволен: каждое утро +3 очка."), solid: { x: 203, y: 108, w: 17, h: 10 } },
+    { id: 'ficus', name: _t("Фикус"), price: 60, desc: _t("Большое растение в углу. С ним в доме свежо и зелено."), solid: { x: 224, y: 110, w: 10, h: 8 } },
   ];
   const has = id => !!((CV.state && CV.state.furn) || {})[id];
   const spot = { x: 64, y: 96 }; // каталог на коврике
@@ -28,16 +28,16 @@
   function shop() {
     const s = CV.state; s.furn = s.furn || {};
     const rows = ITEMS.map(i => `<li><div><b>${esc(i.name)}</b><br><span class="hint">${esc(i.desc)}</span></div>
-      ${has(i.id) ? '<span class="px owned">Есть</span>' : `<button class="btn px ${s.coins >= i.price ? 'orange' : ''}" data-buy="${i.id}">${i.price} мон.</button>`}</li>`).join('');
-    const m = ui.open('ask shop', `<h3 class="px">Каталог мебели</h3><p class="hint">У тебя ${s.coins} монет</p><ul class="furn">${rows}</ul>
-      <div class="row2"><button class="btn px" data-x>Закрыть</button></div>`);
+      ${has(i.id) ? `<span class="px owned">${_t("Есть")}</span>` : `<button class="btn px ${s.coins >= i.price ? 'orange' : ''}" data-buy="${i.id}">${_t("{0} мон.", i.price)}</button>`}</li>`).join('');
+    const m = ui.open('ask shop', `<h3 class="px">${_t("Каталог мебели")}</h3><p class="hint">${_t("У тебя {0} монет", s.coins)}</p><ul class="furn">${rows}</ul>
+      <div class="row2"><button class="btn px" data-x>${_t("Закрыть")}</button></div>`);
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
     m.el.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
       const it = ITEMS.find(i => i.id === b.dataset.buy);
-      if (s.coins < it.price) { CV.sfx('bad'); return ui.toast('Не хватает монет: нужно ' + it.price, '#c24470'); }
+      if (s.coins < it.price) { CV.sfx('bad'); return ui.toast(_t("Не хватает монет: нужно {0}", it.price), '#c24470'); }
       s.coins -= it.price; s.furn[it.id] = s.day;
       CV.sfx('coin'); CV.game.cheer(); CV.hud.update(); CV.save();
-      ui.close(m); ui.toast(it.name + ' — теперь в твоём доме!', P.yellowD);
+      ui.close(m); ui.toast(_t("{0} — теперь в твоём доме!", it.name), P.yellowD);
     });
   }
   // утренние бонусы от мебели
@@ -48,23 +48,23 @@
     if (has('monitor')) r.push(CV.reward({ xp: { backend: 5 } }));
     if (has('cattower')) r.push(CV.reward({ stars: 3 }));
     if (has('beanbag')) r.push(CV.reward({ xp: { cs50: 3 } }));
-    if (r.length) setTimeout(() => ui.toast('Дом радует: ' + r.join(' · '), '#b5653a'), 8000);
+    if (r.length) setTimeout(() => ui.toast(_t("Дом радует: {0}", r.join(' · ')), '#b5653a'), 8000);
   }
 
   // мебель, с которой можно что-то сделать: диван и домбыра
   function targets(L) {
     const s = CV.state;
-    if (has('sofa')) L.push({ x: 212, y: 50, r: 10, label: s.sofaDay === s.day ? 'Диван (ты уже отдохнул)' : 'Посидеть на диване', act: () => {
-      if (s.sofaDay === s.day) return ui.toast('Сегодня ты уже отдыхал на диване. Завтра снова', '#b5653a');
+    if (has('sofa')) L.push({ x: 212, y: 50, r: 10, label: s.sofaDay === s.day ? _t("Диван (ты уже отдохнул)") : _t("Посидеть на диване"), act: () => {
+      if (s.sofaDay === s.day) return ui.toast(_t("Сегодня ты уже отдыхал на диване. Завтра снова"), '#b5653a');
       s.sofaDay = s.day; s.energy = Math.min(100, s.energy + 20);
-      CV.sfx('ok'); CV.hud.update(); CV.save(); ui.toast('Отдохнул на диване: +20 энергии', '#b5653a');
+      CV.sfx('ok'); CV.hud.update(); CV.save(); ui.toast(_t("Отдохнул на диване: +20 энергии"), '#b5653a');
     } });
-    if (has('dombra')) L.push({ x: 51, y: 60, r: 10, label: 'Сыграть на домбыре', act: () => {
+    if (has('dombra')) L.push({ x: 51, y: 60, r: 10, label: _t("Сыграть на домбыре"), act: () => {
       CV.sfx('select'); [180, 360, 560, 760].forEach(t => setTimeout(() => CV.sfx(t % 400 ? 'click' : 'select'), t));
       strum = performance.now() / 1000;
-      if (s.dombraDay === s.day) return ui.toast('Звучит кюй «Адай». Красиво!', '#b5653a');
+      if (s.dombraDay === s.day) return ui.toast(_t("Звучит кюй «Адай». Красиво!"), '#b5653a');
       s.dombraDay = s.day;
-      ui.toast('Ты сыграл кюй «Адай»! ' + CV.reward({ stars: 10 }), '#b5653a'); CV.save();
+      ui.toast(_t("Ты сыграл кюй «Адай»! {0}", CV.reward({ stars: 10 })), '#b5653a'); CV.save();
     } });
   }
   let strum = -9;

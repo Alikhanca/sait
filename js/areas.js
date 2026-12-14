@@ -54,7 +54,7 @@
      Город: ревью-офис, кафе «console.log», Docker-склад, ярмарка кристаллов
      ===================================================================== */
   function buildCity() {
-    return makeArea('city', 'Город', 72, 52, ({ A, get, set, add, solid, building, npc, tree }) => {
+    return makeArea('city', _t("Город"), 72, 52, ({ A, get, set, add, solid, building, npc, tree }) => {
       const fill = (x0, y0, x1, y1, v) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) set(x, y, v); };
       fill(1, 21, 70, 24, COBBLE);                                   // главная улица: 4 клетки
       fill(34, 9, 37, 20, COBBLE); fill(31, 9, 40, 10, COBBLE);        // проспект к ратуше
@@ -80,10 +80,10 @@
       A.openEdge = (x0, y0, x1, y1) => y1 > A.h - 2 && x0 > 34 * T && x1 < 38 * T;
 
       // здания у главной улицы
-      building('review', 3, 14, CV.spr.reviewHouse, 'Ревью-офис', '#9b5de5');
-      building('cafe', 11, 14, CV.spr.cafe, 'Кафе «console.log»', '#8a5634');
-      building('docker', 46, 14, CV.spr.dockerHouse, 'Docker-склад', '#2496ed');
-      building('townhall', 33, 3, CV.spr.townhall, 'Ратуша', '#c0392b');
+      building('review', 3, 14, CV.spr.reviewHouse, _t("Ревью-офис"), '#9b5de5');
+      building('cafe', 11, 14, CV.spr.cafe, _t("Кафе «console.log»"), '#8a5634');
+      building('docker', 46, 14, CV.spr.dockerHouse, _t("Docker-склад"), '#2496ed');
+      building('townhall', 33, 3, CV.spr.townhall, _t("Ратуша"), '#c0392b');
       add({ img: CV.spr.containers, x: 53 * T + 4, y: 16 * T + 12, sy: 18 * T + 14, kind: 'deco' }); solid(53 * T + 6, 17 * T + 14, 48, 16);
       add({ img: CV.spr.containers, x: 57 * T, y: 17 * T + 6, sy: 19 * T + 8, kind: 'deco' }); solid(57 * T + 2, 18 * T + 8, 48, 16);
       // жилые дома горожан
@@ -96,7 +96,7 @@
       };
       [[19, 16], [24, 16], [62, 16], [66, 16]].forEach(([x, y], i) => hut(x, y, i));
       [[4, 31], [10, 31], [16, 31], [22, 31]].forEach(([x, y], i) => hut(x, y, i + 2));
-      A.labels.push({ text: 'Жилая улица', x: 29 * T, y: 34 * T + 4, color: '#5f8ad6' });
+      A.labels.push({ text: _t("Жилая улица"), x: 29 * T, y: 34 * T + 4, color: '#5f8ad6' });
 
       // ярмарка кристаллов: прилавок, за ним торговка
       A.fair = { x: 46 * T, y: 32 * T };
@@ -105,13 +105,13 @@
         solid(x - 26, y - 18, 52, 18);
         A.labels.push({ text: label, x, y: y - 50, color });
       };
-      stall(A.fair.x, A.fair.y, CV.spr.fairBack, CV.spr.fairFront, 'saule', 'Ярмарка кристаллов', P.purple);
+      stall(A.fair.x, A.fair.y, CV.spr.fairBack, CV.spr.fairFront, 'saule', _t("Ярмарка кристаллов"), P.purple);
       // рынок: фрукты и самса
       A.market = { fruit: { x: 9 * T, y: 43 * T }, samsa: { x: 16 * T, y: 43 * T } };
-      stall(A.market.fruit.x, A.market.fruit.y, CV.spr.fruitBack, CV.spr.fruitFront, 'fruitSeller', 'Фрукты', '#4caf50');
-      stall(A.market.samsa.x, A.market.samsa.y, CV.spr.samsaBack, CV.spr.samsaFront, 'samsaSeller', 'Самса', '#e07a2a');
-      A.labels.push({ text: 'Городской парк', x: PX * T, y: 32 * T + 4, color: P.leafD });
-      A.labels.push({ text: 'Дорога в долину', x: 36 * T, y: 50 * T, color: P.leafD, below: true });
+      stall(A.market.fruit.x, A.market.fruit.y, CV.spr.fruitBack, CV.spr.fruitFront, 'fruitSeller', _t("Фрукты"), '#4caf50');
+      stall(A.market.samsa.x, A.market.samsa.y, CV.spr.samsaBack, CV.spr.samsaFront, 'samsaSeller', _t("Самса"), '#e07a2a');
+      A.labels.push({ text: _t("Городской парк"), x: PX * T, y: 32 * T + 4, color: P.leafD });
+      A.labels.push({ text: _t("Дорога в долину"), x: 36 * T, y: 50 * T, color: P.leafD, below: true });
 
       // фонари, скамейки и зелень
       for (const [tx, ty] of [[2, 19], [10, 19], [18, 19], [44, 19], [6, 25], [14, 25], [22, 25], [46, 25], [58, 25], [66, 25],
@@ -163,11 +163,11 @@
           add({ img: CV.spr.lamp, x: px - 5, y: py - 33, sy: py - 1, kind: 'lamp', shadow: 4, winter: true });
           A.solids.push({ x: px - 3, y: py - 5, w: 6, h: 4, winter: true });
         }
-        A.labels.push({ text: 'Городской каток', x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6', winter: true });
+        A.labels.push({ text: _t("Городской каток"), x: r.x + r.w / 2, y: r.y - 12, color: '#2f6fd6', winter: true });
       }
       A.ball = { x: A.field.x + A.field.w / 2, y: A.field.y + A.field.h / 2, vx: 0, vy: 0, h: 0, vh: 0 };
       A.score = [0, 0];
-      A.scoreLabel = { text: 'Стадион · 0:0', x: 57 * T, y: 3 * T, color: '#3a8fd2' };
+      A.scoreLabel = { text: _t("Стадион · 0:0"), x: 57 * T, y: 3 * T, color: '#3a8fd2' };
       A.labels.push(A.scoreLabel);
 
       let i = 0;
@@ -182,48 +182,48 @@
       ]) tree(tx * T + 8, ty * T + 12, i++);
 
       // жители города
-      npc({ id: 'aliya', name: 'Тимлид Алия', tag: 'review', bg: '#e6d6fb', x: 3 * T + 80, y: 20 * T + 8, talk: n => say(n,
-        CV.prog().review ? 'Пулреквесты сами себя не проверят. Возьмёшь ещё три?' : 'Я тимлид. Перед тем как код попадёт в main, его читает коллега. Это и есть ревью: найти проблему и вежливо объяснить, как исправить. Попробуешь?', [
-        { t: 'Ревьюить!', fn: () => CV.mini.review() }, { t: 'Позже' }]) });
-      npc({ id: 'dana', name: 'Бариста Дана', tag: null, bg: '#ead2bd', x: 11 * T + 80, y: 20 * T + 8, talk: n => say(n,
-        'Добро пожаловать в «console.log»! У нас игра: показываю кусочек кода, а ты угадываешь, что он выведет. Угадаешь 4 из 5 — кофе за счёт заведения. Кофе даёт +30 энергии.', [
-        { t: 'Играю!', fn: () => CV.mini.guess() }, { t: 'Просто зашёл' }]) });
-      npc({ id: 'ruslan', name: 'DevOps-инженер Руслан', tag: 'docker', bg: '#cfe8fa', x: 46 * T + 16, y: 20 * T + 8, talk: n => say(n,
-        CV.prog().docker ? 'Новые заказы на отгрузку. Соберёшь ещё пару образов?' : 'На складе мы упаковываем приложения в контейнеры. Dockerfile — это рецепт: базовый образ, зависимости, код и команда запуска. Ошибёшься в порядке — сборка упадёт.', [
-        { t: 'Собираю!', fn: () => CV.mini.docker() }, { t: 'Позже' }]) });
-      npc({ id: 'akim', name: 'Аким Бекзат', tag: null, bg: '#f3d0cb', x: 39 * T + 8, y: 10 * T + 6, talk: akim });
+      npc({ id: 'aliya', name: _t("Тимлид Алия"), tag: 'review', bg: '#e6d6fb', x: 3 * T + 80, y: 20 * T + 8, talk: n => say(n,
+        CV.prog().review ? _t("Пулреквесты сами себя не проверят. Возьмёшь ещё три?") : _t("Я тимлид. Перед тем как код попадёт в main, его читает коллега. Это и есть ревью: найти проблему и вежливо объяснить, как исправить. Попробуешь?"), [
+        { t: _t("Ревьюить!"), fn: () => CV.mini.review() }, { t: _t("Позже") }]) });
+      npc({ id: 'dana', name: _t("Бариста Дана"), tag: null, bg: '#ead2bd', x: 11 * T + 80, y: 20 * T + 8, talk: n => say(n,
+        _t("Добро пожаловать в «console.log»! У нас игра: показываю кусочек кода, а ты угадываешь, что он выведет. Угадаешь 4 из 5 — кофе за счёт заведения. Кофе даёт +30 энергии."), [
+        { t: _t("Играю!"), fn: () => CV.mini.guess() }, { t: _t("Просто зашёл") }]) });
+      npc({ id: 'ruslan', name: _t("DevOps-инженер Руслан"), tag: 'docker', bg: '#cfe8fa', x: 46 * T + 16, y: 20 * T + 8, talk: n => say(n,
+        CV.prog().docker ? _t("Новые заказы на отгрузку. Соберёшь ещё пару образов?") : _t("На складе мы упаковываем приложения в контейнеры. Dockerfile — это рецепт: базовый образ, зависимости, код и команда запуска. Ошибёшься в порядке — сборка упадёт."), [
+        { t: _t("Собираю!"), fn: () => CV.mini.docker() }, { t: _t("Позже") }]) });
+      npc({ id: 'akim', name: _t("Аким Бекзат"), tag: null, bg: '#f3d0cb', x: 39 * T + 8, y: 10 * T + 6, talk: akim });
       // гость недели у фонтана: каждую неделю новый
       const gst = CV.life.guest();
       npc(Object.assign(gst, { x: 40 * T + 8, y: 19 * T + 8 }));
-      A.labels.push({ text: 'Гость недели', x: 40 * T + 8, y: 19 * T - 22, color: '#4caf50' });
+      A.labels.push({ text: _t("Гость недели"), x: 40 * T + 8, y: 19 * T - 22, color: '#4caf50' });
 
       // прохожие: гуляют по своим маршрутам, с ними можно поболтать
       const W = (id, name, bg, pts, speed, lines, loop) => ({ id, name, bg, pts: pts.map(([x, y]) => ({ x: x * T, y: y * T })), speed, lines, loop, i: 0, k: 1, x: pts[0][0] * T, y: pts[0][1] * T, dir: 0, anim: 0, wait: Math.random() * 2 });
       const ring = [[47.5, 36.5], [63.5, 36.5], [63.5, 47.5], [47.5, 47.5]];
       A.walkers = [
-        W('cit1', 'Студентка Айжан', '#fbe7b0', [[4, 23], [29.5, 23], [29.5, 29.5], [42.5, 29.5], [42.5, 23], [69, 23]], 30, [
-          'Бегу на пары! Сегодня в CapEdu разбираем async/await.', 'Я перешла на третий курс. Главное — каждый день писать хоть немного кода.',
-          'В кафе «console.log» лучший капучино. И головоломки!', 'Ты тоже из долины? Говорят, там растут подсолнухи-компоненты!']),
-        W('cit2', 'Курьер Даурен', '#dde3ea', [[36, 11], [36, 16], [30.5, 17.5], [30.5, 30.5], [36, 31], [36, 48]], 42, [
-          'Доставляю посылки по всему городу. Маршрут как алгоритм: короче путь — быстрее доставка!', 'Некогда болтать, у меня заказ на Docker-склад!',
-          'Знаешь, какой самый короткий путь из долины? По главной дороге на север!']),
-        W('cit3', 'Соседка Мадина', '#fbd3e2', [[4, 36], [33, 36], [35.5, 36], [35.5, 32]], 26, [
-          'Я живу на Жилой улице. Тут тихо, и до рынка два шага.', 'Самса на рынке горячая с утра до вечера. Очень советую!',
-          'Мой сын учится в CapEdu на мобильной разработке. Уже сделал своё первое приложение!']),
-        W('cit4', 'Дедушка Ахмет', '#e2ecd0', ring, 16, [
-          'Каждое утро гуляю вокруг пруда. Утки тут меня уже знают!', 'В моё время программы писали на перфокартах. А теперь — смотри, какая молодёжь умная!',
-          'Не спеши, внучок. Хороший код, как и хорошая прогулка, любит спокойствие.'], true),
-        Object.assign(W('cit5', 'Футболист Санжар', '#fbd0d0', [[52, 7.5]], 44, [
-          'Мы играем до десяти голов! Красные пока ведут… или нет?', 'После тренировки пойду решать задачки на CapEdu. Футбол и код — оба про командную игру!']), { side: 0,
-          ice: { name: 'Хоккеист Санжар', lines: ['Зимой стадион заливают, и до конца месяца мы играем в хоккей!', 'Шайба скользит быстрее мяча. Как код без лишних циклов!', 'Бери клюшку и выходи на лёд! Забьёшь — получишь заряд бодрости.'] } }),
-        Object.assign(W('cit6', 'Футболист Ерасыл', '#d0e4fb', [[62, 7.5]], 44, [
-          'Синие всегда отыгрываются!', 'Я вратарь и нападающий одновременно. Как фулстек-разработчик!']), { side: 1,
-          ice: { name: 'Хоккеист Ерасыл', lines: ['Летом футбол, зимой хоккей. Главное — команда!', 'Наши вратари берут почти всё. Попробуй их обыграть!', 'Просто покататься — это на городской каток за кафе. А в долине зимой открывают «Медеу».'] } }),
+        W('cit1', _t("Студентка Айжан"), '#fbe7b0', [[4, 23], [29.5, 23], [29.5, 29.5], [42.5, 29.5], [42.5, 23], [69, 23]], 30, [
+          _t("Бегу на пары! Сегодня в CapEdu разбираем async/await."), _t("Я перешла на третий курс. Главное — каждый день писать хоть немного кода."),
+          _t("В кафе «console.log» лучший капучино. И головоломки!"), _t("Ты тоже из долины? Говорят, там растут подсолнухи-компоненты!")]),
+        W('cit2', _t("Курьер Даурен"), '#dde3ea', [[36, 11], [36, 16], [30.5, 17.5], [30.5, 30.5], [36, 31], [36, 48]], 42, [
+          _t("Доставляю посылки по всему городу. Маршрут как алгоритм: короче путь — быстрее доставка!"), _t("Некогда болтать, у меня заказ на Docker-склад!"),
+          _t("Знаешь, какой самый короткий путь из долины? По главной дороге на север!")]),
+        W('cit3', _t("Соседка Мадина"), '#fbd3e2', [[4, 36], [33, 36], [35.5, 36], [35.5, 32]], 26, [
+          _t("Я живу на Жилой улице. Тут тихо, и до рынка два шага."), _t("Самса на рынке горячая с утра до вечера. Очень советую!"),
+          _t("Мой сын учится в CapEdu на мобильной разработке. Уже сделал своё первое приложение!")]),
+        W('cit4', _t("Дедушка Ахмет"), '#e2ecd0', ring, 16, [
+          _t("Каждое утро гуляю вокруг пруда. Утки тут меня уже знают!"), _t("В моё время программы писали на перфокартах. А теперь — смотри, какая молодёжь умная!"),
+          _t("Не спеши, внучок. Хороший код, как и хорошая прогулка, любит спокойствие.")], true),
+        Object.assign(W('cit5', _t("Футболист Санжар"), '#fbd0d0', [[52, 7.5]], 44, [
+          _t("Мы играем до десяти голов! Красные пока ведут… или нет?"), _t("После тренировки пойду решать задачки на CapEdu. Футбол и код — оба про командную игру!")]), { side: 0,
+          ice: { name: _t("Хоккеист Санжар"), lines: [_t("Зимой стадион заливают, и до конца месяца мы играем в хоккей!"), _t("Шайба скользит быстрее мяча. Как код без лишних циклов!"), _t("Бери клюшку и выходи на лёд! Забьёшь — получишь заряд бодрости.")] } }),
+        Object.assign(W('cit6', _t("Футболист Ерасыл"), '#d0e4fb', [[62, 7.5]], 44, [
+          _t("Синие всегда отыгрываются!"), _t("Я вратарь и нападающий одновременно. Как фулстек-разработчик!")]), { side: 1,
+          ice: { name: _t("Хоккеист Ерасыл"), lines: [_t("Летом футбол, зимой хоккей. Главное — команда!"), _t("Наши вратари берут почти всё. Попробуй их обыграть!"), _t("Просто покататься — это на городской каток за кафе. А в долине зимой открывают «Медеу».")] } }),
         // вратари выходят только зимой, когда на стадионе хоккей
-        Object.assign(W('cit7', 'Вратарь Алмас', '#f6d4d4', [[49.5, 7.5]], 46, [
-          'Моя задача — не пропустить ни одной шайбы. Как тесты: ловят ошибки до продакшена!', 'Бросай сильнее, я готов!', 'Вратарь видит всю площадку. Как архитектор — весь проект.']), { goalie: 0 }),
-        Object.assign(W('cit8', 'Вратарь Нурбол', '#d4e6f6', [[64.5, 7.5]], 46, [
-          'Сегодня я сухой! Ну… почти.', 'Шайба летит быстро, но реакция — дело тренировки. Как набор кода вслепую!', 'Подойди поближе к воротам — и бей в угол.']), { goalie: 1 }),
+        Object.assign(W('cit7', _t("Вратарь Алмас"), '#f6d4d4', [[49.5, 7.5]], 46, [
+          _t("Моя задача — не пропустить ни одной шайбы. Как тесты: ловят ошибки до продакшена!"), _t("Бросай сильнее, я готов!"), _t("Вратарь видит всю площадку. Как архитектор — весь проект.")]), { goalie: 0 }),
+        Object.assign(W('cit8', _t("Вратарь Нурбол"), '#d4e6f6', [[64.5, 7.5]], 46, [
+          _t("Сегодня я сухой! Ну… почти."), _t("Шайба летит быстро, но реакция — дело тренировки. Как набор кода вслепую!"), _t("Подойди поближе к воротам — и бей в угол.")]), { goalie: 1 }),
       ];
       A.spawn = { x: 36 * T, y: 49 * T, dir: 3 };
     });
@@ -233,58 +233,57 @@
   function akim(n) {
     const s = CV.state;
     if (!s.cityGift) {
-      return say(n, 'Добро пожаловать в наш город! Я аким, слежу, чтобы всем тут было хорошо. Город растёт: у нас есть рынок, парк с прудом, стадион, кафе и даже Docker-склад. Держи подарок от города новым жителям!', [
-        { t: 'Спасибо! (+50 монет)', fn: () => { s.cityGift = 1; CV.reward({ coins: 50, stars: 10 }); CV.sfx('coin'); CV.save(); } }]);
+      return say(n, _t("Добро пожаловать в наш город! Я аким, слежу, чтобы всем тут было хорошо. Город растёт: у нас есть рынок, парк с прудом, стадион, кафе и даже Docker-склад. Держи подарок от города новым жителям!"), [
+        { t: _t("Спасибо! (+50 монет)"), fn: () => { s.cityGift = 1; CV.reward({ coins: 50, stars: 10 }); CV.sfx('coin'); CV.save(); } }]);
     }
     const g = CV.life.guest();
     const news = [
-      'На этой неделе к нам приехал ' + g.name.replace(/^Гост(ь|ья) /, '') + '. Найдёшь гостя у фонтана — он задаст вопрос.',
-      'На рынке Жилой улицы продают яблоки и самсу. Еда возвращает энергию!',
-      'Торговка Сауле на ярмарке меняет кристаллы на редкие семена. Кристаллы ищи в шахте.',
-      'Вечером в городе зажигаются фонари. Очень красиво, приходи посмотреть!',
-      'Дедушка Ахмет каждый день кормит уток в парке. Говорит, что они понимают по-казахски.',
-      'Мы мечтаем построить в городе свою IT-школу. А пока лучшие учатся в CapEdu Valley!',
+      _t("На этой неделе к нам приехал {0}. Найдёшь гостя у фонтана — он задаст вопрос.", g.name.replace(/^Гост(ь|ья) /, '')),
+      _t("На рынке Жилой улицы продают яблоки и самсу. Еда возвращает энергию!"),
+      _t("Торговка Сауле на ярмарке меняет кристаллы на редкие семена. Кристаллы ищи в шахте."),
+      _t("Вечером в городе зажигаются фонари. Очень красиво, приходи посмотреть!"),
+      _t("Дедушка Ахмет каждый день кормит уток в парке. Говорит, что они понимают по-казахски."),
+      _t("Мы мечтаем построить в городе свою IT-школу. А пока лучшие учатся в CapEdu Valley!"),
     ];
-    say(n, news[(s.day + Math.floor(s.minutes / 120)) % news.length], [{ t: 'Буду знать!' }]);
+    say(n, news[(s.day + Math.floor(s.minutes / 120)) % news.length], [{ t: _t("Буду знать!") }]);
   }
 
   // рынок: фрукты и самса за монеты
   function market(kind) {
     const s = CV.state;
     const info = kind === 'fruit'
-      ? { who: 'fruitSeller', name: 'Продавщица Гаухар', bg: '#d6efc0', id: 'apple', price: 8, text: 'Яблоки из садов у гор! Сладкие, хрустящие. Одно яблоко — +' + CV.FOOD.apple + ' энергии.' }
-      : { who: 'samsaSeller', name: 'Повар Тимур-ага', bg: '#fbe3c4', id: 'samsa', price: 22, text: 'Самса прямо из тандыра, с мясом и луком! Одна самса — +' + CV.FOOD.samsa + ' энергии.' };
+      ? { who: 'fruitSeller', name: _t("Продавщица Гаухар"), bg: '#d6efc0', id: 'apple', price: 8, text: _t("Яблоки из садов у гор! Сладкие, хрустящие. Одно яблоко — +{0} энергии.", CV.FOOD.apple) }
+      : { who: 'samsaSeller', name: _t("Повар Тимур-ага"), bg: '#fbe3c4', id: 'samsa', price: 22, text: _t("Самса прямо из тандыра, с мясом и луком! Одна самса — +{0} энергии.", CV.FOOD.samsa) };
     const buy = n => () => {
       const cost = info.price * n;
-      if (s.coins < cost) { CV.sfx('bad'); return CV.ui.toast('Не хватает монет: нужно ' + cost, '#c24470'); }
+      if (s.coins < cost) { CV.sfx('bad'); return CV.ui.toast(_t("Не хватает монет: нужно {0}", cost), '#c24470'); }
       s.coins -= cost; CV.addItem(info.id, n); CV.sfx('coin'); CV.game.float(CV.itemIcon(info.id), '+' + n);
-      CV.ui.toast(CV.ITEMS[info.id].name + ' в рюкзаке. Выбери и нажми E, чтобы съесть', '#b5653a');
+      CV.ui.toast(_t("{0} в рюкзаке. Выбери и нажми E, чтобы съесть", CV.ITEMS[info.id].name), '#b5653a');
       CV.save(); CV.hud.update();
     };
     ui.dialog({ who: info.who, name: info.name, bg: info.bg, text: info.text, options: [
-      { t: CV.ITEMS[info.id].name + ' · ' + info.price + ' монет', fn: buy(1) },
-      { t: '3 шт. · ' + info.price * 3 + ' монет', fn: buy(3) },
-      { t: 'Пока ничего' }] });
+      { t: _t("{0} · {1} монет", CV.ITEMS[info.id].name, info.price), fn: buy(1) },
+      { t: _t("3 шт. · {0} монет", info.price * 3), fn: buy(3) },
+      { t: _t("Пока ничего") }] });
   }
 
   // ярмарка: кристаллы → редкие семена, кристальные цветы → монеты
   function fair() {
     const s = CV.state, gems = CV.count('gem'), fl = CV.count('crystal');
-    const n = { id: 'saule', name: 'Торговка Сауле', bg: '#cdeee9' };
+    const n = { id: 'saule', name: _t("Торговка Сауле"), bg: '#cdeee9' };
     const opts = [];
-    if (gems >= 1) opts.push({ t: 'Обменять кристалл на редкое семя', fn: () => { CV.takeItem('gem'); CV.addItem('rareseed'); CV.game.float('rareseed', '+1', P.tealL); CV.sfx('coin'); CV.save(); fair(); } });
-    if (gems >= 3) opts.push({ t: 'Обменять 3 кристалла на 4 семени', fn: () => { CV.takeItem('gem', 3); CV.addItem('rareseed', 4); CV.game.float('rareseed', '+4', P.tealL); CV.sfx('coin'); CV.save(); fair(); } });
-    if (fl >= 1) opts.push({ t: 'Продать кристальные цветы: ' + fl + ' × 120', fn: () => { CV.takeItem('crystal', fl); s.fairSold = (s.fairSold || 0) + fl; CV.reward({ coins: fl * 120, stars: fl * 20 }); CV.sfx('coin'); CV.save(); fair(); } });
-    opts.push({ t: 'Уйти' });
-    say(n, (gems || fl ? '' : 'Кристаллов у тебя пока нет. Их находят в камнях, в шахте и в тайнике. ') +
-      'Меняю кристаллы на редкие семена. Посади такое семя в саду, полей — и вырастет кристальный цветок. Цветок я покупаю за 120 монет! Сейчас у тебя кристаллов: ' + gems + ', цветов: ' + fl + '.', opts);
+    if (gems >= 1) opts.push({ t: _t("Обменять кристалл на редкое семя"), fn: () => { CV.takeItem('gem'); CV.addItem('rareseed'); CV.game.float('rareseed', '+1', P.tealL); CV.sfx('coin'); CV.save(); fair(); } });
+    if (gems >= 3) opts.push({ t: _t("Обменять 3 кристалла на 4 семени"), fn: () => { CV.takeItem('gem', 3); CV.addItem('rareseed', 4); CV.game.float('rareseed', '+4', P.tealL); CV.sfx('coin'); CV.save(); fair(); } });
+    if (fl >= 1) opts.push({ t: _t("Продать кристальные цветы: {0} × 120", fl), fn: () => { CV.takeItem('crystal', fl); s.fairSold = (s.fairSold || 0) + fl; CV.reward({ coins: fl * 120, stars: fl * 20 }); CV.sfx('coin'); CV.save(); fair(); } });
+    opts.push({ t: _t("Уйти") });
+    say(n, _t("{0}Меняю кристаллы на редкие семена. Посади такое семя в саду, полей — и вырастет кристальный цветок. Цветок я покупаю за 120 монет! Сейчас у тебя кристаллов: {1}, цветов: {2}.", gems || fl ? '' : _t("Кристаллов у тебя пока нет. Их находят в камнях, в шахте и в тайнике. "), gems, fl), opts);
   }
 
   /* =====================================================================
      Остров хакатона: сцена, табло и организатор
      ===================================================================== */
   function buildIsland() {
-    return makeArea('island', 'Остров хакатона', 30, 22, ({ A, get, set, add, solid, npc, tree }) => {
+    return makeArea('island', _t("Остров хакатона"), 30, 22, ({ A, get, set, add, solid, npc, tree }) => {
       A.edge = WATER;
       for (let y = 0; y < 22; y++) for (let x = 0; x < 30; x++) {
         const d = ((x + 0.5 - 15) / 11.5) ** 2 + ((y + 0.5 - 9.5) / 7.6) ** 2;
@@ -304,8 +303,8 @@
       let i = 0;
       for (const [tx, ty] of [[6, 5], [5, 10], [8, 14], [23, 5], [24, 11], [21, 14], [11, 15], [18, 15], [4, 7], [25, 8]]) tree(tx * T + 8, ty * T + 12, i++, CV.spr.palm);
       for (const [tx, ty] of [[8, 9], [9, 6]]) { add({ img: CV.spr.lamp, x: tx * T + 3, y: ty * T - 22, sy: ty * T + 10, kind: 'lamp', shadow: 4 }); solid(tx * T + 5, ty * T + 6, 6, 4); }
-      A.labels.push({ text: 'Хакатон недели', x: sx + 48, y: sy - 4, color: '#e0457b' });
-      npc({ id: 'kamila', name: 'Организатор Камила', tag: 'hack', bg: '#fbd3e2', x: 13 * T, y: 9 * T + 4, talk: () => CV.hack.talk() });
+      A.labels.push({ text: _t("Хакатон недели"), x: sx + 48, y: sy - 4, color: '#e0457b' });
+      npc({ id: 'kamila', name: _t("Организатор Камила"), tag: 'hack', bg: '#fbd3e2', x: 13 * T, y: 9 * T + 4, talk: () => CV.hack.talk() });
       A.spawn = { x: 15 * T, y: 17 * T, dir: 3 };
     });
   }
@@ -316,7 +315,7 @@
     // точки интереса текущей карты (для подсказки «E — …»)
     targets(A, pl) {
       const L = [];
-      for (const n of A.npcs) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: 'Говорить: ' + n.name.split(' ').pop(), npc: n, act: () => {
+      for (const n of A.npcs) if (!n.inside) L.push({ x: n.x, y: n.y - 4, r: 16, label: _t("Говорить: {0}", n.name.split(' ').pop()), npc: n, act: () => {
         n.dir = Math.abs(pl.x - n.x) > Math.abs(pl.y - n.y) ? (pl.x < n.x ? 1 : 2) : (pl.y < n.y ? 3 : 0);
         CV.state.talked[n.id] = true; CV.friends.met(n); if (!CV.course.talk(n, () => n.talk(n))) n.talk(n);
       } });
@@ -325,25 +324,25 @@
         // после смены двери закрыты: свет погас — внутри никого
         const door = (key, label, fn, name) => CV.workLit(key)
           ? L.push({ x: B[key].door.x, y: B[key].door.y, r: 18, label, act: fn })
-          : L.push({ x: B[key].door.x, y: B[key].door.y, r: 18, label: name + ': закрыто до утра', act: () => ui.toast(name + ' открывается в 7:00. Приходи завтра!', P.yellowD) });
-        door('review', 'Ревью-офис: читать PR', () => CV.mini.review(), 'Ревью-офис');
-        door('cafe', 'Кафе: угадай вывод', () => CV.mini.guess(), 'Кафе');
-        door('docker', 'Склад: собрать Dockerfile', () => CV.mini.docker(), 'Склад');
-        door('townhall', 'Ратуша: к акиму', () => akim(A.npcs.find(n => n.id === 'akim')), 'Ратуша');
+          : L.push({ x: B[key].door.x, y: B[key].door.y, r: 18, label: _t("{0}: закрыто до утра", name), act: () => ui.toast(_t("{0} открывается в 7:00. Приходи завтра!", name), P.yellowD) });
+        door('review', _t("Ревью-офис: читать PR"), () => CV.mini.review(), _t("Ревью-офис"));
+        door('cafe', _t("Кафе: угадай вывод"), () => CV.mini.guess(), _t("Кафе"));
+        door('docker', _t("Склад: собрать Dockerfile"), () => CV.mini.docker(), _t("Склад"));
+        door('townhall', _t("Ратуша: к акиму"), () => akim(A.npcs.find(n => n.id === 'akim')), _t("Ратуша"));
         // прилавки работают с 8:00 до 20:00, потом продавцы уходят домой
         const shop = (p, label, fn) => CV.stallOpen()
           ? L.push({ x: p.x, y: p.y + 2, r: 18, label, act: fn })
-          : L.push({ x: p.x, y: p.y + 2, r: 18, label: label + ': закрыто', act: () => ui.toast('Продавец ушёл домой. Прилавки работают с 8:00 до 20:00', P.yellowD) });
-        shop(A.fair, 'Ярмарка кристаллов', fair);
-        shop(A.market.fruit, 'Рынок: фрукты', () => market('fruit'));
-        shop(A.market.samsa, 'Рынок: самса', () => market('samsa'));
-        for (const w of A.walkers) if (!w.inside) L.push({ npc: w, x: w.x, y: w.y - 4, r: 16, label: 'Говорить: ' + w.name.split(' ').pop(), act: () => {
+          : L.push({ x: p.x, y: p.y + 2, r: 18, label: _t("{0}: закрыто", label), act: () => ui.toast(_t("Продавец ушёл домой. Прилавки работают с 8:00 до 20:00"), P.yellowD) });
+        shop(A.fair, _t("Ярмарка кристаллов"), fair);
+        shop(A.market.fruit, _t("Рынок: фрукты"), () => market('fruit'));
+        shop(A.market.samsa, _t("Рынок: самса"), () => market('samsa'));
+        for (const w of A.walkers) if (!w.inside) L.push({ npc: w, x: w.x, y: w.y - 4, r: 16, label: _t("Говорить: {0}", w.name.split(' ').pop()), act: () => {
           w.dir = Math.abs(pl.x - w.x) > Math.abs(pl.y - w.y) ? (pl.x < w.x ? 1 : 2) : (pl.y < w.y ? 3 : 0); w.wait = Math.max(w.wait, 3); CV.friends.met(w);
-          ui.dialog({ who: w.id, name: w.name, bg: w.bg, text: w.lines[Math.floor(Math.random() * w.lines.length)], options: [{ t: 'Хорошего дня!' }] });
+          ui.dialog({ who: w.id, name: w.name, bg: w.bg, text: w.lines[Math.floor(Math.random() * w.lines.length)], options: [{ t: _t("Хорошего дня!") }] });
         } });
       } else {
-        L.push({ x: A.board.x, y: A.board.y, r: 16, label: 'Табло хакатона', act: () => CV.hack.board() });
-        L.push({ x: A.boat.x, y: A.boat.y - 12, r: 18, label: 'Плыть обратно на причал', act: () => CV.game.leaveArea() });
+        L.push({ x: A.board.x, y: A.board.y, r: 16, label: _t("Табло хакатона"), act: () => CV.hack.board() });
+        L.push({ x: A.boat.x, y: A.boat.y - 12, r: 18, label: _t("Плыть обратно на причал"), act: () => CV.game.leaveArea() });
       }
       return L;
     },

@@ -4,15 +4,15 @@
   const CV = window.CV, P = CV.P, ui = CV.ui;
 
   const TASKS = [
-    { id: 'cs50', who: 'aidar', t: 'Получи опыт CS50 (библиотека, Код-сад)', kind: 'xp', dir: 'cs50', need: 15 },
-    { id: 'front', who: 'madina', t: 'Получи опыт Frontend (сад, Код-сад)', kind: 'xp', dir: 'frontend', need: 15 },
-    { id: 'back', who: 'erlan', t: 'Получи опыт Backend (серверная)', kind: 'xp', dir: 'backend', need: 15 },
-    { id: 'mob', who: 'asel', t: 'Получи опыт Mobile (мастерская)', kind: 'xp', dir: 'mobile', need: 15 },
-    { id: 'harvest', who: 'madina', t: 'Собери 2 урожая в саду', kind: 'harvest', need: 2 },
-    { id: 'coins', who: 'aigerim', t: 'Заработай 40 монет', kind: 'coins', need: 40 },
-    { id: 'stars', who: 'daniyar', t: 'Набери 60 очков за задания', kind: 'stars', need: 60 },
+    { id: 'cs50', who: 'aidar', t: _t("Получи опыт CS50 (библиотека, Код-сад)"), kind: 'xp', dir: 'cs50', need: 15 },
+    { id: 'front', who: 'madina', t: _t("Получи опыт Frontend (сад, Код-сад)"), kind: 'xp', dir: 'frontend', need: 15 },
+    { id: 'back', who: 'erlan', t: _t("Получи опыт Backend (серверная)"), kind: 'xp', dir: 'backend', need: 15 },
+    { id: 'mob', who: 'asel', t: _t("Получи опыт Mobile (мастерская)"), kind: 'xp', dir: 'mobile', need: 15 },
+    { id: 'harvest', who: 'madina', t: _t("Собери 2 урожая в саду"), kind: 'harvest', need: 2 },
+    { id: 'coins', who: 'aigerim', t: _t("Заработай 40 монет"), kind: 'coins', need: 40 },
+    { id: 'stars', who: 'daniyar', t: _t("Набери 60 очков за задания"), kind: 'stars', need: 60 },
   ];
-  const NAMES = { aidar: 'Айдар', madina: 'Мадина', erlan: 'Амир', asel: 'Асель', daniyar: 'Данияр', aigerim: 'Айгерим' };
+  const NAMES = { aidar: _t("Айдар"), madina: _t("Мадина"), erlan: _t("Амир"), asel: _t("Асель"), daniyar: _t("Данияр"), aigerim: _t("Айгерим") };
 
   // поручение на сегодня: выбирается по номеру дня из тех, чьих менторов игрок уже знает
   function today() {
@@ -43,7 +43,7 @@
     const r = CV.reward({ stars: 20 + 10 * Math.min(s.streak, 5), coins: 15 + (bonus ? 50 : 0) });
     paying = false;
     CV.sfx('win'); CV.game && CV.game.cheer();
-    setTimeout(() => ui.toast('Поручение дня выполнено! Серия: ' + s.streak + ' дн.' + (bonus ? ' Неделя подряд — бонус!' : '') + ' ' + r, P.yellowD), 600);
+    setTimeout(() => ui.toast(_t("Поручение дня выполнено! Серия: {0} дн.{1} {2}", s.streak, (bonus ? _t(" Неделя подряд — бонус!") : ''), r), P.yellowD), 600);
   }
 
   // считаем, что заработано за день: опыт по направлениям, монеты, очки
@@ -65,13 +65,13 @@
     const s = CV.state, t = today();
     if (!t) return null;
     check();
-    if (s.daily.done) return { t: '✓ Поручение дня выполнено · серия ' + (s.streak || 1) + ' дн.', done: true };
+    if (s.daily.done) return { t: _t("✓ Поручение дня выполнено · серия {0} дн.", (s.streak || 1)), done: true };
     return { t: '★ ' + NAMES[t.who] + ': ' + t.t + ' — ' + Math.min(t.need, progress(t)) + '/' + t.need, done: false };
   }
   function announce() {
     const t = today(); if (!t) return;
-    const s = CV.state, keep = s.lastDaily === s.day - 1 ? ' Серия: ' + (s.streak || 0) + ' дн. — не прерывай!' : '';
-    setTimeout(() => ui.toast('Поручение дня от ментора ' + NAMES[t.who] + ': ' + t.t.replace(/ \(.*\)/, '') + '.' + keep, '#5f8ad6'), 6200);
+    const s = CV.state, keep = s.lastDaily === s.day - 1 ? _t(" Серия: {0} дн. — не прерывай!", (s.streak || 0)) : '';
+    setTimeout(() => ui.toast(_t("Поручение дня от ментора {0}: {1}.{2}", NAMES[t.who], t.t.replace(/ \(.*\)/, ''), keep), '#5f8ad6'), 6200);
   }
 
   CV.daily = { TASKS, today, line, check, announce, progress };

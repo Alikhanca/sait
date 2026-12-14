@@ -24,51 +24,51 @@
   /* ---------- уровни ---------- */
   const LEVELS = [
     {
-      title: 'Первый коммит',
-      task: 'Капитан просит вписать в README.md имя лодки — «Чайка». Измени файл, подготовь его командой git add и сохрани в истории через git commit.',
+      title: _t("Первый коммит"),
+      task: _t("Капитан просит вписать в README.md имя лодки — «Чайка». Измени файл, подготовь его командой git add и сохрани в истории через git commit."),
       cmds: ['edit', 'status', 'add', 'commit'],
-      build(R) { const c = R.add('Начальный проект', [], 0); R.branches.main = c.id; },
+      build(R) { const c = R.add(_t("Начальный проект"), [], 0); R.branches.main = c.id; },
       goal: R => R.commits.length >= 2 && R.work === 'clean' && R.head === 'main',
-      why: 'git add кладёт изменения в «область подготовки», а git commit делает из них снимок в истории. Без add коммитить нечего.',
+      why: _t("git add кладёт изменения в «область подготовки», а git commit делает из них снимок в истории. Без add коммитить нечего."),
     },
     {
-      title: 'Своя ветка',
-      task: 'Нужна новая мачта, но main трогать нельзя: по нему ходят другие лодки. Создай ветку feature, переключись на неё и закоммить там изменение.',
+      title: _t("Своя ветка"),
+      task: _t("Нужна новая мачта, но main трогать нельзя: по нему ходят другие лодки. Создай ветку feature, переключись на неё и закоммить там изменение."),
       cmds: ['edit', 'status', 'add', 'commit', 'branch', 'checkoutF', 'checkoutM', 'log'],
-      build(R) { const a = R.add('Начальный проект', [], 0); const b = R.add('Добавил README', [a.id], 0); R.branches.main = b.id; R.mainStart = b.id; },
+      build(R) { const a = R.add(_t("Начальный проект"), [], 0); const b = R.add(_t("Добавил README"), [a.id], 0); R.branches.main = b.id; R.mainStart = b.id; },
       goal: R => R.branches.feature && R.branches.main === R.mainStart && R.branches.feature !== R.mainStart && R.work === 'clean',
-      fail: R => R.branches.main !== R.mainStart ? 'Коммит попал прямо в main. Начни уровень заново и сначала переключись на feature.' : null,
-      why: 'Ветка — это отдельная линия истории. В ней можно спокойно работать, пока main остаётся рабочим.',
+      fail: R => R.branches.main !== R.mainStart ? _t("Коммит попал прямо в main. Начни уровень заново и сначала переключись на feature.") : null,
+      why: _t("Ветка — это отдельная линия истории. В ней можно спокойно работать, пока main остаётся рабочим."),
     },
     {
-      title: 'Слияние',
-      task: 'Мачта в ветке feature готова. Перенеси её в main: перейди в ветку main и влей в неё feature.',
+      title: _t("Слияние"),
+      task: _t("Мачта в ветке feature готова. Перенеси её в main: перейди в ветку main и влей в неё feature."),
       cmds: ['status', 'checkoutF', 'checkoutM', 'merge', 'log'],
-      build(R) { const a = R.add('Начальный проект', [], 0); const b = R.add('Добавил README', [a.id], 0); const c = R.add('Новая мачта', [b.id], 1); R.branches.main = b.id; R.branches.feature = c.id; R.head = 'feature'; R.mast = c.id; },
+      build(R) { const a = R.add(_t("Начальный проект"), [], 0); const b = R.add(_t("Добавил README"), [a.id], 0); const c = R.add(_t("Новая мачта"), [b.id], 1); R.branches.main = b.id; R.branches.feature = c.id; R.head = 'feature'; R.mast = c.id; },
       goal: R => R.ancestors(R.branches.main).has(R.mast),
-      why: 'git merge вливает указанную ветку в ту, где ты сейчас. Поэтому сначала git checkout main, потом git merge feature.',
+      why: _t("git merge вливает указанную ветку в ту, где ты сейчас. Поэтому сначала git checkout main, потом git merge feature."),
     },
     {
-      title: 'Конфликт',
-      task: 'Два матроса покрасили один и тот же парус: в main он красный, в feature — синий. Капитан решил: парус будет синим с красной полосой, чтобы были довольны оба. Влей feature в main и разреши конфликт.',
+      title: _t("Конфликт"),
+      task: _t("Два матроса покрасили один и тот же парус: в main он красный, в feature — синий. Капитан решил: парус будет синим с красной полосой, чтобы были довольны оба. Влей feature в main и разреши конфликт."),
       cmds: ['status', 'add', 'commit', 'merge', 'log'],
-      build(R) { const a = R.add('Начальный проект', [], 0); const b = R.add('Лодка с парусом', [a.id], 0); const c = R.add('Парус синий', [b.id], 1); const d = R.add('Парус красный', [b.id], 0); R.branches.main = d.id; R.branches.feature = c.id; R.conflictOn = true; },
+      build(R) { const a = R.add(_t("Начальный проект"), [], 0); const b = R.add(_t("Лодка с парусом"), [a.id], 0); const c = R.add(_t("Парус синий"), [b.id], 1); const d = R.add(_t("Парус красный"), [b.id], 0); R.branches.main = d.id; R.branches.feature = c.id; R.conflictOn = true; },
       goal: R => { const t = R.get(R.branches.main); return t.parents.length === 2 && R.work === 'clean' && t.sail === 'both'; },
-      fail: R => { const t = R.get(R.branches.main); return t.parents.length === 2 && t.sail !== 'both' ? 'Слияние сделано, но парус не тот: капитан просил синий с красной полосой. Начни заново.' : null; },
-      why: 'При конфликте Git ставит метки <<<<<<< и >>>>>>>. Ты сам решаешь, какой вариант оставить, а потом делаешь git add и git commit.',
+      fail: R => { const t = R.get(R.branches.main); return t.parents.length === 2 && t.sail !== 'both' ? _t("Слияние сделано, но парус не тот: капитан просил синий с красной полосой. Начни заново.") : null; },
+      why: _t("При конфликте Git ставит метки <<<<<<< и >>>>>>>. Ты сам решаешь, какой вариант оставить, а потом делаешь git add и git commit."),
     },
     {
-      title: 'Откат',
-      task: 'После одного из коммитов лодка перестала поворачивать. Найди виноватый коммит в git log и отмени его через git revert. Историю переписывать нельзя: коллеги уже скачали эти коммиты.',
+      title: _t("Откат"),
+      task: _t("После одного из коммитов лодка перестала поворачивать. Найди виноватый коммит в git log и отмени его через git revert. Историю переписывать нельзя: коллеги уже скачали эти коммиты."),
       cmds: ['log', 'revert', 'reset', 'status'],
-      build(R) { let p = R.add('Корпус лодки', [], 0); for (const m of ['Мачта и парус', 'Руль: убрал «лишнее» крепление', 'Флаг на корме']) p = R.add(m, [p.id], 0); R.branches.main = p.id; R.bad = R.commits[2].id; },
+      build(R) { let p = R.add(_t("Корпус лодки"), [], 0); for (const m of [_t("Мачта и парус"), _t("Руль: убрал «лишнее» крепление"), _t("Флаг на корме")]) p = R.add(m, [p.id], 0); R.branches.main = p.id; R.bad = R.commits[2].id; },
       goal: R => R.commits.some(c => c.revertOf === R.bad) && R.get(R.branches.main).revertOf === R.bad,
-      fail: R => R.commits.some(c => c.revertOf && c.revertOf !== R.bad) ? 'Отменён не тот коммит. Прочитай описания в git log внимательнее и начни заново.' : null,
-      why: 'git revert создаёт новый коммит, который отменяет старый. История не переписывается, и у коллег ничего не ломается.',
+      fail: R => R.commits.some(c => c.revertOf && c.revertOf !== R.bad) ? _t("Отменён не тот коммит. Прочитай описания в git log внимательнее и начни заново.") : null,
+      why: _t("git revert создаёт новый коммит, который отменяет старый. История не переписывается, и у коллег ничего не ломается."),
     },
   ];
 
-  const LABEL = { edit: '✏️ Изменить файл', status: 'git status', add: 'git add .', commit: 'git commit -m "…"', branch: 'git branch feature', checkoutF: 'git checkout feature', checkoutM: 'git checkout main', merge: 'git merge feature', log: 'git log --oneline', revert: 'git revert …', reset: 'git reset --hard HEAD~2' };
+  const LABEL = { edit: _t("✏️ Изменить файл"), status: 'git status', add: 'git add .', commit: 'git commit -m "…"', branch: 'git branch feature', checkoutF: 'git checkout feature', checkoutM: 'git checkout main', merge: 'git merge feature', log: 'git log --oneline', revert: 'git revert …', reset: 'git reset --hard HEAD~2' };
 
   /* ---------- выполнение команд ---------- */
   function exec(R, L, cmd, arg) {
@@ -76,27 +76,27 @@
     const say = t => o.push(t);
     switch (cmd) {
       case 'edit':
-        if (R.conflict) { say('Сначала разреши конфликт: выбери вариант паруса справа.'); break; }
-        R.work = 'changed'; say('Ты изменил файл ' + (L === 0 ? 'README.md' : 'mast.txt') + '.');
+        if (R.conflict) { say(_t("Сначала разреши конфликт: выбери вариант паруса справа.")); break; }
+        R.work = 'changed'; say(_t("Ты изменил файл {0}.", (L === 0 ? 'README.md' : 'mast.txt')));
         break;
       case 'status':
-        say('На ветке ' + R.head);
-        if (R.conflict) say('Конфликт в sail.txt — разреши его, затем git add и git commit.');
-        else if (R.merging && R.work === 'staged') say('Конфликт разрешён. Осталось сделать git commit, чтобы закончить слияние.');
-        else if (R.work === 'changed') say('Изменения не подготовлены к коммиту:\n  изменён: ' + (R.merging ? 'sail.txt' : L === 0 ? 'README.md' : 'mast.txt') + '\n(используй git add)');
-        else if (R.work === 'staged') say('Изменения, которые войдут в коммит:\n  изменён: ' + (L === 0 ? 'README.md' : 'mast.txt'));
+        say(_t("На ветке {0}", R.head));
+        if (R.conflict) say(_t("Конфликт в sail.txt — разреши его, затем git add и git commit."));
+        else if (R.merging && R.work === 'staged') say(_t("Конфликт разрешён. Осталось сделать git commit, чтобы закончить слияние."));
+        else if (R.work === 'changed') say(_t("Изменения не подготовлены к коммиту:\n  изменён: {0}\n(используй git add)", (R.merging ? 'sail.txt' : L === 0 ? 'README.md' : 'mast.txt')));
+        else if (R.work === 'staged') say(_t("Изменения, которые войдут в коммит:\n  изменён: {0}", (L === 0 ? 'README.md' : 'mast.txt')));
         else say('nothing to commit, working tree clean');
         break;
       case 'add':
-        if (R.conflict) { say('error: сначала выбери, каким будет парус (справа).'); break; }
-        if (R.work === 'changed') { R.work = 'staged'; say('Изменения подготовлены к коммиту.'); } else say('Нечего добавлять: файлы не менялись.');
+        if (R.conflict) { say(_t("error: сначала выбери, каким будет парус (справа).")); break; }
+        if (R.work === 'changed') { R.work = 'staged'; say(_t("Изменения подготовлены к коммиту.")); } else say(_t("Нечего добавлять: файлы не менялись."));
         break;
       case 'commit':
-        if (R.conflict) { say('error: Committing is not possible because you have unmerged files.\nРазреши конфликт.'); break; }
+        if (R.conflict) { say(_t("error: Committing is not possible because you have unmerged files.\nРазреши конфликт.")); break; }
         if (R.work === 'changed') { say('no changes added to commit (use "git add")'); break; }
         if (R.work !== 'staged') { say('nothing to commit, working tree clean'); break; }
         {
-          const msg = R.merging ? "Merge branch 'feature'" : L === 0 ? 'README: лодка «Чайка»' : 'Новая мачта';
+          const msg = R.merging ? "Merge branch 'feature'" : L === 0 ? _t("README: лодка «Чайка»") : _t("Новая мачта");
           const c = R.add(msg, R.merging ? [R.tip(), R.merging] : [R.tip()], R.head === 'main' ? 0 : 1, R.merging ? { sail: R.sail } : null);
           R.branches[R.head] = c.id; R.work = 'clean'; R.merging = null;
           say('[' + R.head + ' ' + c.id + '] ' + msg);
@@ -104,23 +104,23 @@
         break;
       case 'branch':
         if (R.branches.feature) { say("fatal: A branch named 'feature' already exists."); break; }
-        R.branches.feature = R.tip(); say('Создана ветка feature. Ты всё ещё на ' + R.head + ' — чтобы перейти, нужен git checkout feature.');
+        R.branches.feature = R.tip(); say(_t("Создана ветка feature. Ты всё ещё на {0} — чтобы перейти, нужен git checkout feature.", R.head));
         break;
       case 'checkoutF': case 'checkoutM': {
         const b = cmd === 'checkoutF' ? 'feature' : 'main';
-        if (!R.branches[b]) { say("error: pathspec '" + b + "' did not match any branch. Сначала создай её: git branch " + b); break; }
-        if (R.work !== 'clean') { say('error: незакоммиченные изменения потеряются. Сначала сделай commit.'); break; }
+        if (!R.branches[b]) { say(_t("error: pathspec '{0}' did not match any branch. Сначала создай её: git branch {1}", b, b)); break; }
+        if (R.work !== 'clean') { say(_t("error: незакоммиченные изменения потеряются. Сначала сделай commit.")); break; }
         if (R.head === b) { say("Already on '" + b + "'"); break; }
         R.head = b; say("Switched to branch '" + b + "'");
         break;
       }
       case 'merge': {
-        if (R.head === 'feature') { say('Already up to date. Ты в ветке feature — сливать её саму в себя нечего. Перейди в main.'); break; }
+        if (R.head === 'feature') { say(_t("Already up to date. Ты в ветке feature — сливать её саму в себя нечего. Перейди в main.")); break; }
         if (!R.branches.feature) { say('merge: feature - not something we can merge'); break; }
-        if (R.merging) { say('Слияние уже идёт: разреши конфликт и закоммить.'); break; }
+        if (R.merging) { say(_t("Слияние уже идёт: разреши конфликт и закоммить.")); break; }
         const f = R.branches.feature, m = R.tip();
         if (R.ancestors(m).has(f)) { say('Already up to date.'); break; }
-        if (R.ancestors(f).has(m)) { R.branches.main = f; say('Updating ' + m + '..' + f + '\nFast-forward\n mast.txt | 12 ++++++\nmain догнал feature: мачта теперь в main.'); break; }
+        if (R.ancestors(f).has(m)) { R.branches.main = f; say(_t("Updating {0}..{1}\nFast-forward\n mast.txt | 12 ++++++\nmain догнал feature: мачта теперь в main.", m, f)); break; }
         if (R.conflictOn) { R.merging = f; R.conflict = true; R.work = 'changed'; say('Auto-merging sail.txt\nCONFLICT (content): Merge conflict in sail.txt\nAutomatic merge failed; fix conflicts and then commit the result.'); break; }
         const c = R.add("Merge branch 'feature'", [m, f], 0); R.branches.main = c.id; say('Merge made by the recursive strategy.');
         break;
@@ -137,7 +137,7 @@
         break;
       }
       case 'reset':
-        say('Стоп! reset --hard выбросит коммиты из истории, а коллеги уже их скачали — у них всё сломается. Для общего main используй git revert.');
+        say(_t("Стоп! reset --hard выбросит коммиты из истории, а коллеги уже их скачали — у них всё сломается. Для общего main используй git revert."));
         break;
     }
     return o.join('\n');
@@ -170,7 +170,7 @@
     s.git = s.git || 0;
     let li = Math.min(start == null ? s.git : start, LEVELS.length - 1, s.git), R, L;
     const m = ui.open('mg mg-git', `
-      <div class="mg-head modal-card"><span class="px">${CV.iconHTML('branch', 'sm')} Git-причал</span><span class="git-tabs"></span></div>
+      <div class="mg-head modal-card"><span class="px">${_t("{0} Git-причал", CV.iconHTML('branch', 'sm'))}</span><span class="git-tabs"></span></div>
       <div class="mg-body">
         <div class="modal-card git-left">
           <div class="px git-title"></div>
@@ -178,14 +178,14 @@
           <pre class="git-term"></pre>
           <div class="git-cmds"></div>
           <div class="git-revs hidden"></div>
-          <div class="row2"><button class="btn ghost px" data-exit>Выйти</button><button class="btn px" data-reset>Начать заново</button><button class="btn orange px hidden" data-next>Следующий уровень →</button></div>
+          <div class="row2"><button class="btn ghost px" data-exit>${_t("Выйти")}</button><button class="btn px" data-reset>${_t("Начать заново")}</button><button class="btn orange px hidden" data-next>${_t("Следующий уровень →")}</button></div>
         </div>
         <div class="git-right">
           <div class="modal-card git-graph"></div>
           <div class="modal-card git-conf hidden">
             <p class="px">sail.txt</p>
-            <pre class="git-conf-code">&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD (main)\nпарус = "красный"\n=======\nпарус = "синий"\n&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature</pre>
-            <div class="git-res"><button class="btn" data-s="ours">Оставить «красный»</button><button class="btn" data-s="theirs">Оставить «синий»</button><button class="btn" data-s="both">«синий с красной полосой»</button></div>
+            <pre class="git-conf-code">${_t("&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD (main)\nпарус = \"красный\"\n=======\nпарус = \"синий\"\n&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature")}</pre>
+            <div class="git-res"><button class="btn" data-s="ours">${_t("Оставить «красный»")}</button><button class="btn" data-s="theirs">${_t("Оставить «синий»")}</button><button class="btn" data-s="both">${_t("«синий с красной полосой»")}</button></div>
           </div>
           <div class="modal-card git-msg"></div>
         </div>
@@ -208,12 +208,12 @@
     function load() {
       L = LEVELS[li]; R = repo(L);
       tabs();
-      $('.git-title', m.el).textContent = 'Уровень ' + (li + 1) + ': ' + L.title;
+      $('.git-title', m.el).textContent = _t("Уровень {0}: {1}", (li + 1), L.title);
       $('.git-task', m.el).textContent = L.task;
       term.textContent = '$ _';
       cmds.innerHTML = L.cmds.filter(c => c !== 'revert').map(c => `<button class="btn git-c ${c === 'edit' ? 'edit' : ''}" data-c="${c}"><code>${esc(LABEL[c])}</code></button>`).join('');
       cmds.querySelectorAll('.git-c').forEach(b => b.onclick = () => run(b.dataset.c));
-      msg.innerHTML = '<p class="cg-muted">★ — ветка, на которой ты сейчас (HEAD). Кружки — коммиты, линии — история.</p>';
+      msg.innerHTML = `<p class="cg-muted">${_t("★ — ветка, на которой ты сейчас (HEAD). Кружки — коммиты, линии — история.")}</p>`;
       next.classList.add('hidden');
       draw();
     }
@@ -229,7 +229,7 @@
     }
     conf.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
       R.sail = b.dataset.s; R.conflict = false; R.work = 'changed';
-      term.textContent = '# sail.txt: ' + b.textContent + '\nКонфликт разрешён. Теперь git add . и git commit.';
+      term.textContent = _t("# sail.txt: {0}\nКонфликт разрешён. Теперь git add . и git commit.", b.textContent);
       CV.sfx('select'); draw();
     });
     function win() {
@@ -238,9 +238,7 @@
       if (first) s.git = li + 1;
       CV.sfx('win');
       const rew = CV.reward(first ? { stars: 50 + li * 25, coins: 20, xp: { fullstack: 25, backend: 15 } } : { stars: 10 });
-      msg.innerHTML = `<p class="cg-ok px">Уровень пройден!</p><p>${esc(L.why)}</p><p class="reward px">${esc(rew)}</p>` +
-        (li === 0 && first ? '<p class="cg-ok">Тимур подогнал лодку к причалу: на ней можно доплыть до острова, где проходит Хакатон недели!</p>' : '') +
-        (li === LEVELS.length - 1 ? '<p class="cg-ok">Все уровни пройдены — ты капитан Git!</p>' : '');
+      msg.innerHTML = `<p class="cg-ok px">${_t("Уровень пройден!")}</p><p>${esc(L.why)}</p><p class="reward px">${esc(rew)}</p>${(li === 0 && first ? `<p class="cg-ok">${_t("Тимур подогнал лодку к причалу: на ней можно доплыть до острова, где проходит Хакатон недели!")}</p>` : '')}${(li === LEVELS.length - 1 ? `<p class="cg-ok">${_t("Все уровни пройдены — ты капитан Git!")}</p>` : '')}`;
       if (li + 1 < LEVELS.length) next.classList.remove('hidden');
       tabs(); CV.hud.update(); CV.save();
       if (first && li === LEVELS.length - 1) setTimeout(() => CV.game.afterProject('git'), 300);
@@ -253,26 +251,26 @@
 
   function talk() {
     const s = CV.state, lv = s.git || 0;
-    ui.dialog({ who: 'timur', name: 'Капитан Тимур', tag: 'git', bg: '#d4e6f5',
-      text: lv === 0 ? 'Йо-хо! Я капитан этого причала. У нас каждая лодка — это ветка, а пристань — main. Научу тебя Git: коммиты, ветки, слияние, конфликты и откат. Пройдёшь первый урок — дам лодку до острова, там проходит Хакатон недели.'
-        : lv >= LEVELS.length ? 'Капитан Git на борту! Лодка у причала — плыви на остров, когда захочешь. Можешь и повторить уроки.'
-          : 'Продолжим? Следующий урок: «' + LEVELS[lv].title + '». Лодка до острова ждёт у причала.',
-      options: (s.minutes >= 20 * 60 && !CV.life.rain() && s.stargazed !== s.day ? [{ t: 'Посмотреть на звёзды', fn: stars }] : [])
-        .concat([{ t: lv === 0 ? 'Учиться Git!' : 'К урокам', fn: () => open() }]).concat(lv > 0 ? [{ t: 'Разрешить конфликт', fn: () => CV.mini.merge() }] : []).concat(lv > 0 ? [{ t: 'Плыть на остров', fn: () => CV.game.enterArea('island') }] : []).concat([{ t: 'Позже' }]) });
+    ui.dialog({ who: 'timur', name: _t("Капитан Тимур"), tag: 'git', bg: '#d4e6f5',
+      text: lv === 0 ? _t("Йо-хо! Я капитан этого причала. У нас каждая лодка — это ветка, а пристань — main. Научу тебя Git: коммиты, ветки, слияние, конфликты и откат. Пройдёшь первый урок — дам лодку до острова, там проходит Хакатон недели.")
+        : lv >= LEVELS.length ? _t("Капитан Git на борту! Лодка у причала — плыви на остров, когда захочешь. Можешь и повторить уроки.")
+          : _t("Продолжим? Следующий урок: «{0}». Лодка до острова ждёт у причала.", LEVELS[lv].title),
+      options: (s.minutes >= 20 * 60 && !CV.life.rain() && s.stargazed !== s.day ? [{ t: _t("Посмотреть на звёзды"), fn: stars }] : [])
+        .concat([{ t: lv === 0 ? _t("Учиться Git!") : _t("К урокам"), fn: () => open() }]).concat(lv > 0 ? [{ t: _t("Разрешить конфликт"), fn: () => CV.mini.merge() }] : []).concat(lv > 0 ? [{ t: _t("Плыть на остров"), fn: () => CV.game.enterArea('island') }] : []).concat([{ t: _t("Позже") }]) });
   }
 
   // ясной ночью капитан показывает созвездия: моряки ориентировались по ним, как мы — по git log
   const SKY = [
-    'Видишь ковш? Это Большая Медведица. Протяни линию от двух крайних звёзд — упрёшься в Полярную. Она всегда указывает на север, как HEAD — на текущий коммит.',
-    'Вон там Орион — три звезды пояса в ряд. Свет от них летит к нам сотни лет: мы смотрим в историю неба, как в git log.',
-    'Млечный Путь — это наша галактика сбоку. В ней сотни миллиардов звёзд. Почти как веток в большом open-source проекте!',
-    'Падающая звезда! На самом деле это песчинка сгорает в атмосфере. Загадывай желание — пусть прод сегодня не упадёт.',
+    _t("Видишь ковш? Это Большая Медведица. Протяни линию от двух крайних звёзд — упрёшься в Полярную. Она всегда указывает на север, как HEAD — на текущий коммит."),
+    _t("Вон там Орион — три звезды пояса в ряд. Свет от них летит к нам сотни лет: мы смотрим в историю неба, как в git log."),
+    _t("Млечный Путь — это наша галактика сбоку. В ней сотни миллиардов звёзд. Почти как веток в большом open-source проекте!"),
+    _t("Падающая звезда! На самом деле это песчинка сгорает в атмосфере. Загадывай желание — пусть прод сегодня не упадёт."),
   ];
   function stars() {
     const s = CV.state;
     s.stargazed = s.day;
     const r = CV.reward({ stars: 15 });
-    ui.dialog({ who: 'timur', name: 'Капитан Тимур', tag: 'git', bg: '#d4e6f5', text: SKY[s.day % SKY.length] + ' ' + r, options: [{ t: 'Красиво!' }] });
+    ui.dialog({ who: 'timur', name: _t("Капитан Тимур"), tag: 'git', bg: '#d4e6f5', text: SKY[s.day % SKY.length] + ' ' + r, options: [{ t: _t("Красиво!") }] });
     CV.save();
   }
 

@@ -21,11 +21,11 @@
     let pair = 0, moves = 0, t = 0, hintPair = -1, finished = false;
     const colors = ['#2fa89a', '#2fa89a', '#ef8a3a', '#ef8a3a', '#8b66d4', '#8b66d4', '#e8628f', '#e8628f', '#f2b632'];
     const m = ui.open('mg mg-sort', `
-      <div class="mg-head modal-card"><span class="px">${CV.iconHTML('book', 'sm')} Расставь книги по возрастанию</span><span class="px timer"></span></div>
+      <div class="mg-head modal-card"><span class="px">${_t("{0} Расставь книги по возрастанию", CV.iconHTML('book', 'sm'))}</span><span class="px timer"></span></div>
       <div class="mg-body">
         <div class="modal-card shelf-card">
           <div class="shelf"></div>
-          <p class="mg-tip">Выбери пару соседних книг и нажми «Поменять». Меньше ходов — больше очков.<br><small>Клавиши: ← → выбрать пару · Пробел — поменять</small></p>
+          <p class="mg-tip">${_t("Выбери пару соседних книг и нажми «Поменять». Меньше ходов — больше очков.<br><small>Клавиши: ← → выбрать пару · Пробел — поменять</small>")}</p>
         </div>
         <div class="side">
           <div class="code"><div class="fname">bubble_sort.c</div>
@@ -34,9 +34,9 @@
 <span data-l="2">    if (a[j] &gt; a[j+1])</span>
 <span data-l="3">      swap(a[j], a[j+1]);</span></pre>
             <p class="cmp"></p></div>
-          <button class="btn orange big px" data-swap>Поменять</button>
-          <button class="btn px" data-hint>Подсказка (−10 энергии)</button>
-          <button class="btn ghost px" data-exit>Выйти</button>
+          <button class="btn orange big px" data-swap>${_t("Поменять")}</button>
+          <button class="btn px" data-hint>${_t("Подсказка (−10 энергии)")}</button>
+          <button class="btn ghost px" data-exit>${_t("Выйти")}</button>
         </div>
       </div>`, { wrap: 'full library', onKey: e => {
         if (finished) return false;
@@ -53,8 +53,8 @@
       shelf.querySelectorAll('.bookbar').forEach(b => b.onclick = () => { const i = +b.dataset.i; pair = Math.min(i, n - 2); CV.sfx('select'); render(); });
       const l = a[pair], r = a[pair + 1];
       m.el.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x.dataset.l === '2' || (x.dataset.l === '3' && l > r)));
-      cmp.innerHTML = `a[${pair}] = ${l}, a[${pair + 1}] = ${r} → ${l > r ? '<b class="yes">меняем</b>' : '<b class="no">уже по порядку</b>'}`;
-      timer.textContent = mmss(t) + ' · ходов ' + moves;
+      cmp.innerHTML = `a[${pair}] = ${l}, a[${pair + 1}] = ${r} → ${l > r ? `<b class="yes">${_t("меняем")}</b>` : `<b class="no">${_t("уже по порядку")}</b>`}`;
+      timer.textContent = _t("{0} · ходов {1}", mmss(t), moves);
     }
     function swap() {
       if (finished) return;
@@ -73,9 +73,9 @@
       setTimeout(() => {
         ui.close(m);
         ui.result({
-          win: true, title: 'Книги отсортированы!',
-          stats: [[String(moves), 'ходов'], [String(inv0), 'минимум'], [mmss(t), 'время']],
-          text: `Минимальное число обменов соседей равно числу <b>инверсий</b> — пар, стоящих не по порядку. Здесь их было ${inv0}. Именно столько обменов делает пузырьковая сортировка.`,
+          win: true, title: _t("Книги отсортированы!"),
+          stats: [[String(moves), _t("ходов")], [String(inv0), _t("минимум")], [mmss(t), _t("время")]],
+          text: _t("Минимальное число обменов соседей равно числу <b>инверсий</b> — пар, стоящих не по порядку. Здесь их было {0}. Именно столько обменов делает пузырьковая сортировка.", inv0),
           reward: rew, onClose: () => CV.game.afterProject('cs50'),
         });
       }, 500);
@@ -88,7 +88,7 @@
       hintPair = i; pair = i; CV.sfx('select'); render();
     };
     $('[data-exit]', m.el).onclick = () => ui.close(m);
-    const iv = setInterval(() => { if (!finished) { t++; timer.textContent = mmss(t) + ' · ходов ' + moves; } }, 1000);
+    const iv = setInterval(() => { if (!finished) { t++; timer.textContent = _t("{0} · ходов {1}", mmss(t), moves); } }, 1000);
     m.cleanup = () => clearInterval(iv);
     render();
   };
@@ -99,44 +99,44 @@
   function pickQ(bank, k) { return shuffle(bank).slice(0, k).map(q => { const ok = q.o[0]; const o = shuffle(q.o); return { q: q.q, code: q.code, o, a: o.indexOf(ok), why: q.why }; }); }
 
   const FRONT = [
-    { q: 'Какой тег создаёт ссылку?', o: ['<a>', '<link>', '<href>', '<url>'], why: '<a href="..."> — ссылка. <link> подключает CSS.' },
-    { q: 'Какое CSS-свойство меняет цвет текста?', o: ['color', 'font-color', 'text-color', 'background'] },
-    { q: 'Как в CSS выбрать элемент с id="app"?', o: ['#app', '.app', 'app', '*app'], why: '# — id, точка — класс.' },
-    { q: 'Что делает display: flex?', o: ['Раскладывает детей в ряд или колонку', 'Прячет элемент', 'Делает текст жирным', 'Включает анимацию'] },
-    { q: 'Какой тег — для главного заголовка страницы?', o: ['<h1>', '<head>', '<title>', '<h6>'] },
-    { q: 'Как объявить переменную в JS, которую нельзя переназначить?', o: ['const', 'let', 'var', 'static'] },
-    { q: 'Что вернёт typeof 42 в JavaScript?', o: ['"number"', '"integer"', '"int"', '"float"'] },
-    { q: 'Какое событие срабатывает при нажатии на кнопку?', o: ['click', 'press', 'tap', 'hover'] },
-    { q: 'Какой атрибут задаёт адрес картинки в <img>?', o: ['src', 'href', 'alt', 'link'], why: 'alt — текстовое описание для тех, кто не видит картинку.' },
-    { q: 'Что такое DOM?', o: ['Дерево элементов страницы', 'База данных', 'Язык стилей', 'Веб-сервер'] },
-    { q: 'Какое свойство задаёт внутренний отступ блока?', o: ['padding', 'margin', 'border', 'gap'], why: 'margin — внешний отступ, padding — внутренний.' },
-    { q: 'Какая единица зависит от размера шрифта корня страницы?', o: ['rem', 'px', 'vh', '%'] },
-    { q: 'Какой метод добавляет элемент в конец массива?', o: ['push', 'pop', 'shift', 'add'] },
-    { q: 'Как сделать сайт удобным на телефоне?', o: ['Адаптивная вёрстка и media-запросы', 'Увеличить картинки', 'Убрать CSS', 'Писать только на HTML'] },
-    { q: 'Что выведет console.log(2 + "2")?', o: ['"22"', '4', 'NaN', 'Ошибку'], why: 'Число склеивается со строкой.' },
+    { q: _t("Какой тег создаёт ссылку?"), o: ['<a>', '<link>', '<href>', '<url>'], why: `<a href="..."> ${_t("— ссылка.")} <link> ${_t("подключает CSS.")}` },
+    { q: _t("Какое CSS-свойство меняет цвет текста?"), o: ['color', 'font-color', 'text-color', 'background'] },
+    { q: _t("Как в CSS выбрать элемент с id=\"app\"?"), o: ['#app', '.app', 'app', '*app'], why: _t("# — id, точка — класс.") },
+    { q: _t("Что делает display: flex?"), o: [_t("Раскладывает детей в ряд или колонку"), _t("Прячет элемент"), _t("Делает текст жирным"), _t("Включает анимацию")] },
+    { q: _t("Какой тег — для главного заголовка страницы?"), o: ['<h1>', '<head>', '<title>', '<h6>'] },
+    { q: _t("Как объявить переменную в JS, которую нельзя переназначить?"), o: ['const', 'let', 'var', 'static'] },
+    { q: _t("Что вернёт typeof 42 в JavaScript?"), o: ['"number"', '"integer"', '"int"', '"float"'] },
+    { q: _t("Какое событие срабатывает при нажатии на кнопку?"), o: ['click', 'press', 'tap', 'hover'] },
+    { q: `${_t("Какой атрибут задаёт адрес картинки в")} <img>?`, o: ['src', 'href', 'alt', 'link'], why: _t("alt — текстовое описание для тех, кто не видит картинку.") },
+    { q: _t("Что такое DOM?"), o: [_t("Дерево элементов страницы"), _t("База данных"), _t("Язык стилей"), _t("Веб-сервер")] },
+    { q: _t("Какое свойство задаёт внутренний отступ блока?"), o: ['padding', 'margin', 'border', 'gap'], why: _t("margin — внешний отступ, padding — внутренний.") },
+    { q: _t("Какая единица зависит от размера шрифта корня страницы?"), o: ['rem', 'px', 'vh', '%'] },
+    { q: _t("Какой метод добавляет элемент в конец массива?"), o: ['push', 'pop', 'shift', 'add'] },
+    { q: _t("Как сделать сайт удобным на телефоне?"), o: [_t("Адаптивная вёрстка и media-запросы"), _t("Увеличить картинки"), _t("Убрать CSS"), _t("Писать только на HTML")] },
+    { q: _t("Что выведет console.log(2 + \"2\")?"), o: ['"22"', '4', 'NaN', _t("Ошибку")], why: _t("Число склеивается со строкой.") },
   ];
   const BACK = [
-    { q: 'Пользователь открыл страницу, которой нет. Какой статус?', o: ['404', '200', '500', '301'] },
-    { q: 'Новый пользователь успешно создан. Какой статус?', o: ['201', '200', '204', '400'] },
-    { q: 'Запрос в личный кабинет без токена. Какой статус?', o: ['401', '403', '404', '500'], why: '401 — не авторизован, 403 — авторизован, но нет прав.' },
-    { q: 'Сервер упал из-за ошибки в коде. Какой статус?', o: ['500', '404', '200', '418'] },
-    { q: 'Всё хорошо, данные отданы. Какой статус?', o: ['200', '201', '302', '500'] },
-    { q: 'Нужно получить список товаров. Какой метод?', o: ['GET', 'POST', 'PUT', 'DELETE'] },
-    { q: 'Нужно создать новый заказ. Какой метод?', o: ['POST', 'GET', 'DELETE', 'HEAD'] },
-    { q: 'Нужно удалить комментарий. Какой метод?', o: ['DELETE', 'GET', 'POST', 'PATCH'] },
-    { q: 'Какой SQL-запрос читает данные из таблицы?', o: ['SELECT', 'INSERT', 'UPDATE', 'DROP'] },
-    { q: 'В форме не заполнено обязательное поле. Какой статус?', o: ['400', '200', '500', '404'] },
-    { q: 'Пользователь вошёл, но он не админ. Какой статус?', o: ['403', '401', '200', '404'] },
-    { q: 'Как хранить пароли пользователей?', o: ['Хэшем в базе', 'Открытым текстом', 'В cookies', 'В localStorage'] },
-    { q: 'В каком формате API чаще всего отдаёт данные?', o: ['JSON', 'PNG', 'MP3', 'DOCX'] },
-    { q: 'Что такое индекс в базе данных?', o: ['Структура для быстрого поиска', 'Номер версии', 'Пароль базы', 'Резервная копия'] },
-    { q: 'Сервер долго считает одно и то же. Что поможет?', o: ['Кэширование', 'Больше логов', 'Удалить базу', 'Перезапуск раз в минуту'] },
+    { q: _t("Пользователь открыл страницу, которой нет. Какой статус?"), o: ['404', '200', '500', '301'] },
+    { q: _t("Новый пользователь успешно создан. Какой статус?"), o: ['201', '200', '204', '400'] },
+    { q: _t("Запрос в личный кабинет без токена. Какой статус?"), o: ['401', '403', '404', '500'], why: _t("401 — не авторизован, 403 — авторизован, но нет прав.") },
+    { q: _t("Сервер упал из-за ошибки в коде. Какой статус?"), o: ['500', '404', '200', '418'] },
+    { q: _t("Всё хорошо, данные отданы. Какой статус?"), o: ['200', '201', '302', '500'] },
+    { q: _t("Нужно получить список товаров. Какой метод?"), o: ['GET', 'POST', 'PUT', 'DELETE'] },
+    { q: _t("Нужно создать новый заказ. Какой метод?"), o: ['POST', 'GET', 'DELETE', 'HEAD'] },
+    { q: _t("Нужно удалить комментарий. Какой метод?"), o: ['DELETE', 'GET', 'POST', 'PATCH'] },
+    { q: _t("Какой SQL-запрос читает данные из таблицы?"), o: ['SELECT', 'INSERT', 'UPDATE', 'DROP'] },
+    { q: _t("В форме не заполнено обязательное поле. Какой статус?"), o: ['400', '200', '500', '404'] },
+    { q: _t("Пользователь вошёл, но он не админ. Какой статус?"), o: ['403', '401', '200', '404'] },
+    { q: _t("Как хранить пароли пользователей?"), o: [_t("Хэшем в базе"), _t("Открытым текстом"), _t("В cookies"), _t("В localStorage")] },
+    { q: _t("В каком формате API чаще всего отдаёт данные?"), o: ['JSON', 'PNG', 'MP3', 'DOCX'] },
+    { q: _t("Что такое индекс в базе данных?"), o: [_t("Структура для быстрого поиска"), _t("Номер версии"), _t("Пароль базы"), _t("Резервная копия")] },
+    { q: _t("Сервер долго считает одно и то же. Что поможет?"), o: [_t("Кэширование"), _t("Больше логов"), _t("Удалить базу"), _t("Перезапуск раз в минуту")] },
   ];
   const FULL = [
-    { q: 'Что из этого — фронтенд, бэкенд и база данных?', o: ['React, Node.js, PostgreSQL', 'PostgreSQL, React, Figma', 'Node.js, CSS, HTML', 'Python, Java, C'] },
-    { q: 'Как фронтенд обычно общается с бэкендом?', o: ['HTTP-запросами к API', 'Через общую папку', 'По почте', 'Никак'] },
-    { q: 'Что нужно сделать перед Demo Day?', o: ['Проверить, что всё работает, и задеплоить', 'Удалить тесты', 'Поменять стек', 'Ничего'] },
-    { q: 'Где хранить общий код команды?', o: ['В Git-репозитории', 'На флешке', 'В чате', 'В голове'] },
+    { q: _t("Что из этого — фронтенд, бэкенд и база данных?"), o: ['React, Node.js, PostgreSQL', 'PostgreSQL, React, Figma', 'Node.js, CSS, HTML', 'Python, Java, C'] },
+    { q: _t("Как фронтенд обычно общается с бэкендом?"), o: [_t("HTTP-запросами к API"), _t("Через общую папку"), _t("По почте"), _t("Никак")] },
+    { q: _t("Что нужно сделать перед Demo Day?"), o: [_t("Проверить, что всё работает, и задеплоить"), _t("Удалить тесты"), _t("Поменять стек"), _t("Ничего")] },
+    { q: _t("Где хранить общий код команды?"), o: [_t("В Git-репозитории"), _t("На флешке"), _t("В чате"), _t("В голове")] },
   ];
 
   MG.quiz = function (o) {
@@ -151,7 +151,7 @@
         <pre class="qcode hidden"></pre>
         <div class="opts"></div>
         <p class="why"></p>
-        ${o.exit === false ? '' : '<button class="btn ghost px" data-exit>Выйти</button>'}
+        ${o.exit === false ? '' : `<button class="btn ghost px" data-exit>${_t("Выйти")}</button>`}
       </div>`, { wrap: o.wrap || '', closable: o.exit !== false, onKey: e => {
         const n = parseInt(e.key, 10);
         if (n >= 1 && n <= 4) { answer(n - 1); return true; }
@@ -200,7 +200,7 @@
   MG.water = function (plot, idx) {
     if (!CV.useEnergy(4)) return;
     MG.quiz({
-      title: 'Полей идею: вопрос по фронтенду', icon: 'drop', questions: pickQ(FRONT, 1), cls: 'small',
+      title: _t("Полей идею: вопрос по фронтенду"), icon: 'drop', questions: pickQ(FRONT, 1), cls: 'small',
       done(right) {
         if (right) {
           plot.s = Math.min(4, plot.s + 1); plot.wet = true;
@@ -208,8 +208,8 @@
           CV.sfx('water');
           CV.game.burst(idx, '#93d3f7');
           const r = CV.reward({ xp: { frontend: 15 }, stars: 10 });
-          ui.toast(plot.s >= 4 ? 'Подсолнух вырос! Нажми E, чтобы собрать. ' + r : 'Идея подросла. ' + r);
-        } else ui.toast('Не тот ответ — вода ушла в песок. Попробуй ещё раз!', '#c24470');
+          ui.toast(plot.s >= 4 ? _t("Подсолнух вырос! Нажми E, чтобы собрать. {0}", r) : _t("Идея подросла. {0}", r));
+        } else ui.toast(_t("Не тот ответ — вода ушла в песок. Попробуй ещё раз!"), '#c24470');
         CV.save();
       },
     });
@@ -224,7 +224,7 @@
     const qs = pickQ(BACK, N);
     const rack = `<div class="rack">${Array.from({ length: N }, (_, i) => `<div class="unit" data-u="${i}"><i></i><i></i><i></i><span class="px">srv-${i + 1}</span><b></b></div>`).join('')}</div>`;
     MG.quiz({
-      title: 'Почини сервер: ответь на запросы', icon: 'pickaxe', questions: qs, limit: 12, wrap: 'full mine', visual: rack,
+      title: _t("Почини сервер: ответь на запросы"), icon: 'pickaxe', questions: qs, limit: 12, wrap: 'full mine', visual: rack,
       onShow(k, el) { el.querySelectorAll('.unit').forEach((u, i) => u.classList.toggle('active', i === k)); },
       onAnswer(k, ok, el) { const u = el.querySelector(`[data-u="${k}"]`); u.classList.remove('active'); u.classList.add(ok ? 'ok' : 'bad'); },
       done(right, total) {
@@ -234,10 +234,10 @@
           s.projects.backend++;
           if (first) CV.addItem('chest');
           const rew = CV.reward({ stars: right * 35, coins: 30, xp: { backend: first ? 90 : 50 } });
-          ui.result({ win: true, title: 'Сервер снова отвечает 200 OK!', stats: [[right + '/' + total, 'верно'], ['200', 'статус']], text: 'Ты разобрался со статусами HTTP, методами и базой. Это и есть повседневная работа бэкенд-разработчика.', reward: rew, onClose: () => CV.game.afterProject('backend') });
+          ui.result({ win: true, title: _t("Сервер снова отвечает 200 OK!"), stats: [[right + '/' + total, _t("верно")], ['200', _t("статус")]], text: _t("Ты разобрался со статусами HTTP, методами и базой. Это и есть повседневная работа бэкенд-разработчика."), reward: rew, onClose: () => CV.game.afterProject('backend') });
         } else {
           const rew = CV.reward({ stars: right * 10, xp: { backend: right * 5 } });
-          ui.result({ win: false, title: 'Сервер всё ещё лежит…', stats: [[right + '/' + total, 'верно'], ['4', 'нужно']], text: 'Чтобы починить сервер, нужно правильно ответить хотя бы на 4 запроса из 6.', reward: rew, retry: MG.server });
+          ui.result({ win: false, title: _t("Сервер всё ещё лежит…"), stats: [[right + '/' + total, _t("верно")], ['4', _t("нужно")]], text: _t("Чтобы починить сервер, нужно правильно ответить хотя бы на 4 запроса из 6."), reward: rew, retry: MG.server });
         }
       },
     });
@@ -247,27 +247,27 @@
      Mobile · Мастерская: собери экран приложения
      ===================================================================== */
   const C = {
-    status: { t: 'Статус-бар', v: '<div class="c-status"><span>9:41</span><span>▮▮▮</span></div>' },
-    logo: { t: 'Логотип', v: '<div class="c-logo">◆ CapEdu</div>' },
-    email: { t: 'Поле «Email»', v: '<div class="c-input">email@mail.kz</div>' },
-    pass: { t: 'Поле «Пароль»', v: '<div class="c-input">••••••••</div>' },
-    login: { t: 'Кнопка «Войти»', v: '<div class="c-btn">Войти</div>' },
-    headFeed: { t: 'Шапка «Лента»', v: '<div class="c-head">Лента</div>' },
-    headProf: { t: 'Шапка «Профиль»', v: '<div class="c-head">Профиль</div>' },
-    stories: { t: 'Сторис', v: '<div class="c-stories"><i></i><i></i><i></i><i></i></div>' },
-    posts: { t: 'Список постов', v: '<div class="c-list"><i></i><i></i></div>' },
-    tabbar: { t: 'Таб-бар', v: '<div class="c-tab"><i></i><i></i><i></i><i></i></div>' },
-    avatar: { t: 'Аватар и имя', v: '<div class="c-avatar"><i></i>Айгерим</div>' },
-    edit: { t: 'Кнопка «Редактировать»', v: '<div class="c-btn alt">Редактировать</div>' },
-    search: { t: 'Поиск', v: '<div class="c-input">🔍 Поиск</div>' },
-    banner: { t: 'Баннер акции', v: '<div class="c-banner">−20%</div>' },
-    grid: { t: 'Сетка товаров', v: '<div class="c-grid"><i></i><i></i><i></i><i></i></div>' },
+    status: { t: _t("Статус-бар"), v: '<div class="c-status"><span>9:41</span><span>▮▮▮</span></div>' },
+    logo: { t: _t("Логотип"), v: '<div class="c-logo">◆ CapEdu</div>' },
+    email: { t: _t("Поле «Email»"), v: '<div class="c-input">email@mail.kz</div>' },
+    pass: { t: _t("Поле «Пароль»"), v: '<div class="c-input">••••••••</div>' },
+    login: { t: _t("Кнопка «Войти»"), v: `<div class="c-btn">${_t("Войти")}</div>` },
+    headFeed: { t: _t("Шапка «Лента»"), v: `<div class="c-head">${_t("Лента")}</div>` },
+    headProf: { t: _t("Шапка «Профиль»"), v: `<div class="c-head">${_t("Профиль")}</div>` },
+    stories: { t: _t("Сторис"), v: '<div class="c-stories"><i></i><i></i><i></i><i></i></div>' },
+    posts: { t: _t("Список постов"), v: '<div class="c-list"><i></i><i></i></div>' },
+    tabbar: { t: _t("Таб-бар"), v: '<div class="c-tab"><i></i><i></i><i></i><i></i></div>' },
+    avatar: { t: _t("Аватар и имя"), v: `<div class="c-avatar">${_t("<i></i>Айгерим")}</div>` },
+    edit: { t: _t("Кнопка «Редактировать»"), v: `<div class="c-btn alt">${_t("Редактировать")}</div>` },
+    search: { t: _t("Поиск"), v: `<div class="c-input">${_t("🔍 Поиск")}</div>` },
+    banner: { t: _t("Баннер акции"), v: '<div class="c-banner">−20%</div>' },
+    grid: { t: _t("Сетка товаров"), v: '<div class="c-grid"><i></i><i></i><i></i><i></i></div>' },
   };
   const SCREENS = [
-    { name: 'Экран входа', brief: 'Сверху статус-бар, под ним логотип, потом поля email и пароля, внизу кнопка входа.', parts: ['status', 'logo', 'email', 'pass', 'login'] },
-    { name: 'Лента новостей', brief: 'Статус-бар, шапка «Лента», под ней кружки сторис, дальше посты, а внизу навигация по разделам.', parts: ['status', 'headFeed', 'stories', 'posts', 'tabbar'] },
-    { name: 'Профиль', brief: 'Статус-бар, шапка «Профиль», аватар с именем, под ним кнопка редактирования и нижняя навигация.', parts: ['status', 'headProf', 'avatar', 'edit', 'tabbar'] },
-    { name: 'Магазин', brief: 'Статус-бар, сразу под ним поиск, потом баннер со скидкой, сетка товаров и навигация снизу.', parts: ['status', 'search', 'banner', 'grid', 'tabbar'] },
+    { name: _t("Экран входа"), brief: _t("Сверху статус-бар, под ним логотип, потом поля email и пароля, внизу кнопка входа."), parts: ['status', 'logo', 'email', 'pass', 'login'] },
+    { name: _t("Лента новостей"), brief: _t("Статус-бар, шапка «Лента», под ней кружки сторис, дальше посты, а внизу навигация по разделам."), parts: ['status', 'headFeed', 'stories', 'posts', 'tabbar'] },
+    { name: _t("Профиль"), brief: _t("Статус-бар, шапка «Профиль», аватар с именем, под ним кнопка редактирования и нижняя навигация."), parts: ['status', 'headProf', 'avatar', 'edit', 'tabbar'] },
+    { name: _t("Магазин"), brief: _t("Статус-бар, сразу под ним поиск, потом баннер со скидкой, сетка товаров и навигация снизу."), parts: ['status', 'search', 'banner', 'grid', 'tabbar'] },
   ];
   MG.app = function () {
     if (!CV.useEnergy(COST)) return;
@@ -277,19 +277,19 @@
     const pal = shuffle(sc.parts.concat(extra));
     let built = [], mistakes = 0, t = 0, done = false;
     const m = ui.open('mg mg-app', `
-      <div class="mg-head modal-card"><span class="px">${CV.iconHTML('phone', 'sm')} Собери экран: ${esc(sc.name)}</span><span class="px timer"></span></div>
+      <div class="mg-head modal-card"><span class="px">${_t("{0} Собери экран: {1}", CV.iconHTML('phone', 'sm'), esc(sc.name))}</span><span class="px timer"></span></div>
       <div class="mg-body">
         <div class="modal-card brief">
-          <div class="px small">Макет от дизайнера</div>
+          <div class="px small">${_t("Макет от дизайнера")}</div>
           <p>${esc(sc.brief)}</p>
-          <div class="px small">Компоненты</div>
+          <div class="px small">${_t("Компоненты")}</div>
           <div class="palette"></div>
-          <p class="mg-tip">Нажимай на компоненты сверху вниз. Нажми на блок в телефоне, чтобы убрать его. Один компонент лишний.</p>
+          <p class="mg-tip">${_t("Нажимай на компоненты сверху вниз. Нажми на блок в телефоне, чтобы убрать его. Один компонент лишний.")}</p>
         </div>
         <div class="phone-wrap">
           <div class="phone"><div class="notch"></div><div class="screen"></div></div>
-          <button class="btn green big px" data-check>Проверить</button>
-          <button class="btn ghost px" data-exit>Выйти</button>
+          <button class="btn green big px" data-check>${_t("Проверить")}</button>
+          <button class="btn ghost px" data-exit>${_t("Выйти")}</button>
         </div>
       </div>`, { wrap: 'full workshop' });
     const paletteEl = $('.palette', m.el), screen = $('.screen', m.el), timer = $('.timer', m.el);
@@ -300,9 +300,9 @@
         if (built.includes(i) || done) return;
         built.push(i); CV.sfx('select'); render();
       });
-      screen.innerHTML = built.map((i, j) => `<div class="cblock ${bad === j ? 'bad' : ''}" data-j="${j}" title="Убрать">${C[pal[i]].v}</div>`).join('') || '<div class="empty">Пустой экран</div>';
+      screen.innerHTML = built.map((i, j) => `<div class="cblock ${bad === j ? 'bad' : ''}" data-j="${j}" title="${_t("Убрать")}">${C[pal[i]].v}</div>`).join('') || `<div class="empty">${_t("Пустой экран")}</div>`;
       screen.querySelectorAll('.cblock').forEach(b => b.onclick = () => { if (done) return; built.splice(+b.dataset.j, 1); CV.sfx('click'); render(); });
-      timer.textContent = mmss(t) + ' · ошибок ' + mistakes;
+      timer.textContent = _t("{0} · ошибок {1}", mmss(t), mistakes);
     }
     $('[data-check]', m.el).onclick = () => {
       if (done) return;
@@ -319,17 +319,17 @@
         CV.sfx('ok');
         setTimeout(() => {
           ui.close(m);
-          ui.result({ win: true, title: 'Приложение готово к релизу!', stats: [[String(mistakes), 'ошибок'], [mmss(t), 'время']], text: 'Мобильный экран — это стопка компонентов: статус-бар, шапка, контент и навигация. Порядок решает удобство.', reward: rew, onClose: () => CV.game.afterProject('mobile') });
+          ui.result({ win: true, title: _t("Приложение готово к релизу!"), stats: [[String(mistakes), _t("ошибок")], [mmss(t), _t("время")]], text: _t("Мобильный экран — это стопка компонентов: статус-бар, шапка, контент и навигация. Порядок решает удобство."), reward: rew, onClose: () => CV.game.afterProject('mobile') });
         }, 600);
       } else {
         mistakes++;
         CV.sfx('bad');
-        ui.toast(bad >= built.length ? 'Экран ещё не собран до конца' : `Блок №${bad + 1} не на своём месте`, '#c24470');
+        ui.toast(bad >= built.length ? _t("Экран ещё не собран до конца") : _t("Блок №{0} не на своём месте", bad + 1), '#c24470');
         render(bad < built.length ? bad : -1);
       }
     };
     $('[data-exit]', m.el).onclick = () => ui.close(m);
-    const iv = setInterval(() => { if (!done) { t++; timer.textContent = mmss(t) + ' · ошибок ' + mistakes; } }, 1000);
+    const iv = setInterval(() => { if (!done) { t++; timer.textContent = _t("{0} · ошибок {1}", mmss(t), mistakes); } }, 1000);
     m.cleanup = () => clearInterval(iv);
     render();
   };
@@ -340,7 +340,7 @@
   MG.pickQ = pickQ; MG.banks = { FRONT, BACK, FULL };
   MG.demo = function () {
     MG.quiz({
-      title: 'Demo Day: вопросы жюри', icon: 'rocket', questions: pickQ(FULL, 3), exit: false, wrap: 'full night',
+      title: _t("Demo Day: вопросы жюри"), icon: 'rocket', questions: pickQ(FULL, 3), exit: false, wrap: 'full night',
       done(right) {
         const s = CV.state;
         s.demoDone = true;

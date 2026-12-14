@@ -6,17 +6,17 @@
 
   // c — счётчик в сохранении (считается прирост за день); hook — считается здесь; ok — когда дело можно дать
   const CHORES = [
-    { id: 'pet', t: 'Погладь Байта', c: 'petCount', need: 1, ok: s => s.pet },
-    { id: 'eat', t: 'Поешь: перекус или горячий напиток', c: 'ate', need: 1 },
-    { id: 'harvest', t: 'Собери урожай в саду', c: 'harvested', need: 1, ok: s => s.talked && s.talked.madina },
-    { id: 'talk', t: 'Поговори с тремя людьми', hook: 'talk', need: 3 },
-    { id: 'xp', t: 'Получи 10 опыта любого направления', hook: 'xp', need: 10 },
-    { id: 'coins', t: 'Заработай 25 монет', hook: 'coins', need: 25 },
-    { id: 'laptop', t: 'Загляни в ноутбук', hook: 'laptop', need: 1 },
-    { id: 'photo', t: 'Сделай снимок для альбома (клавиша P)', c: 'photos', need: 1 },
-    { id: 'skate', t: 'Покатайся на коньках на «Медеу»', c: 'skates', need: 1, ok: () => CV.season().id === 'winter' },
-    { id: 'hoop', t: 'Забрось мяч в кольцо на «Медеу»', c: 'hoops', need: 1, ok: () => CV.season().id !== 'winter' },
-    { id: 'goal', t: 'Забей гол на стадионе в городе', c: 'goals', need: 1, ok: s => s.day > 2 },
+    { id: 'pet', t: _t("Погладь Байта"), c: 'petCount', need: 1, ok: s => s.pet },
+    { id: 'eat', t: _t("Поешь: перекус или горячий напиток"), c: 'ate', need: 1 },
+    { id: 'harvest', t: _t("Собери урожай в саду"), c: 'harvested', need: 1, ok: s => s.talked && s.talked.madina },
+    { id: 'talk', t: _t("Поговори с тремя людьми"), hook: 'talk', need: 3 },
+    { id: 'xp', t: _t("Получи 10 опыта любого направления"), hook: 'xp', need: 10 },
+    { id: 'coins', t: _t("Заработай 25 монет"), hook: 'coins', need: 25 },
+    { id: 'laptop', t: _t("Загляни в ноутбук"), hook: 'laptop', need: 1 },
+    { id: 'photo', t: _t("Сделай снимок для альбома (клавиша P)"), c: 'photos', need: 1 },
+    { id: 'skate', t: _t("Покатайся на коньках на «Медеу»"), c: 'skates', need: 1, ok: () => CV.season().id === 'winter' },
+    { id: 'hoop', t: _t("Забрось мяч в кольцо на «Медеу»"), c: 'hoops', need: 1, ok: () => CV.season().id !== 'winter' },
+    { id: 'goal', t: _t("Забей гол на стадионе в городе"), c: 'goals', need: 1, ok: s => s.day > 2 },
   ];
   const PRIZE = { energy: 25, coins: 30, stars: 20 };
 
@@ -48,7 +48,7 @@
     const d = today();
     if (allDone() && !d.told) {
       d.told = true;
-      setTimeout(() => { ui.toast('Все дела с доски выполнены! Награда ждёт у доски дома', '#b5653a'); CV.sfx('ok'); }, 900);
+      setTimeout(() => { ui.toast(_t("Все дела с доски выполнены! Награда ждёт у доски дома"), '#b5653a'); CV.sfx('ok'); }, 900);
     }
   }
   function add(hook, n) {
@@ -78,12 +78,12 @@
 
   function open() {
     const s = CV.state, d = today(), L = list();
-    const m = ui.open('ask stasks todo', `<h3 class="px">Доска дел · день ${s.day}</h3>
-      <p class="hint">Три дела на сегодня. Сделаешь все — забери награду здесь. Завтра будут новые.</p>
+    const m = ui.open('ask stasks todo', `<h3 class="px">${_t("Доска дел · день {0}", s.day)}</h3>
+      <p class="hint">${_t("Три дела на сегодня. Сделаешь все — забери награду здесь. Завтра будут новые.")}</p>
       <ul class="stasks-list">${L.map(t => `<li class="${done(t) ? 'got' : ''}"><b class="px">${done(t) ? '✓' : prog(t) + '/' + t.need}</b><span>${esc(t.t)}</span></li>`).join('')}
-        <li class="main ${d.got ? 'got' : allDone() ? 'ready' : ''}"><b class="px">${d.got ? '✓' : allDone() ? '🎁' : '★'}</b><span>Награда: +${PRIZE.energy} энергии, ${PRIZE.coins} монет, ${PRIZE.stars} очков</span>
-        ${allDone() && !d.got ? '<button class="btn orange px" data-g>Забрать</button>' : ''}</li></ul>
-      <div class="row2"><button class="btn px" data-x>Закрыть</button></div>`);
+        <li class="main ${d.got ? 'got' : allDone() ? 'ready' : ''}"><b class="px">${d.got ? '✓' : allDone() ? '🎁' : '★'}</b><span>${_t("Награда: +{0} энергии, {1} монет, {2} очков", PRIZE.energy, PRIZE.coins, PRIZE.stars)}</span>
+        ${allDone() && !d.got ? `<button class="btn orange px" data-g>${_t("Забрать")}</button>` : ''}</li></ul>
+      <div class="row2"><button class="btn px" data-x>${_t("Закрыть")}</button></div>`);
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
     const g = m.el.querySelector('[data-g]');
     if (g) g.onclick = () => {
@@ -94,12 +94,12 @@
       paying = false;
       s.todoDone = (s.todoDone || 0) + 1;
       CV.sfx('win'); CV.game.cheer(); CV.hud.update(); CV.save();
-      ui.close(m); ui.toast('Дела дня сделаны! +' + PRIZE.energy + ' энергии · ' + r, '#b5653a');
+      ui.close(m); ui.toast(_t("Дела дня сделаны! +{0} энергии · {1}", PRIZE.energy, r), '#b5653a');
     };
   }
   function announce() {
     const L = list();
-    setTimeout(() => ui.toast('Доска дел: ' + L.map(t => t.t.replace(/ \(.*\)/, '').toLowerCase()).join(', '), '#b5653a'), 9500);
+    setTimeout(() => ui.toast(_t("Доска дел: {0}", L.map(t => t.t.replace(/ \(.*\)/, '').toLowerCase()).join(', ')), '#b5653a'), 9500);
   }
 
   // листки на доске: выполненные — с зелёной галочкой, после награды — звёздочка

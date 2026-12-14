@@ -23,7 +23,7 @@
   const rnd = (d, k) => { const x = (Math.sin(d * 12.9898 + k * 78.233) * 43758.5453) % 1; return x < 0 ? x + 1 : x; };
   const NIGHT_END = 26 * 60; // до 2:00 ночи — дальше герой всё равно спит
   const fmt = m => Math.floor(m / 60) % 24 + ':' + String(Math.floor(m % 60)).padStart(2, '0');
-  const span = (from, to) => 'с ' + fmt(from) + (to >= NIGHT_END ? ' и до утра' : ' до ' + fmt(to));
+  const span = (from, to) => _t("с {0}{1}", fmt(from), (to >= NIGHT_END ? _t(" и до утра") : _t(" до {0}", fmt(to))));
   // окно дождя по случайным числам R(): возвращает [начало, конец] в минутах
   function rainWindow(se, w, R) {
     const at = (a, b) => Math.round((a + R() * (b - a)) / 10) * 10; // с шагом 10 минут
@@ -56,10 +56,10 @@
     s.weather = { day: s.day, w, v: 3, why: (w === 'rain' || w === 'storm') && neglect ? 'sad' : w === 'rainbow' ? 'happy' : '' };
     if (w === 'rain' || w === 'storm') {
       [s.weather.from, s.weather.to] = rainWindow(se, w, R);
-      const wd = s.weather, what = w === 'storm' ? 'гроза' : 'дождь';
-      setTimeout(() => ui.toast('Прогноз на сегодня: ' + what + ' ' + span(wd.from, wd.to) + (neglect ? '. Долина скучает по тебе' : ''), P.water), 3200);
+      const wd = s.weather, what = w === 'storm' ? _t("гроза") : _t("дождь");
+      setTimeout(() => ui.toast(_t("Прогноз на сегодня: {0} {1}{2}", what, span(wd.from, wd.to), (neglect ? _t(". Долина скучает по тебе") : '')), P.water), 3200);
     } else if (w === 'rainbow') {
-      setTimeout(() => { ui.toast('Вчера ты здорово поработал — над долиной радуга! +20 очков', P.yellowD); CV.reward({ stars: 20 }); s.today = 0; }, 3200);
+      setTimeout(() => { ui.toast(_t("Вчера ты здорово поработал — над долиной радуга! +20 очков"), P.yellowD); CV.reward({ stars: 20 }); s.today = 0; }, 3200);
     }
   }
   // старые сохранения: погоду дня пересчитываем по новым правилам (одинаково при каждой загрузке этого дня)
@@ -88,7 +88,7 @@
     if (!wetDay()) return false;
     const t = CV.state.weather; return t.to < 19 * 60 && m >= t.to && m < t.to + 60 && m >= 8 * 60;
   };
-  const forecast = () => { const t = today(); if (!t || !wetDay()) return ''; return (t.w === 'storm' ? 'гроза' : 'дождь') + ' ' + span(t.from, t.to); };
+  const forecast = () => { const t = today(); if (!t || !wetDay()) return ''; return (t.w === 'storm' ? _t("гроза") : _t("дождь")) + ' ' + span(t.from, t.to); };
   // смена погоды в течение дня: пошёл дождь — грядки поливаются сами; закончился — сообщаем
   let wasRaining = null;
   function weatherTick() {
@@ -100,9 +100,9 @@
       if (t.watered !== s.day) {
         t.watered = s.day; let n = 0;
         s.plots.forEach(p => { if (p.s >= 0 && p.s < 4 && !p.wet) { p.wet = true; n++; } });
-        if (wasRaining === false) ui.toast((t.w === 'storm' ? 'Началась гроза!' : 'Пошёл дождь.') + (n ? ' Грядки политы сами: ' + n + ' шт.' : ''), P.water);
+        if (wasRaining === false) ui.toast((t.w === 'storm' ? _t("Началась гроза!") : _t("Пошёл дождь.")) + (n ? _t(" Грядки политы сами: {0} шт.", n) : ''), P.water);
       }
-    } else if (wasRaining === true) ui.toast(rainbow() ? 'Дождь закончился — над прудом радуга!' : 'Дождь закончился', P.yellowD);
+    } else if (wasRaining === true) ui.toast(rainbow() ? _t("Дождь закончился — над прудом радуга!") : _t("Дождь закончился"), P.yellowD);
     wasRaining = now;
   }
 
@@ -169,30 +169,30 @@
     if (alert() && alertShown !== s.day) {
       alertShown = s.day;
       CV.sfx('bad');
-      ui.toast('Ночной алерт! В серверной упал прод. Беги к зданию шахты, пока не лёг спать', '#e04040');
+      ui.toast(_t("Ночной алерт! В серверной упал прод. Беги к зданию шахты, пока не лёг спать"), '#e04040');
     }
   }
   const NIGHT = [
-    { q: 'Сайт отдаёт 502 Bad Gateway. Что проверить первым?', o: ['Запущен ли сервер приложения за nginx', 'Цвет кнопок', 'Шрифт в README', 'Размер логотипа'] },
-    { q: 'После деплоя всё сломалось. Самый быстрый способ вернуть работу?', o: ['Откатиться на прошлую рабочую версию', 'Переписать проект с нуля', 'Ждать до утра', 'Удалить базу данных'] },
-    { q: 'Где искать, почему сервер падает?', o: ['В логах приложения', 'В корзине', 'В истории браузера', 'В настройках монитора'] },
-    { q: 'Диск сервера заполнен на 100%. Что, скорее всего, его забило?', o: ['Старые логи, которые никто не чистит', 'CSS-файлы', 'Пароль администратора', 'Комментарии в коде'] },
-    { q: 'База отвечает медленно на поиск по email. Что поможет?', o: ['Индекс на колонке email', 'Больше пробелов в SQL', 'Переименовать таблицу', 'Перезагрузить браузер'] },
-    { q: 'Что сделать после того, как пожар потушен?', o: ['Записать, что случилось и как не допустить снова', 'Сделать вид, что ничего не было', 'Удалить логи', 'Обвинить коллегу'] },
+    { q: _t("Сайт отдаёт 502 Bad Gateway. Что проверить первым?"), o: [_t("Запущен ли сервер приложения за nginx"), _t("Цвет кнопок"), _t("Шрифт в README"), _t("Размер логотипа")] },
+    { q: _t("После деплоя всё сломалось. Самый быстрый способ вернуть работу?"), o: [_t("Откатиться на прошлую рабочую версию"), _t("Переписать проект с нуля"), _t("Ждать до утра"), _t("Удалить базу данных")] },
+    { q: _t("Где искать, почему сервер падает?"), o: [_t("В логах приложения"), _t("В корзине"), _t("В истории браузера"), _t("В настройках монитора")] },
+    { q: _t("Диск сервера заполнен на 100%. Что, скорее всего, его забило?"), o: [_t("Старые логи, которые никто не чистит"), _t("CSS-файлы"), _t("Пароль администратора"), _t("Комментарии в коде")] },
+    { q: _t("База отвечает медленно на поиск по email. Что поможет?"), o: [_t("Индекс на колонке email"), _t("Больше пробелов в SQL"), _t("Переименовать таблицу"), _t("Перезагрузить браузер")] },
+    { q: _t("Что сделать после того, как пожар потушен?"), o: [_t("Записать, что случилось и как не допустить снова"), _t("Сделать вид, что ничего не было"), _t("Удалить логи"), _t("Обвинить коллегу")] },
   ];
   function nightDuty() {
     const s = CV.state;
     if (!CV.useEnergy(5)) return;
     CV.mini.quiz({
-      title: 'Ночное дежурство', icon: 'bolt', cls: 'night-duty', wrap: 'full night', questions: CV.mini.pickQ(NIGHT, 4),
+      title: _t("Ночное дежурство"), icon: 'bolt', cls: 'night-duty', wrap: 'full night', questions: CV.mini.pickQ(NIGHT, 4),
       done(right, total) {
         if (right >= 3) {
           s.nightDay = s.day; s.nightDuty = (s.nightDuty || 0) + 1;
           const rew = CV.reward({ stars: 40 + right * 10, coins: 30, xp: { backend: 40 } });
-          ui.result({ win: true, title: 'Прод снова в строю!', stats: [[right + '/' + total, 'верно']], text: 'Ночные дежурства — часть работы бэкендера: логи, откат и спокойствие. Теперь можно спать.', reward: rew });
+          ui.result({ win: true, title: _t("Прод снова в строю!"), stats: [[right + '/' + total, _t("верно")]], text: _t("Ночные дежурства — часть работы бэкендера: логи, откат и спокойствие. Теперь можно спать."), reward: rew });
         } else {
           const rew = CV.reward({ stars: right * 5 });
-          ui.result({ win: false, title: 'Прод всё ещё лежит', stats: [[right + '/' + total, 'верно'], ['3', 'нужно']], text: 'Сначала логи, потом откат. Попробуй ещё раз, пока не наступила ночь.', reward: rew, retry: nightDuty });
+          ui.result({ win: false, title: _t("Прод всё ещё лежит"), stats: [[right + '/' + total, _t("верно")], ['3', _t("нужно")]], text: _t("Сначала логи, потом откат. Попробуй ещё раз, пока не наступила ночь."), reward: rew, retry: nightDuty });
         }
       },
     });
@@ -205,9 +205,9 @@
   function place() {
     const g = CV.game;
     if (g.area) return g.area.name;
-    if (g.cave) return 'Шахта';
-    if (g.home) return 'Дом';
-    return 'Долина';
+    if (g.cave) return _t("Шахта");
+    if (g.home) return _t("Дом");
+    return _t("Долина");
   }
   // фото-задания: особые кадры, за первый такой снимок — очки и отметка в альбоме
   function nearFriend() {
@@ -219,22 +219,22 @@
     return L.find(n => !n.inside && n.vis !== 0 && Math.hypot(n.x - P.x, n.y - P.y) < 40) || null;
   }
   const SHOTS = [
-    { id: 'friend', n: 'Селфи с жителем', t: () => !!nearFriend() },
-    { id: 'fest', n: 'Праздник в долине', t: g => !!CV.holiday() && !g.area && !g.home && !g.cave },
-    { id: 'rainbow', n: 'Радуга', t: g => rainbow() && !g.home && !g.cave },
-    { id: 'rain', n: 'Дождливый день', t: g => rain() && !g.home && !g.cave },
-    { id: 'night', n: 'Ночные фонари', t: g => CV.state.minutes >= 20 * 60 && !g.home && !g.cave },
-    { id: 'winter', n: 'Зимняя долина', t: g => CV.season().id === 'winter' && !g.area && !g.home && !g.cave },
-    { id: 'skate', n: 'На катке', t: g => g.onIce },
-    { id: 'island', n: 'Остров хакатона', t: g => !!g.area && g.area.id === 'island' },
-    { id: 'cave', n: 'В глубине шахты', t: g => !!g.cave },
-    { id: 'cozy', n: 'Уютный дом', t: g => g.home && CV.furniture && CV.furniture.ITEMS.filter(i => CV.furniture.has(i.id)).length >= 3 },
+    { id: 'friend', n: _t("Селфи с жителем"), t: () => !!nearFriend() },
+    { id: 'fest', n: _t("Праздник в долине"), t: g => !!CV.holiday() && !g.area && !g.home && !g.cave },
+    { id: 'rainbow', n: _t("Радуга"), t: g => rainbow() && !g.home && !g.cave },
+    { id: 'rain', n: _t("Дождливый день"), t: g => rain() && !g.home && !g.cave },
+    { id: 'night', n: _t("Ночные фонари"), t: g => CV.state.minutes >= 20 * 60 && !g.home && !g.cave },
+    { id: 'winter', n: _t("Зимняя долина"), t: g => CV.season().id === 'winter' && !g.area && !g.home && !g.cave },
+    { id: 'skate', n: _t("На катке"), t: g => g.onIce },
+    { id: 'island', n: _t("Остров хакатона"), t: g => !!g.area && g.area.id === 'island' },
+    { id: 'cave', n: _t("В глубине шахты"), t: g => !!g.cave },
+    { id: 'cozy', n: _t("Уютный дом"), t: g => g.home && CV.furniture && CV.furniture.ITEMS.filter(i => CV.furniture.has(i.id)).length >= 3 },
   ];
   function shotsDone() { const s = CV.state; s.shots = s.shots || {}; return s.shots; }
   function checkShots() {
     const g = CV.game, done = shotsDone(), got = [];
     for (const q of SHOTS) if (!done[q.id]) { try { if (q.t(g)) { done[q.id] = CV.state.day; got.push(q.n); } } catch (e) { /* пропустить */ } }
-    if (got.length) setTimeout(() => ui.toast('Фото-задание: ' + got.join(', ') + '! ' + CV.reward({ stars: 20 * got.length }), P.pink), 900);
+    if (got.length) setTimeout(() => ui.toast(_t("Фото-задание: {0}! {1}", got.join(', '), CV.reward({ stars: 20 * got.length })), P.pink), 900);
   }
   function photo() {
     const s = CV.state, src = document.getElementById('game');
@@ -248,37 +248,37 @@
     x.font = '12px "Press Start 2P", monospace'; x.textBaseline = 'middle';
     const hh = String(Math.floor(s.minutes / 60) % 24).padStart(2, '0') + ':' + String(Math.floor(s.minutes % 60)).padStart(2, '0');
     const hol = CV.holiday && CV.holiday(), fr = nearFriend();
-    const left = s.name + (fr ? ' и ' + fr.name.split(' ').pop() : '') + ' · ' + place() + (hol ? ' · ' + hol.name : '');
-    const right = 'День ' + s.day + ' · ' + CV.season().n + ' · ' + hh;
+    const left = s.name + (fr ? _t(" и {0}", fr.name.split(' ').pop()) : '') + ' · ' + place() + (hol ? ' · ' + hol.name : '');
+    const right = _t("День {0} · {1} · {2}", s.day, CV.season().n, hh);
     // длинная подпись — шрифт поменьше, чтобы левая часть не наезжала на дату
     for (const fs of [12, 10, 8, 7]) { x.font = fs + 'px "Press Start 2P", monospace'; if (x.measureText(left + right).width + 40 <= w) break; }
     x.fillText(left, 12, h + strip / 2 + 1);
     x.fillText(right, w - 12 - x.measureText(right).width, h + strip / 2 + 1);
     let url;
-    try { url = c.toDataURL('image/jpeg', 0.82); } catch (e) { ui.toast('Не получилось сделать снимок', '#c24470'); return; }
+    try { url = c.toDataURL('image/jpeg', 0.82); } catch (e) { ui.toast(_t("Не получилось сделать снимок"), '#c24470'); return; }
     const list = loadPhotos();
     list.unshift({ url, day: s.day, place: place() + (hol ? ' · ' + hol.name : ''), t: Date.now() });
     while (list.length > MAX_PHOTOS) list.pop();
     try { localStorage.setItem(PHOTOS, JSON.stringify(list)); }
-    catch (e) { list.pop(); try { localStorage.setItem(PHOTOS, JSON.stringify(list)); } catch (e2) { ui.toast('В альбоме нет места: удали старые снимки', '#c24470'); return; } }
+    catch (e) { list.pop(); try { localStorage.setItem(PHOTOS, JSON.stringify(list)); } catch (e2) { ui.toast(_t("В альбоме нет места: удали старые снимки"), '#c24470'); return; } }
     s.photos = (s.photos || 0) + 1;
     checkShots();
     CV.save();
     const f = document.createElement('div'); f.className = 'photo-flash'; document.body.appendChild(f);
     setTimeout(() => f.remove(), 450);
     CV.sfx('select');
-    ui.toast('Снимок в фотоальбоме (' + list.length + '/' + MAX_PHOTOS + '). Альбом: Esc → Фотоальбом', P.blue);
+    ui.toast(_t("Снимок в фотоальбоме ({0}/{1}). Альбом: Esc → Фотоальбом", list.length, MAX_PHOTOS), P.blue);
   }
   function album() {
     const list = loadPhotos();
-    const m = ui.open('album', `<h3 class="px">${CV.iconHTML('camera', 'sm')} Фотоальбом · ${list.length}/${MAX_PHOTOS}</h3>
-      ${list.length ? '<div class="al-grid">' + list.map((p, i) => `<button class="al-ph" data-i="${i}"><img src="${p.url}" alt=""><span>День ${p.day} · ${esc(p.place)}</span></button>`).join('') + '</div>'
-        : '<p class="hint">Пока пусто. Нажми P в игре (или «Снимок» ниже), чтобы сфотографировать долину.</p>'}
-      <details class="al-tasks"><summary class="px">Фото-задания · ${SHOTS.filter(q => shotsDone()[q.id]).length}/${SHOTS.length}</summary>
+    const m = ui.open('album', `<h3 class="px">${_t("{0} Фотоальбом · {1}/{2}", CV.iconHTML('camera', 'sm'), list.length, MAX_PHOTOS)}</h3>
+      ${list.length ? '<div class="al-grid">' + list.map((p, i) => `<button class="al-ph" data-i="${i}"><img src="${p.url}" alt=""><span>${_t("День {0} · {1}", p.day, esc(p.place))}</span></button>`).join('') + '</div>'
+        : `<p class="hint">${_t("Пока пусто. Нажми P в игре (или «Снимок» ниже), чтобы сфотографировать долину.")}</p>`}
+      <details class="al-tasks"><summary class="px">${_t("Фото-задания · {0}/{1}", SHOTS.filter(q => shotsDone()[q.id]).length, SHOTS.length)}</summary>
         <ul>${SHOTS.map(q => `<li class="${shotsDone()[q.id] ? 'ok' : ''}">${shotsDone()[q.id] ? '✓' : '☐'} ${esc(q.n)}</li>`).join('')}</ul>
-        <p class="hint">Сделай особый кадр — получишь +20 очков за каждый.</p></details>
-      <div class="al-view hidden"><img alt=""><div class="row2"><a class="btn px" data-dl download="capedu-valley.jpg">Скачать</a><button class="btn ghost px" data-del>Удалить</button><button class="btn px" data-back>Назад</button></div></div>
-      <div class="row2"><button class="btn orange px" data-shot>Снимок</button><button class="btn green px" data-x>Закрыть</button></div>`);
+        <p class="hint">${_t("Сделай особый кадр — получишь +20 очков за каждый.")}</p></details>
+      <div class="al-view hidden"><img alt=""><div class="row2"><a class="btn px" data-dl download="capedu-valley.jpg">${_t("Скачать")}</a><button class="btn ghost px" data-del>${_t("Удалить")}</button><button class="btn px" data-back>${_t("Назад")}</button></div></div>
+      <div class="row2"><button class="btn orange px" data-shot>${_t("Снимок")}</button><button class="btn green px" data-x>${_t("Закрыть")}</button></div>`);
     const view = $('.al-view', m.el), grid = $('.al-grid', m.el);
     let cur = -1;
     m.el.querySelectorAll('.al-ph').forEach(b => b.onclick = () => {
@@ -296,15 +296,15 @@
      Гости недели: каждую неделю у фонтана в городе стоит приглашённый гость.
      ===================================================================== */
   const GUESTS = [
-    { id: 'guest1', name: 'Гость Арман', role: 'Senior-разработчик из Алматы', bg: '#d6efc0',
-      text: 'Привет! Я пишу бэкенд уже десять лет. Главный совет: читай чужой код. На ревью и в open source я научился большему, чем на курсах. Вот вопрос от меня, если хочешь:',
-      q: { q: 'Что важнее всего в названии переменной?', o: ['Чтобы было понятно, что в ней лежит', 'Чтобы было коротко: a, b, c', 'Чтобы было на латыни', 'Чтобы было смешно'] } },
-    { id: 'guest2', name: 'Гостья Жанель', role: 'Продуктовый дизайнер', bg: '#ffd8c8',
-      text: 'Здравствуй! Я делаю интерфейсы для банков. Совет: прежде чем рисовать экран, поговори с тем, кто будет им пользоваться. Проверим твою интуицию?',
-      q: { q: 'Пользователи не находят кнопку «Оплатить». Что сделать первым?', o: ['Посмотреть, как люди пользуются экраном, и сделать кнопку заметнее', 'Добавить ещё десять кнопок', 'Спрятать кнопку в меню', 'Ничего, сами разберутся'] } },
-    { id: 'guest3', name: 'Гость Ерболат', role: 'Основатель стартапа', bg: '#d6dcf5',
-      text: 'Салем! Свой первый продукт я собрал на хакатоне за выходные. Совет: делай маленькую версию и показывай людям как можно раньше. Ответишь на вопрос?',
-      q: { q: 'Что такое MVP?', o: ['Минимальная версия продукта, чтобы проверить идею', 'Самый ценный игрок', 'Полностью готовый продукт', 'Язык программирования'] } },
+    { id: 'guest1', name: _t("Гость Арман"), role: _t("Senior-разработчик из Алматы"), bg: '#d6efc0',
+      text: _t("Привет! Я пишу бэкенд уже десять лет. Главный совет: читай чужой код. На ревью и в open source я научился большему, чем на курсах. Вот вопрос от меня, если хочешь:"),
+      q: { q: _t("Что важнее всего в названии переменной?"), o: [_t("Чтобы было понятно, что в ней лежит"), _t("Чтобы было коротко: a, b, c"), _t("Чтобы было на латыни"), _t("Чтобы было смешно")] } },
+    { id: 'guest2', name: _t("Гостья Жанель"), role: _t("Продуктовый дизайнер"), bg: '#ffd8c8',
+      text: _t("Здравствуй! Я делаю интерфейсы для банков. Совет: прежде чем рисовать экран, поговори с тем, кто будет им пользоваться. Проверим твою интуицию?"),
+      q: { q: _t("Пользователи не находят кнопку «Оплатить». Что сделать первым?"), o: [_t("Посмотреть, как люди пользуются экраном, и сделать кнопку заметнее"), _t("Добавить ещё десять кнопок"), _t("Спрятать кнопку в меню"), _t("Ничего, сами разберутся")] } },
+    { id: 'guest3', name: _t("Гость Ерболат"), role: _t("Основатель стартапа"), bg: '#d6dcf5',
+      text: _t("Салем! Свой первый продукт я собрал на хакатоне за выходные. Совет: делай маленькую версию и показывай людям как можно раньше. Ответишь на вопрос?"),
+      q: { q: _t("Что такое MVP?"), o: [_t("Минимальная версия продукта, чтобы проверить идею"), _t("Самый ценный игрок"), _t("Полностью готовый продукт"), _t("Язык программирования")] } },
   ];
   function guest() {
     const n = parseInt(String(CV.weekId()).split('W')[1], 10) || 0;
@@ -315,63 +315,63 @@
     const s = CV.state; s.guests = s.guests || {};
     const met = s.guests[g.id];
     ui.dialog({ who: g.id, name: g.name, tag: null, bg: g.bg,
-      text: met ? 'Рад снова видеть! Я в городе до конца недели. В понедельник у фонтана будет другой гость.' : g.role + '. ' + g.text,
-      options: met ? [{ t: 'Спасибо за совет!' }] : [{ t: 'Ответить на вопрос', fn: () => CV.mini.quiz({
-        title: 'Вопрос гостя', icon: 'chat', questions: CV.mini.pickQ([g.q], 1),
+      text: met ? _t("Рад снова видеть! Я в городе до конца недели. В понедельник у фонтана будет другой гость.") : g.role + '. ' + g.text,
+      options: met ? [{ t: _t("Спасибо за совет!") }] : [{ t: _t("Ответить на вопрос"), fn: () => CV.mini.quiz({
+        title: _t("Вопрос гостя"), icon: 'chat', questions: CV.mini.pickQ([g.q], 1),
         done(right) {
           s.guests[g.id] = s.day;
           const rew = CV.reward(right ? { stars: 40, coins: 25, xp: { fullstack: 20 } } : { stars: 10 });
-          ui.result({ win: !!right, title: right ? 'Гость доволен!' : 'Почти!', text: right ? g.name + ' пожал тебе руку и оставил визитку.' : 'Гость объяснил ответ и всё равно рад знакомству.', reward: rew });
-        } }) }, { t: 'Просто послушаю' }] });
+          ui.result({ win: !!right, title: right ? _t("Гость доволен!") : _t("Почти!"), text: right ? _t("{0} пожал тебе руку и оставил визитку.", g.name) : _t("Гость объяснил ответ и всё равно рад знакомству."), reward: rew });
+        } }) }, { t: _t("Просто послушаю") }] });
   }
 
   /* =====================================================================
      Доска объявлений: новости, вакансии и события — открываются по прогрессу.
      ===================================================================== */
   const JOBS = [
-    { id: 'jfront', n: 'Стажёр Frontend', co: 'Студия «Пиксель»', need: s => CV.level(s.xp.frontend) >= 3, req: 'Frontend 3 ур.', rew: { stars: 60, coins: 40 } },
-    { id: 'jback', n: 'Junior Backend', co: 'Финтех-стартап «Тенге»', need: s => CV.level(s.xp.backend) >= 3, req: 'Backend 3 ур.', rew: { stars: 60, coins: 40 } },
-    { id: 'jdevops', n: 'DevOps-стажёр', co: 'Облако «Тянь-Шань»', need: s => !!(s.prog && s.prog.docker) && (s.git || 0) >= 3, req: 'Docker-склад и 3 урока Git', rew: { stars: 80, coins: 50 } },
-    { id: 'jfull', n: 'Fullstack-разработчик', co: 'CapEdu Labs', need: s => s.demoDone, req: 'Demo Day', rew: { stars: 120, coins: 80 } },
+    { id: 'jfront', n: _t("Стажёр Frontend"), co: _t("Студия «Пиксель»"), need: s => CV.level(s.xp.frontend) >= 3, req: _t("Frontend 3 ур."), rew: { stars: 60, coins: 40 } },
+    { id: 'jback', n: 'Junior Backend', co: _t("Финтех-стартап «Тенге»"), need: s => CV.level(s.xp.backend) >= 3, req: _t("Backend 3 ур."), rew: { stars: 60, coins: 40 } },
+    { id: 'jdevops', n: _t("DevOps-стажёр"), co: _t("Облако «Тянь-Шань»"), need: s => !!(s.prog && s.prog.docker) && (s.git || 0) >= 3, req: _t("Docker-склад и 3 урока Git"), rew: { stars: 80, coins: 50 } },
+    { id: 'jfull', n: _t("Fullstack-разработчик"), co: 'CapEdu Labs', need: s => s.demoDone, req: 'Demo Day', rew: { stars: 120, coins: 80 } },
   ];
   function news() {
     const s = CV.state, out = [];
     const se = CV.season();
-    out.push(`<b>${se.n}.</b> ` + se.msg + '. До смены сезона: ' + CV.seasonLeft() + ' дн.');
+    out.push(_t("<b>{0}.</b> {1}. До смены сезона: {2} дн.", se.n, se.msg, CV.seasonLeft()));
     const hol = CV.holiday && CV.holiday(), nx = CV.holiday && !hol && CV.holiday(s.day + 1);
-    if (hol) out.push('<b>Праздник!</b> ' + hol.news);
-    else if (nx) out.push('<b>Завтра праздник:</b> ' + nx.name + '. Приходи на площадь к фонтану!');
+    if (hol) out.push(_t("<b>Праздник!</b> {0}", hol.news));
+    else if (nx) out.push(_t("<b>Завтра праздник:</b> {0}. Приходи на площадь к фонтану!", nx.name));
     const w = weatherNow();
-    if (w === 'rain') out.push('<b>Прогноз:</b> ' + forecast() + '. В дождь грядки поливаются сами, а в Код-саде можно не тратить воду.');
-    if (w === 'storm') out.push('<b>Прогноз:</b> ' + forecast() + '. Будет греметь и сверкать, жители после смены посидят по домам. Грядки польёт сам.');
-    if (w === 'rainbow') out.push('<b>Погода:</b> радуга над долиной — так долина радуется твоим успехам.');
-    out.push('<b>Город:</b> по северной дороге — ревью-офис, кафе «console.log», Docker-склад и ярмарка кристаллов.');
+    if (w === 'rain') out.push(_t("<b>Прогноз:</b> {0}. В дождь грядки поливаются сами, а в Код-саде можно не тратить воду.", forecast()));
+    if (w === 'storm') out.push(_t("<b>Прогноз:</b> {0}. Будет греметь и сверкать, жители после смены посидят по домам. Грядки польёт сам.", forecast()));
+    if (w === 'rainbow') out.push(_t("<b>Погода:</b> радуга над долиной — так долина радуется твоим успехам."));
+    out.push(_t("<b>Город:</b> по северной дороге — ревью-офис, кафе «console.log», Docker-склад и ярмарка кристаллов."));
     const g = guest();
-    out.push(`<b>Гость недели:</b> ${esc(g.name)} ждёт у фонтана в городе.`);
-    out.push(s.git ? '<b>Хакатон недели</b> идёт на острове. Твой рекорд: ' + ((s.hack && s.hack.week === CV.weekId() && s.hack.best) || 0) + '.' : '<b>Git-причал:</b> капитан Тимур на восточном берегу учит Git и катает на остров хакатона.');
-    if (s.projects.backend > 0) out.push('<b>Серверная:</b> после 20:00 иногда падает прод. Нужен ночной дежурный!');
-    else out.push('<b>Шахта:</b> почини сервер — и тебе начнут доверять ночные дежурства.');
+    out.push(_t("<b>Гость недели:</b> {0} ждёт у фонтана в городе.", esc(g.name)));
+    out.push(s.git ? _t("<b>Хакатон недели</b> идёт на острове. Твой рекорд: {0}.", ((s.hack && s.hack.week === CV.weekId() && s.hack.best) || 0)) : _t("<b>Git-причал:</b> капитан Тимур на восточном берегу учит Git и катает на остров хакатона."));
+    if (s.projects.backend > 0) out.push(_t("<b>Серверная:</b> после 20:00 иногда падает прод. Нужен ночной дежурный!"));
+    else out.push(_t("<b>Шахта:</b> почини сервер — и тебе начнут доверять ночные дежурства."));
     return out.map(t => `<li>${t}</li>`).join('');
   }
   function board() {
     const s = CV.state; s.jobs = s.jobs || {};
-    const m = ui.open('board', `<h3 class="px">Доска объявлений</h3>
+    const m = ui.open('board', `<h3 class="px">${_t("Доска объявлений")}</h3>
       <div class="notes">
-        <div class="note-card"><b class="px">Новости долины</b><ul class="bd-news">${news()}</ul></div>
-        <div class="note-card"><b class="px">Вакансии</b><div class="bd-jobs">${JOBS.map(j => {
+        <div class="note-card"><b class="px">${_t("Новости долины")}</b><ul class="bd-news">${news()}</ul></div>
+        <div class="note-card"><b class="px">${_t("Вакансии")}</b><div class="bd-jobs">${JOBS.map(j => {
           const ok = j.need(s), got = s.jobs[j.id];
-          return `<div class="bd-job ${ok ? 'ok' : ''}"><div><b>${esc(j.n)}</b><small>${esc(j.co)} · нужно: ${esc(j.req)}</small></div>${got ? '<span class="tag" style="background:#6aa83a">Оффер!</span>' : ok ? `<button class="btn orange" data-j="${j.id}">Откликнуться</button>` : '<span class="tag" style="background:#9a8a78">рано</span>'}</div>`;
+          return `<div class="bd-job ${ok ? 'ok' : ''}"><div>${_t("<b>{0}</b><small>{1} · нужно: {2}</small>", esc(j.n), esc(j.co), esc(j.req))}</div>${got ? `<span class="tag" style="background:#6aa83a">${_t("Оффер!")}</span>` : ok ? `<button class="btn orange" data-j="${j.id}">${_t("Откликнуться")}</button>` : `<span class="tag" style="background:#9a8a78">${_t("рано")}</span>`}</div>`;
         }).join('')}</div></div>
-        <div class="note-card"><b class="px">Управление</b><p>WASD / стрелки — ходить<br>E / Пробел — действие<br>1–8 — предмет, I — рюкзак<br>M — карта, B — значки<br>P — фото, Esc — меню</p><p class="hint">Задачи тратят энергию. Энергия восстанавливается во сне.</p></div>
+        <div class="note-card"><b class="px">${_t("Управление")}</b><p>${_t("WASD / стрелки — ходить<br>E / Пробел — действие<br>1–8 — предмет, I — рюкзак<br>M — карта, B — значки<br>P — фото, Esc — меню")}</p><p class="hint">${_t("Задачи тратят энергию. Энергия восстанавливается во сне.")}</p></div>
       </div>
-      <button class="btn green px" data-x>Понятно</button>`);
+      <button class="btn green px" data-x>${_t("Понятно")}</button>`);
     m.el.querySelectorAll('[data-j]').forEach(b => b.onclick = () => {
       const j = JOBS.find(x => x.id === b.dataset.j);
       s.jobs[j.id] = s.day;
       const rew = CV.reward(j.rew);
       CV.sfx('win'); CV.game.cheer();
       ui.close(m);
-      ui.result({ win: true, title: 'Оффер от «' + j.co + '»!', text: 'Тебя пригласили на позицию «' + j.n + '». Портфолио из долины сработало.', reward: rew });
+      ui.result({ win: true, title: _t("Оффер от «{0}»!", j.co), text: _t("Тебя пригласили на позицию «{0}». Портфолио из долины сработало.", j.n), reward: rew });
     });
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }

@@ -229,17 +229,17 @@
   function exchange() {
     const s = CV.state, ui = CV.ui, ms = CV.mineState();
     const m = ui.open('exch', `<div class="exch-head"><div class="portrait" style="background:#f3dcb4"><img src="${CV.portraitURL('trader')}" alt=""></div>
-      <div><h3 class="px">Обменник</h3><p class="exch-say"></p></div></div><div class="exch-body"></div>`);
+      <div><h3 class="px">${_t("Обменник")}</h3><p class="exch-say"></p></div></div><div class="exch-body"></div>`);
     const say = m.el.querySelector('.exch-say'), body = m.el.querySelector('.exch-body');
     const hot = CV.hotOre();
-    say.textContent = 'Торговец Бахыт: «Несёшь руду? Плачу честно. Сегодня особый спрос на ' + { coal: 'уголь', copper: 'медь', iron: 'железо', silver: 'серебро', gold: 'золото' }[hot] + ' — даю в полтора раза больше!»';
+    say.textContent = _t("Торговец Бахыт: «Несёшь руду? Плачу честно. Сегодня особый спрос на {0} — даю в полтора раза больше!»", { coal: _t("уголь"), copper: _t("медь"), iron: _t("железо"), silver: _t("серебро"), gold: _t("золото") }[hot]);
     const coin = CV.iconHTML('coin', 'xs');
     function sell(ids) {
       let got = 0, n = 0;
       for (const id of ids) { const c = CV.count(id); if (!c) continue; CV.takeItem(id, c); got += c * CV.orePrice(id); n += c; }
       if (!n) return;
       s.coins += got; ms.sold += n; ms.earned += got;
-      CV.sfx('coin'); ui.toast('Продано: ' + n + ' шт. · +' + got + ' монет', P.yellowD);
+      CV.sfx('coin'); ui.toast(_t("Продано: {0} шт. · +{1} монет", n, got), P.yellowD);
       CV.hud.update(); CV.save(); render();
     }
     function render() {
@@ -253,19 +253,19 @@
           return `<span class="${ok ? 'ok' : 'no'}">${CV.iconHTML(id === 'coins' ? 'coin' : id, 'xs')} ${id === 'coins' ? n : CV.count(id) + '/' + n}</span>`;
         }).join('');
         const can = Object.entries(next.cost).every(([id, n]) => (id === 'coins' ? s.coins >= n : CV.count(id) >= n));
-        pick += `<p>Следующая: <b>${CV.esc(next.n)}</b>. ${CV.esc(next.d)}</p><div class="exch-cost">${parts}</div>
-          <button class="btn orange px wide" data-up ${can ? '' : 'disabled'}>Улучшить кирку</button>`;
-      } else pick += '<p>У тебя лучшая кирка в долине!</p>';
+        pick += `<p>${_t("Следующая: <b>{0}</b>. {1}", CV.esc(next.n), CV.esc(next.d))}</p><div class="exch-cost">${parts}</div>
+          <button class="btn orange px wide" data-up ${can ? '' : 'disabled'}>${_t("Улучшить кирку")}</button>`;
+      } else pick += `<p>${_t("У тебя лучшая кирка в долине!")}</p>`;
       pick += '</div>';
       body.innerHTML = `<div class="exch-list">${ORDER.map(id => {
         const c = CV.count(id);
         return `<div class="exch-row ${c ? '' : 'empty'}"><span class="i">${CV.iconHTML(id, 'sm')}</span>
-          <span class="nm">${CV.esc(CV.ITEMS[id].name)}${id === hot ? ' <span class="tag px hot">спрос ×1.5</span>' : ''}<small>у тебя: ${c}</small></span>
+          <span class="nm">${_t("{0}{1}<small>у тебя: {2}</small>", CV.esc(CV.ITEMS[id].name), id === hot ? ` <span class="tag px hot">${_t("спрос ×1.5")}</span>` : '', c)}</span>
           <span class="pr px">${CV.orePrice(id)} ${coin}</span>
-          <button class="btn px sm" data-sell="${id}" ${c ? '' : 'disabled'}>Продать</button></div>`;
+          <button class="btn px sm" data-sell="${id}" ${c ? '' : 'disabled'}>${_t("Продать")}</button></div>`;
       }).join('')}</div>
-        <div class="exch-side"><button class="btn green px wide" data-all ${total ? '' : 'disabled'}>Продать всё · ${total} ${coin}</button>
-        ${pick}<button class="btn ghost px wide" data-x>Закрыть · Esc</button></div>`;
+        <div class="exch-side"><button class="btn green px wide" data-all ${total ? '' : 'disabled'}>${_t("Продать всё · {0} {1}", total, coin)}</button>
+        ${pick}<button class="btn ghost px wide" data-x>${_t("Закрыть · Esc")}</button></div>`;
       body.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => sell([b.dataset.sell]));
       body.querySelector('[data-all]').onclick = () => sell(ORDER);
       body.querySelector('[data-x]').onclick = () => ui.close(m);
@@ -274,8 +274,8 @@
         for (const [id, n] of Object.entries(next.cost)) { if (id === 'coins') s.coins -= n; else CV.takeItem(id, n); }
         ms.pick = lv + 1;
         CV.sfx('win');
-        ui.toast(next.n + '! ' + (ms.pick < 3 ? 'Открыт ярус ' + (ms.pick + 1) + ' шахты' : 'Руда колется в один-два удара'), P.yellowD);
-        say.textContent = 'Торговец Бахыт: «Отличная кирка! С ней и камень мягче кажется.»';
+        ui.toast(next.n + '! ' + (ms.pick < 3 ? _t("Открыт ярус {0} шахты", (ms.pick + 1)) : _t("Руда колется в один-два удара")), P.yellowD);
+        say.textContent = _t("Торговец Бахыт: «Отличная кирка! С ней и камень мягче кажется.»");
         CV.hud.update(); CV.save(); render();
       };
     }

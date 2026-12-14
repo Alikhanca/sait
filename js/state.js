@@ -4,46 +4,46 @@
   const SAVE = 'capedu-valley-save-v1', LEAD = 'capedu-valley-leaders-v1', SET = 'capedu-valley-settings-v1';
 
   CV.DIRS = {
-    cs50: { name: 'CS50', color: '#8b66d4', icon: 'book', desc: 'Ты мыслишь алгоритмами — начни с основ computer science' },
-    frontend: { name: 'Frontend', color: '#ef8a3a', icon: 'seed', desc: 'Тебе важно, как всё выглядит и ощущается — делай интерфейсы, которыми приятно пользоваться' },
-    backend: { name: 'Backend', color: '#2fa89a', icon: 'pickaxe', desc: 'Ты любишь, когда система работает надёжно — строй серверы, API и базы данных' },
-    mobile: { name: 'Mobile', color: '#e8628f', icon: 'phone', desc: 'Ты думаешь о людях с телефоном в руке — создавай мобильные приложения' },
-    fullstack: { name: 'Fullstack', color: '#f2b632', icon: 'rocket', desc: 'Тебе интересно всё сразу — собирай продукт целиком, от сервера до экрана' },
+    cs50: { name: 'CS50', color: '#8b66d4', icon: 'book', desc: _t("Ты мыслишь алгоритмами — начни с основ computer science") },
+    frontend: { name: 'Frontend', color: '#ef8a3a', icon: 'seed', desc: _t("Тебе важно, как всё выглядит и ощущается — делай интерфейсы, которыми приятно пользоваться") },
+    backend: { name: 'Backend', color: '#2fa89a', icon: 'pickaxe', desc: _t("Ты любишь, когда система работает надёжно — строй серверы, API и базы данных") },
+    mobile: { name: 'Mobile', color: '#e8628f', icon: 'phone', desc: _t("Ты думаешь о людях с телефоном в руке — создавай мобильные приложения") },
+    fullstack: { name: 'Fullstack', color: '#f2b632', icon: 'rocket', desc: _t("Тебе интересно всё сразу — собирай продукт целиком, от сервера до экрана") },
     // бонусные зоны: опыт идёт в CS50 (отладка) и Backend (SQL), но у ментора своя метка
     qa: { name: 'QA', color: '#6aa83a', icon: 'bug', desc: '' },
     data: { name: 'SQL', color: '#4a7fd0', icon: 'chart', desc: '' },
     // зоны второго этапа: тоже только метки менторов и сообщения о проектах
-    review: { name: 'Ревью', color: '#9b5de5', icon: 'book', desc: '' },
+    review: { name: _t("Ревью"), color: '#9b5de5', icon: 'book', desc: '' },
     docker: { name: 'DevOps', color: '#2496ed', icon: 'chest', desc: '' },
     git: { name: 'Git', color: '#f05033', icon: 'branch', desc: '' },
-    hack: { name: 'Хакатон', color: '#e0457b', icon: 'rocket', desc: '' },
+    hack: { name: _t("Хакатон"), color: '#e0457b', icon: 'rocket', desc: '' },
   };
 
   CV.ITEMS = {
-    seed: { name: 'Семя идеи', desc: 'Посади на грядку в саду и полей, решив задачу. Вырастет компонент.' },
-    can: { name: 'Лейка', desc: 'Полей посаженную идею. Чтобы она выросла, ответь на вопрос по фронтенду.', icon: 'drop' },
+    seed: { name: _t("Семя идеи"), desc: _t("Посади на грядку в саду и полей, решив задачу. Вырастет компонент.") },
+    can: { name: _t("Лейка"), desc: _t("Полей посаженную идею. Чтобы она выросла, ответь на вопрос по фронтенду."), icon: 'drop' },
     pickaxe: {
       get name() { return CV.PICKS[CV.pickLevel()].n; },
-      get desc() { const p = CV.PICKS[CV.pickLevel()]; return 'Разбивает камни на тропинках и добывает руду в шахте. ' + p.d; },
+      get desc() { const p = CV.PICKS[CV.pickLevel()]; return _t("Разбивает камни на тропинках и добывает руду в шахте. {0}", p.d); },
     },
-    book: { name: 'Конспект CS50', desc: 'Пузырьковая сортировка: сравнивай соседей и меняй местами, если левый больше. Повторяй, пока есть обмены.' },
-    sunflower: { name: 'Компонент', desc: 'Выросший подсолнух-компонент. Три таких — готовый фронтенд-проект.' },
-    phone: { name: 'Прототип', desc: 'Собранное в мастерской мобильное приложение. Покажи его на Demo Day!' },
-    chest: { name: 'Сервер', desc: 'Починенный сервер из шахты. Отвечает 200 OK.' },
-    gem: { name: 'Кристалл', desc: 'Редкая находка из камня и из шахты. В обменнике у шахты дают 30 монет, в сундуке сада — 25.' },
-    coal: { name: 'Уголь', desc: 'Самая частая находка на первом ярусе шахты. Обменник даёт 3 монеты.' },
-    copper: { name: 'Медная руда', desc: 'Рыжие прожилки в камне. Обменник даёт 6 монет. Нужна для железной кирки.' },
-    iron: { name: 'Железная руда', desc: 'Крепкая руда. Обменник даёт 10 монет. Нужна для золотой кирки.' },
-    silver: { name: 'Серебро', desc: 'Встречается со второго яруса. Обменник даёт 18 монет.' },
-    gold: { name: 'Золото', desc: 'Блестит даже в темноте. Обменник даёт 30 монет. Нужно для алмазной кирки.' },
-    diamond: { name: 'Алмаз', desc: 'Редкость с самого дна шахты. Обменник даёт 75 монет.' },
-    baursak: { name: 'Баурсак', desc: 'Горячий и пышный, из пекарни Жанар. Выбери и нажми E (или ещё раз на ячейку): +20 энергии.' },
-    coffee: { name: 'Кофе', icon: 'cup', desc: 'Капучино из кафе «console.log» в городе. Выбери и нажми E: +30 энергии.' },
-    rareseed: { name: 'Кристальное семя', desc: 'Куплено на ярмарке у Сауле. Выбери его и посади на грядку: вырастет кристальный цветок.' },
-    crystal: { name: 'Кристальный цветок', desc: 'Редкий цветок из кристального семени. Сауле на ярмарке купит его за 120 монет.' },
-    apple: { name: 'Яблоко', desc: 'Сочное алматинское яблоко с городского рынка. Выбери и нажми E: +15 энергии.' },
-    samsa: { name: 'Самса', desc: 'Горячая самса из тандыра на городском рынке. Выбери и нажми E: +35 энергии.' },
-    nan: { name: 'Лепёшка', desc: 'Лепёшка из тандыра — сытно, удобно взять в шахту. Выбери и нажми E (или ещё раз на ячейку): +45 энергии.' },
+    book: { name: _t("Конспект CS50"), desc: _t("Пузырьковая сортировка: сравнивай соседей и меняй местами, если левый больше. Повторяй, пока есть обмены.") },
+    sunflower: { name: _t("Компонент"), desc: _t("Выросший подсолнух-компонент. Три таких — готовый фронтенд-проект.") },
+    phone: { name: _t("Прототип"), desc: _t("Собранное в мастерской мобильное приложение. Покажи его на Demo Day!") },
+    chest: { name: _t("Сервер"), desc: _t("Починенный сервер из шахты. Отвечает 200 OK.") },
+    gem: { name: _t("Кристалл"), desc: _t("Редкая находка из камня и из шахты. В обменнике у шахты дают 30 монет, в сундуке сада — 25.") },
+    coal: { name: _t("Уголь"), desc: _t("Самая частая находка на первом ярусе шахты. Обменник даёт 3 монеты.") },
+    copper: { name: _t("Медная руда"), desc: _t("Рыжие прожилки в камне. Обменник даёт 6 монет. Нужна для железной кирки.") },
+    iron: { name: _t("Железная руда"), desc: _t("Крепкая руда. Обменник даёт 10 монет. Нужна для золотой кирки.") },
+    silver: { name: _t("Серебро"), desc: _t("Встречается со второго яруса. Обменник даёт 18 монет.") },
+    gold: { name: _t("Золото"), desc: _t("Блестит даже в темноте. Обменник даёт 30 монет. Нужно для алмазной кирки.") },
+    diamond: { name: _t("Алмаз"), desc: _t("Редкость с самого дна шахты. Обменник даёт 75 монет.") },
+    baursak: { name: _t("Баурсак"), desc: _t("Горячий и пышный, из пекарни Жанар. Выбери и нажми E (или ещё раз на ячейку): +20 энергии.") },
+    coffee: { name: _t("Кофе"), icon: 'cup', desc: _t("Капучино из кафе «console.log» в городе. Выбери и нажми E: +30 энергии.") },
+    rareseed: { name: _t("Кристальное семя"), desc: _t("Куплено на ярмарке у Сауле. Выбери его и посади на грядку: вырастет кристальный цветок.") },
+    crystal: { name: _t("Кристальный цветок"), desc: _t("Редкий цветок из кристального семени. Сауле на ярмарке купит его за 120 монет.") },
+    apple: { name: _t("Яблоко"), desc: _t("Сочное алматинское яблоко с городского рынка. Выбери и нажми E: +15 энергии.") },
+    samsa: { name: _t("Самса"), desc: _t("Горячая самса из тандыра на городском рынке. Выбери и нажми E: +35 энергии.") },
+    nan: { name: _t("Лепёшка"), desc: _t("Лепёшка из тандыра — сытно, удобно взять в шахту. Выбери и нажми E (или ещё раз на ячейку): +45 энергии.") },
   };
   /* ---------- еда из пекарни ---------- */
   // хитбокс персонажа у ног: два персонажа не могут стоять ближе
@@ -55,12 +55,12 @@
   CV.eat = function (id) {
     const s = CV.state;
     if (CV.game && CV.game.busy()) return false;
-    if (s.energy >= 100) { CV.ui.toast('Ты и так полон сил — оставь на потом', '#b5653a'); return false; }
+    if (s.energy >= 100) { CV.ui.toast(_t("Ты и так полон сил — оставь на потом"), '#b5653a'); return false; }
     if (!CV.takeItem(id)) return false;
     s.energy = Math.min(100, s.energy + CV.FOOD[id]);
     s.ate = (s.ate || 0) + 1;
     CV.save(); CV.hud.update();
-    const done = () => { CV.sfx('ok'); CV.ui.toast('Ням! ' + CV.ITEMS[id].name + ': +' + CV.FOOD[id] + ' энергии', '#b5653a'); CV.game && CV.game.float('bolt', '+' + CV.FOOD[id], CV.P.yellowL); };
+    const done = () => { CV.sfx('ok'); CV.ui.toast(_t("Ням! {0}: +{1} энергии", CV.ITEMS[id].name, CV.FOOD[id]), '#b5653a'); CV.game && CV.game.float('bolt', '+' + CV.FOOD[id], CV.P.yellowL); };
     if (CV.game && CV.game.animate) CV.game.animate('eat', { item: id, end: done }); else done();
     return true;
   };
@@ -77,15 +77,15 @@
   // шансы руды на каждом ярусе (в процентах)
   CV.FLOORS = [
     null,
-    { n: 'Ярус 1 · Угольный', need: 0, mix: { coal: 46, copper: 34, iron: 15, gem: 5 } },
-    { n: 'Ярус 2 · Серебряный', need: 1, mix: { copper: 22, iron: 33, silver: 27, gold: 12, gem: 6 } },
-    { n: 'Ярус 3 · Алмазный', need: 2, mix: { iron: 18, silver: 28, gold: 30, gem: 14, diamond: 10 } },
+    { n: _t("Ярус 1 · Угольный"), need: 0, mix: { coal: 46, copper: 34, iron: 15, gem: 5 } },
+    { n: _t("Ярус 2 · Серебряный"), need: 1, mix: { copper: 22, iron: 33, silver: 27, gold: 12, gem: 6 } },
+    { n: _t("Ярус 3 · Алмазный"), need: 2, mix: { iron: 18, silver: 28, gold: 30, gem: 14, diamond: 10 } },
   ];
   CV.PICKS = [
-    { n: 'Кирка', d: 'Простая: открывает первый ярус шахты.' },
-    { n: 'Железная кирка', d: 'Бьёт сильнее и открывает второй ярус шахты.', cost: { coins: 100, copper: 5 } },
-    { n: 'Золотая кирка', d: 'Ещё сильнее и открывает третий ярус шахты.', cost: { coins: 250, iron: 6, silver: 3 } },
-    { n: 'Алмазная кирка', d: 'Раскалывает любую руду с одного-двух ударов и тратит меньше энергии.', cost: { coins: 500, gold: 5, diamond: 1 } },
+    { n: _t("Кирка"), d: _t("Простая: открывает первый ярус шахты.") },
+    { n: _t("Железная кирка"), d: _t("Бьёт сильнее и открывает второй ярус шахты."), cost: { coins: 100, copper: 5 } },
+    { n: _t("Золотая кирка"), d: _t("Ещё сильнее и открывает третий ярус шахты."), cost: { coins: 250, iron: 6, silver: 3 } },
+    { n: _t("Алмазная кирка"), d: _t("Раскалывает любую руду с одного-двух ударов и тратит меньше энергии."), cost: { coins: 500, gold: 5, diamond: 1 } },
   ];
   CV.mineState = function () {
     const s = CV.state;
@@ -107,7 +107,7 @@
 
   CV.newState = function (name) {
     return {
-      v: 1, name: name || 'Ты',
+      v: 1, name: name || _t("Ты"),
       day: 1, minutes: 8 * 60, energy: 100, coins: 30, stars: 0,
       inv: [{ id: 'seed', n: 5 }, { id: 'can', n: 1 }, { id: 'pickaxe', n: 1 }, null, null, null, null, null,
         null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
@@ -170,13 +170,13 @@
   CV.reward = function (o) {
     const s = CV.state;
     const parts = [];
-    if (o.stars) { s.stars += o.stars; parts.push('+' + o.stars + ' очков'); }
-    if (o.coins) { s.coins += o.coins; parts.push('+' + o.coins + ' монет'); CV.game && CV.game.float('coin', '+' + o.coins); }
+    if (o.stars) { s.stars += o.stars; parts.push(_t("+{0} очков", o.stars)); }
+    if (o.coins) { s.coins += o.coins; parts.push(_t("+{0} монет", o.coins)); CV.game && CV.game.float('coin', '+' + o.coins); }
     if (o.xp) for (const k in o.xp) {
       const before = CV.level(s.xp[k]);
       s.xp[k] += o.xp[k];
       parts.push('+' + o.xp[k] + ' XP ' + CV.DIRS[k].name);
-      if (CV.level(s.xp[k]) > before) setTimeout(() => { CV.ui.toast(CV.DIRS[k].name + ': уровень ' + CV.level(s.xp[k]) + '!', CV.DIRS[k].color); CV.game && CV.game.cheer(); }, 900);
+      if (CV.level(s.xp[k]) > before) setTimeout(() => { CV.ui.toast(_t("{0}: уровень {1}!", CV.DIRS[k].name, CV.level(s.xp[k])), CV.DIRS[k].color); CV.game && CV.game.cheer(); }, 900);
     }
     CV.hud && CV.hud.update();
     CV.save();
@@ -185,7 +185,7 @@
   CV.useEnergy = function (n) {
     const s = CV.state;
     if (s.energy < n) {
-      CV.ui.toast('Не хватает энергии. Посиди на лавочке или перекуси, а вечером (с 21:00) поспи дома', '#c24470');
+      CV.ui.toast(_t("Не хватает энергии. Посиди на лавочке или перекуси, а вечером (с 21:00) поспи дома"), '#c24470');
       CV.sfx('bad');
       return false;
     }
@@ -207,68 +207,68 @@
   CV.quests = function () {
     const s = CV.state, pg = s.prog || {};
     return [
-      { t: 'Пройди курс CapEdu (' + (CV.course ? CV.course.doneCount() : 0) + '/12)', d: !!CV.course && CV.course.doneCount() >= 12, course: true },
-      { t: 'Поговори с ментором', d: !!s.talked.aidar },
-      { t: 'Отсортируй книги в библиотеке', d: s.projects.cs50 > 0 },
-      { t: 'Вырасти 3 идеи в саду (' + Math.min(3, s.harvested) + '/3)', d: s.harvested >= 3 },
-      { t: 'Запрограммируй полив в Код-саде', d: (s.codeLevel || 0) > 0 },
-      { t: 'Почини сервер в шахте', d: s.projects.backend > 0 },
-      { t: 'Собери приложение в мастерской', d: s.projects.mobile > 0 },
-      { t: 'Demo Day на площади', d: s.demoDone, lock: !CV.fullstackOpen() },
-      { t: 'Найди баги в Лаборатории тестов', d: CV.bonus().qa > 0, extra: true },
-      { t: 'Напиши SQL-запрос в Офисе аналитики', d: CV.bonus().sql > 0, extra: true },
-      { t: 'Найди тайник в лесу', d: !!s.secret, extra: true },
-      { t: 'Добудь руду в шахте и продай в обменнике', d: !!(s.mine && s.mine.sold), extra: true },
-      { t: 'Спустись на третий ярус шахты', d: !!(s.mine && s.mine.deep >= 3), extra: true },
-      { t: 'Познакомься с соседями на Жилой улице (' + CV.metCount() + '/6)', d: CV.metCount() >= 6, extra: true },
-      { t: 'Прочитай письмо в почтовом ящике у дома', d: !!(s.mail && s.mail.n), extra: true },
-      { t: 'Дойди до города по северной дороге', d: !!(s.visited && s.visited.city), extra: true },
-      { t: 'Проведи ревью кода в Ревью-офисе', d: !!pg.review, extra: true },
-      { t: 'Собери Docker-образ на складе', d: !!pg.docker, extra: true },
-      { t: 'Угадай вывод в кафе «console.log»', d: !!pg.guess, extra: true },
-      { t: 'Пройди первый урок Git у Тимура на причале', d: (s.git || 0) > 0, extra: true },
-      { t: 'Сыграй в хакатон на острове', d: !!(s.hack && s.hack.runs), extra: true },
-      { t: 'Обгони призрака в Код-саде', d: !!(s.ghostWon && Object.keys(s.ghostWon).length), extra: true },
-      { t: 'Вырасти кристальный цветок с ярмарочного семени', d: (s.crystals || 0) > 0, extra: true },
+      { t: _t("Пройди курс CapEdu ({0}/12)", (CV.course ? CV.course.doneCount() : 0)), d: !!CV.course && CV.course.doneCount() >= 12, course: true },
+      { t: _t("Поговори с ментором"), d: !!s.talked.aidar },
+      { t: _t("Отсортируй книги в библиотеке"), d: s.projects.cs50 > 0 },
+      { t: _t("Вырасти 3 идеи в саду ({0}/3)", Math.min(3, s.harvested)), d: s.harvested >= 3 },
+      { t: _t("Запрограммируй полив в Код-саде"), d: (s.codeLevel || 0) > 0 },
+      { t: _t("Почини сервер в шахте"), d: s.projects.backend > 0 },
+      { t: _t("Собери приложение в мастерской"), d: s.projects.mobile > 0 },
+      { t: _t("Demo Day на площади"), d: s.demoDone, lock: !CV.fullstackOpen() },
+      { t: _t("Найди баги в Лаборатории тестов"), d: CV.bonus().qa > 0, extra: true },
+      { t: _t("Напиши SQL-запрос в Офисе аналитики"), d: CV.bonus().sql > 0, extra: true },
+      { t: _t("Найди тайник в лесу"), d: !!s.secret, extra: true },
+      { t: _t("Добудь руду в шахте и продай в обменнике"), d: !!(s.mine && s.mine.sold), extra: true },
+      { t: _t("Спустись на третий ярус шахты"), d: !!(s.mine && s.mine.deep >= 3), extra: true },
+      { t: _t("Познакомься с соседями на Жилой улице ({0}/6)", CV.metCount()), d: CV.metCount() >= 6, extra: true },
+      { t: _t("Прочитай письмо в почтовом ящике у дома"), d: !!(s.mail && s.mail.n), extra: true },
+      { t: _t("Дойди до города по северной дороге"), d: !!(s.visited && s.visited.city), extra: true },
+      { t: _t("Проведи ревью кода в Ревью-офисе"), d: !!pg.review, extra: true },
+      { t: _t("Собери Docker-образ на складе"), d: !!pg.docker, extra: true },
+      { t: _t("Угадай вывод в кафе «console.log»"), d: !!pg.guess, extra: true },
+      { t: _t("Пройди первый урок Git у Тимура на причале"), d: (s.git || 0) > 0, extra: true },
+      { t: _t("Сыграй в хакатон на острове"), d: !!(s.hack && s.hack.runs), extra: true },
+      { t: _t("Обгони призрака в Код-саде"), d: !!(s.ghostWon && Object.keys(s.ghostWon).length), extra: true },
+      { t: _t("Вырасти кристальный цветок с ярмарочного семени"), d: (s.crystals || 0) > 0, extra: true },
     ];
   };
 
   /* ---------- значки ---------- */
   const MENTORS = ['aidar', 'madina', 'erlan', 'asel', 'daniyar', 'aigerim'];
   CV.ACH = [
-    { id: 'harvest', icon: 'sunflower', n: 'Первый урожай', d: 'Собери подсолнух в саду', t: s => s.harvested >= 1 },
-    { id: 'farmer', icon: 'seed', n: 'Фермер', d: 'Собери 10 подсолнухов', t: s => s.harvested >= 10 },
-    { id: 'books', icon: 'book', n: 'Библиотекарь', d: 'Отсортируй книги в библиотеке', t: s => s.projects.cs50 > 0 },
-    { id: 'coder', icon: 'bolt', n: 'Садовник-программист', d: 'Пройди все уровни Код-сада', t: s => (s.codeLevel || 0) >= 4 },
-    { id: 'bugs', icon: 'bug', n: 'Охотник за багами', d: 'Пройди Лабораторию тестов', t: () => CV.bonus().qa > 0 },
-    { id: 'sql', icon: 'chart', n: 'Аналитик', d: 'Пройди Офис аналитики', t: () => CV.bonus().sql > 0 },
-    { id: 'miner', icon: 'pickaxe', n: 'Шахтёр', d: 'Разбей 10 камней киркой', t: s => s.rocks.length >= 10 },
-    { id: 'secret', icon: 'chest', n: 'Кладоискатель', d: 'Найди тайник в лесу', t: s => !!s.secret },
-    { id: 'friends', icon: 'phone', n: 'Душа компании', d: 'Поговори со всеми шестью менторами', t: s => MENTORS.every(k => s.talked[k]) },
-    { id: 'rich', icon: 'coin', n: 'Копилка', d: 'Накопи 300 монет', t: s => s.coins >= 300 },
-    { id: 'cat', icon: 'cat', n: 'Лучший друг', d: 'Погладь котика Байта в пять разных дней', t: s => (s.petCount || 0) >= 5 },
-    { id: 'digger', icon: 'iron', n: 'Горняк', d: 'Добудь 50 кусков руды в шахте', t: s => !!s.mine && s.mine.ores >= 50 },
-    { id: 'trader', icon: 'gold', n: 'Торговец', d: 'Заработай 500 монет в обменнике', t: s => !!s.mine && s.mine.earned >= 500 },
-    { id: 'diamond', icon: 'pickaxe3', n: 'Алмазная кирка', d: 'Купи лучшую кирку в обменнике', t: s => !!s.mine && s.mine.pick >= 3 },
-    { id: 'neighbors', icon: 'letter', n: 'Добрый сосед', d: 'Познакомься со всеми шестью жителями улицы', t: () => CV.metCount() >= 6 },
-    { id: 'gourmet', icon: 'baursak', n: 'Сладкоежка', d: 'Съешь 10 угощений из пекарни', t: s => (s.ate || 0) >= 10 },
-    { id: 'guess', icon: 'cup', n: 'Живой компилятор', d: 'Угадай вывод программы в кафе', t: s => !!(s.prog && s.prog.guess) },
-    { id: 'assemble', icon: 'bolt', n: 'Сборщик', d: 'Собери программу из строк в старом терминале шахты', t: s => !!(s.prog && s.prog.assemble) },
-    { id: 'regex', icon: 'bug', n: 'Укротитель регулярок', d: 'Пройди «Регулярку-ловушку» у Данияра', t: s => !!(s.prog && s.prog.regex) },
-    { id: 'review', icon: 'chat', n: 'Ревьюер', d: 'Найди проблемы в чужих пулл-реквестах', t: s => !!(s.prog && s.prog.review) },
-    { id: 'docker', icon: 'chest', n: 'Докер', d: 'Собери образ на Docker-складе', t: s => !!(s.prog && s.prog.docker) },
-    { id: 'captain', icon: 'branch', n: 'Капитан Git', d: 'Пройди все пять уроков Тимура', t: s => (s.git || 0) >= 5 },
-    { id: 'hacker', icon: 'trophy', n: 'Хакатонщик', d: 'Набери 1500 очков на хакатоне', t: s => !!s.hack && (s.hack.allBest || 0) >= 1500 },
-    { id: 'ghost', icon: 'drop', n: 'Быстрее призрака', d: 'Обгони призрака в трёх уровнях Код-сада', t: s => Object.keys(s.ghostWon || {}).length >= 3 },
-    { id: 'fair', icon: 'crystal', n: 'Ярмарочный садовник', d: 'Продай кристальный цветок на ярмарке', t: s => (s.fairSold || 0) > 0 },
-    { id: 'guests', icon: 'letter', n: 'Гостеприимный', d: 'Поговори с тремя приглашёнными гостями у фонтана', t: s => Object.keys(s.guests || {}).length >= 3 },
-    { id: 'night', icon: 'bolt', n: 'Ночной дежурный', d: 'Почини ночной деплой после 21:00', t: s => (s.nightDuty || 0) > 0 },
-    { id: 'photo', icon: 'camera', n: 'Фотограф', d: 'Сделай три снимка для фотоальбома (клавиша P)', t: s => (s.photos || 0) >= 3 },
-    { id: 'student', icon: 'book', n: 'Студент CapEdu', d: 'Закрой первый модуль учебного курса', t: s => !!CV.course && CV.course.doneCount(s) >= 1 },
-    { id: 'halfway', icon: 'bolt', n: 'Полпути', d: 'Закрой 6 модулей учебного курса', t: s => !!CV.course && CV.course.doneCount(s) >= 6 },
-    { id: 'diploma', icon: 'trophy', n: 'Диплом CapEdu', d: 'Закрой все 12 модулей учебного курса', t: s => !!CV.course && CV.course.doneCount(s) >= 12 },
-    { id: 'demo', icon: 'rocket', n: 'Выпускник', d: 'Выступи на Demo Day', t: s => s.demoDone },
-    { id: 'year', icon: 'gem', n: 'Круглый год', d: 'Доживи в долине до зимы', t: s => s.day >= 22 },
+    { id: 'harvest', icon: 'sunflower', n: _t("Первый урожай"), d: _t("Собери подсолнух в саду"), t: s => s.harvested >= 1 },
+    { id: 'farmer', icon: 'seed', n: _t("Фермер"), d: _t("Собери 10 подсолнухов"), t: s => s.harvested >= 10 },
+    { id: 'books', icon: 'book', n: _t("Библиотекарь"), d: _t("Отсортируй книги в библиотеке"), t: s => s.projects.cs50 > 0 },
+    { id: 'coder', icon: 'bolt', n: _t("Садовник-программист"), d: _t("Пройди все уровни Код-сада"), t: s => (s.codeLevel || 0) >= 4 },
+    { id: 'bugs', icon: 'bug', n: _t("Охотник за багами"), d: _t("Пройди Лабораторию тестов"), t: () => CV.bonus().qa > 0 },
+    { id: 'sql', icon: 'chart', n: _t("Аналитик"), d: _t("Пройди Офис аналитики"), t: () => CV.bonus().sql > 0 },
+    { id: 'miner', icon: 'pickaxe', n: _t("Шахтёр"), d: _t("Разбей 10 камней киркой"), t: s => s.rocks.length >= 10 },
+    { id: 'secret', icon: 'chest', n: _t("Кладоискатель"), d: _t("Найди тайник в лесу"), t: s => !!s.secret },
+    { id: 'friends', icon: 'phone', n: _t("Душа компании"), d: _t("Поговори со всеми шестью менторами"), t: s => MENTORS.every(k => s.talked[k]) },
+    { id: 'rich', icon: 'coin', n: _t("Копилка"), d: _t("Накопи 300 монет"), t: s => s.coins >= 300 },
+    { id: 'cat', icon: 'cat', n: _t("Лучший друг"), d: _t("Погладь котика Байта в пять разных дней"), t: s => (s.petCount || 0) >= 5 },
+    { id: 'digger', icon: 'iron', n: _t("Горняк"), d: _t("Добудь 50 кусков руды в шахте"), t: s => !!s.mine && s.mine.ores >= 50 },
+    { id: 'trader', icon: 'gold', n: _t("Торговец"), d: _t("Заработай 500 монет в обменнике"), t: s => !!s.mine && s.mine.earned >= 500 },
+    { id: 'diamond', icon: 'pickaxe3', n: _t("Алмазная кирка"), d: _t("Купи лучшую кирку в обменнике"), t: s => !!s.mine && s.mine.pick >= 3 },
+    { id: 'neighbors', icon: 'letter', n: _t("Добрый сосед"), d: _t("Познакомься со всеми шестью жителями улицы"), t: () => CV.metCount() >= 6 },
+    { id: 'gourmet', icon: 'baursak', n: _t("Сладкоежка"), d: _t("Съешь 10 угощений из пекарни"), t: s => (s.ate || 0) >= 10 },
+    { id: 'guess', icon: 'cup', n: _t("Живой компилятор"), d: _t("Угадай вывод программы в кафе"), t: s => !!(s.prog && s.prog.guess) },
+    { id: 'assemble', icon: 'bolt', n: _t("Сборщик"), d: _t("Собери программу из строк в старом терминале шахты"), t: s => !!(s.prog && s.prog.assemble) },
+    { id: 'regex', icon: 'bug', n: _t("Укротитель регулярок"), d: _t("Пройди «Регулярку-ловушку» у Данияра"), t: s => !!(s.prog && s.prog.regex) },
+    { id: 'review', icon: 'chat', n: _t("Ревьюер"), d: _t("Найди проблемы в чужих пулл-реквестах"), t: s => !!(s.prog && s.prog.review) },
+    { id: 'docker', icon: 'chest', n: _t("Докер"), d: _t("Собери образ на Docker-складе"), t: s => !!(s.prog && s.prog.docker) },
+    { id: 'captain', icon: 'branch', n: _t("Капитан Git"), d: _t("Пройди все пять уроков Тимура"), t: s => (s.git || 0) >= 5 },
+    { id: 'hacker', icon: 'trophy', n: _t("Хакатонщик"), d: _t("Набери 1500 очков на хакатоне"), t: s => !!s.hack && (s.hack.allBest || 0) >= 1500 },
+    { id: 'ghost', icon: 'drop', n: _t("Быстрее призрака"), d: _t("Обгони призрака в трёх уровнях Код-сада"), t: s => Object.keys(s.ghostWon || {}).length >= 3 },
+    { id: 'fair', icon: 'crystal', n: _t("Ярмарочный садовник"), d: _t("Продай кристальный цветок на ярмарке"), t: s => (s.fairSold || 0) > 0 },
+    { id: 'guests', icon: 'letter', n: _t("Гостеприимный"), d: _t("Поговори с тремя приглашёнными гостями у фонтана"), t: s => Object.keys(s.guests || {}).length >= 3 },
+    { id: 'night', icon: 'bolt', n: _t("Ночной дежурный"), d: _t("Почини ночной деплой после 21:00"), t: s => (s.nightDuty || 0) > 0 },
+    { id: 'photo', icon: 'camera', n: _t("Фотограф"), d: _t("Сделай три снимка для фотоальбома (клавиша P)"), t: s => (s.photos || 0) >= 3 },
+    { id: 'student', icon: 'book', n: _t("Студент CapEdu"), d: _t("Закрой первый модуль учебного курса"), t: s => !!CV.course && CV.course.doneCount(s) >= 1 },
+    { id: 'halfway', icon: 'bolt', n: _t("Полпути"), d: _t("Закрой 6 модулей учебного курса"), t: s => !!CV.course && CV.course.doneCount(s) >= 6 },
+    { id: 'diploma', icon: 'trophy', n: _t("Диплом CapEdu"), d: _t("Закрой все 12 модулей учебного курса"), t: s => !!CV.course && CV.course.doneCount(s) >= 12 },
+    { id: 'demo', icon: 'rocket', n: _t("Выпускник"), d: _t("Выступи на Demo Day"), t: s => s.demoDone },
+    { id: 'year', icon: 'gem', n: _t("Круглый год"), d: _t("Доживи в долине до зимы"), t: s => s.day >= 22 },
   ];
   CV.checkAch = function () {
     const s = CV.state; if (!s) return;
@@ -280,25 +280,25 @@
     setTimeout(() => {
       CV.sfx('coin');
       CV.game && CV.game.cheer();
-      if (fresh.length > 2) CV.ui.toast('Получено значков: ' + fresh.length + '. Смотри: Esc → Значки', '#f2b632');
-      else for (const a of fresh) CV.ui.toast('Значок «' + a.n + '»! +25 очков', '#f2b632');
+      if (fresh.length > 2) CV.ui.toast(_t("Получено значков: {0}. Смотри: Esc → Значки", fresh.length), '#f2b632');
+      else for (const a of fresh) CV.ui.toast(_t("Значок «{0}»! +25 очков", a.n), '#f2b632');
       CV.hud && CV.hud.update();
     }, 700);
   };
 
   /* ---------- сезоны: каждые 7 дней ---------- */
   CV.SEASONS = [
-    { id: 'spring', n: 'Весна', msg: 'Наступила весна: в долине цветут деревья', c: '#e8628f' },
-    { id: 'summer', n: 'Лето', msg: 'Наступило лето: по вечерам летают светлячки', c: '#f2b632' },
-    { id: 'autumn', n: 'Осень', msg: 'Наступила осень: листья желтеют и летят по ветру', c: '#e9733a' },
-    { id: 'winter', n: 'Зима', msg: 'Наступила зима: в долину пришёл снег', c: '#5ac8ff' },
+    { id: 'spring', n: _t("Весна"), msg: _t("Наступила весна: в долине цветут деревья"), c: '#e8628f' },
+    { id: 'summer', n: _t("Лето"), msg: _t("Наступило лето: по вечерам летают светлячки"), c: '#f2b632' },
+    { id: 'autumn', n: _t("Осень"), msg: _t("Наступила осень: листья желтеют и летят по ветру"), c: '#e9733a' },
+    { id: 'winter', n: _t("Зима"), msg: _t("Наступила зима: в долину пришёл снег"), c: '#5ac8ff' },
   ];
   CV.season = (day) => CV.SEASONS[Math.floor(((day || CV.state.day) - 1) / 7) % 4];
   CV.seasonLeft = () => 7 - (CV.state.day - 1) % 7;
   CV.frozen = () => !!CV.state && CV.season().id === 'winter'; // зимой пруды покрываются льдом
 
   /* ---------- лидеры (локальные) ---------- */
-  const BOTS = [{ n: 'Игрок А', s: 2100 }, { n: 'Игрок Б', s: 1840 }, { n: 'Игрок В', s: 1620 }, { n: 'Игрок Г', s: 1190 }, { n: 'Игрок Д', s: 980 }];
+  const BOTS = [{ n: _t("Игрок А"), s: 2100 }, { n: _t("Игрок Б"), s: 1840 }, { n: _t("Игрок В"), s: 1620 }, { n: _t("Игрок Г"), s: 1190 }, { n: _t("Игрок Д"), s: 980 }];
   CV.leaders = function () {
     let mine = [];
     try { mine = JSON.parse(localStorage.getItem(LEAD) || '[]'); } catch (e) { mine = []; }
