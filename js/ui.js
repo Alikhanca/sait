@@ -216,6 +216,7 @@
       <button class="btn px" data-a="friends">Друзья</button>
       <button class="btn px" data-a="album">Фотоальбом</button>
       <button class="btn px" data-a="salbum">Альбом сезонов</button>
+      <button class="btn px" data-a="report">Отчёт для учителя</button>
       <button class="btn px" data-a="set">Настройки</button>
       <button class="btn px" data-a="menu">Выйти в меню</button>
       <p class="hint">Прогресс сохраняется автоматически</p>`);
@@ -227,6 +228,7 @@
       if (a === 'ach') { ui.close(m); ui.badges(); }
       if (a === 'album') { ui.close(m); CV.life.album(); }
       if (a === 'salbum') { ui.close(m); CV.seasonTasks.album(); }
+      if (a === 'report') { ui.close(m); CV.report.open(); }
       if (a === 'friends') { ui.close(m); CV.friends.list(); }
       if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
       if (a === 'plan') { ui.close(m); CV.course.plan(); }

@@ -257,6 +257,9 @@
       title: 'Модуль ' + (i + 1) + ': проверка', icon: 'book', questions: CV.mini.pickQ(l.quiz, 3), cls: 'small',
       done(right, total) {
         const s = CV.state, c = st();
+        c.tries = c.tries || {}; // попытки проверки — для отчёта учителю: [попыток, лучший результат, из скольких]
+        const tr = c.tries[l.id] || [0, 0, total];
+        c.tries[l.id] = [tr[0] + 1, Math.max(tr[1], right), total];
         if (right >= 2) {
           const first = !c.learned[l.id];
           c.learned[l.id] = s.day;

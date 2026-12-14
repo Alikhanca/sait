@@ -1197,6 +1197,7 @@
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
       if (area && area.walkers) { cityTick(area, dt); chatter(dt, area.walkers.filter(w => !w.inside && w.side === undefined && w.goalie === undefined), area.npcs.filter(present), true); }
       else if (!area && !cave && !home) chatter(dt, CV.village.list.filter(v => !v.inside).map(v => (v.vil = true, v)), NPCS.filter(present), false);
+      s.playSec = (s.playSec || 0) + dt; // время в игре — для отчёта учителю
       s.minutes += dt * (CV.settings.calm ? 1 : 2); // в спокойном режиме день идёт вдвое медленнее
       CV.life.tick();
       // ясный вечер: капитан зовёт смотреть на звёзды (раз за вечер)

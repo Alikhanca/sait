@@ -941,3 +941,13 @@ html.big-ui .modal { zoom: 1.18; max-width: 82vw; max-height: 80vh; overflow: au
 html.big-ui .toast { font-size: 13px; line-height: 1.7; }
 html.big-ui .hud-quests { zoom: 1.12; }
 html.big-ui .hint { font-size: 1.05em; }
+/* отчёт для учителя */
+.ask.report { width: min(600px, 96vw); max-height: 94vh; overflow: auto; }
+.rep-wrap { max-height: 56vh; overflow: auto; border: 2px solid #2b1a10; background: #fffaf0; padding: 4px 10px; }
+.rep-wrap h4 { margin: 10px 0 4px; font-size: 10px; }
+table.rep { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.rep td { padding: 3px 4px; border-bottom: 1px dashed rgba(0,0,0,.15); vertical-align: top; }
+table.rep td:last-child { text-align: right; color: #4a3a2a; }
+/* пауза: кнопок стало больше — в две колонки на широком экране */
+@media (min-width: 600px) { .modal.pause { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(500px, 96vw); } .modal.pause h3, .modal.pause .hint, .modal.pause [data-a=go] { grid-column: 1 / -1; } }
+@media (max-height: 520px) { .modal.pause { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: min(500px, 96vw); } .modal.pause h3, .modal.pause .hint, .modal.pause [data-a=go] { grid-column: 1 / -1; } }
