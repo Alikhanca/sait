@@ -405,6 +405,7 @@
   function fadeTo(fn) { if (!tr) tr = { t: 0, fn, done: false }; }
   function setFloor(f, at) {
     cave = CV.cave.level(f);
+    if (cave.miner) { cave.miner.on = false; cave.miner.v = null; cave.miner.leave = null; } // шахтёра на ярусе застаём таким, какой он сейчас
     const ms = CV.mineState();
     ms.deep = Math.max(ms.deep || 1, f);
     pl.x = at.x; pl.y = at.y; pl.dir = 0; pl.moving = false; pet.x = pl.x + 14; pet.y = pl.y - 2;
@@ -1145,6 +1146,7 @@
       if (tr.t >= 0.56) tr = null;
     }
     if (cave) for (const o of cave.ores) if (o.shake > 0) o.shake -= dt;
+    if (cave && !CV.paused) minerLeaveTick(dt);
     pl.swing = Math.max(0, (pl.swing || 0) - dt);
     if (mode === 'game' && !CV.paused) {
       const s = CV.state;
@@ -1892,13 +1894,59 @@
     const C = cave, M = C && C.miner;
     const v = CV.village.list.find(v => v.work === 'mine');
     const on = !!(M && v && v.inside === 'mine' && v.mode === 'work');
-    if (M && M.on && !on && M.v) { M.v = null; CV.ui.toast(_t("{0} закончил смену и поднялся наверх", v.name), '#8a6436'); }
+    if (M && M.on && !on && M.v && !M.leave) { // смена кончилась у тебя на глазах — катит вагонетку к лестнице
+      const mv = M.v;
+      M.leave = { path: minerPath(C, mv), climb: 0, name: v.name };
+      mv.act = ''; mv.faceT = 0; mv.cart = 'full';
+    }
     if (M) M.on = on;
+    if (M && M.leave) return M.v;
     if (!on) return null;
     if (!M.v) M.v = { id: v.id, x: M.x, y: M.y, dir: M.dir, moving: false, anim: 0, act: 'pick', cart: 'full' };
     const mv = M.v;
     if (mv.faceT > 0 && !CV.paused) { mv.faceT -= 1 / 60; if (mv.faceT <= 0) mv.dir = M.dir; } // поговорили — снова к стене
     return mv;
+  }
+  // путь шахтёра к лестнице по клеткам пола: в обход стен, руды и ящиков (если так не пройти — только в обход стен)
+  function minerPath(C, from) {
+    const cw = Math.round(C.w / T), ch = Math.round(C.h / T), tile = (x, y) => [Math.floor(x / T), Math.floor((y - 5) / T)];
+    const goal = { x: C.up.x, y: C.up.y + 16 }, [gx, gy] = tile(goal.x, goal.y), [sx, sy] = tile(from.x, from.y);
+    const stuff = new Set();
+    for (const o of C.ores) if (!o.gone) { const [x, y] = tile(o.x, o.y); stuff.add(y * cw + x); }
+    for (const d of C.deco) if (d.solid) for (let y = Math.floor(d.solid.y / T); y <= Math.floor((d.solid.y + d.solid.h) / T); y++) for (let x = Math.floor(d.solid.x / T); x <= Math.floor((d.solid.x + d.solid.w) / T); x++) stuff.add(y * cw + x);
+    const bfs = avoid => {
+      const prev = new Map([[sy * cw + sx, -1]]), q = [sy * cw + sx];
+      while (q.length) {
+        const k = q.shift(), x = k % cw, y = (k - x) / cw;
+        if (x === gx && y === gy) { const out = []; for (let c = k; c !== -1; c = prev.get(c)) out.unshift({ x: (c % cw) * T + 8, y: Math.floor(c / cw) * T + 13 }); return out; }
+        for (const [dx, dy] of DIRV) {
+          const nx = x + dx, ny = y + dy, nk = ny * cw + nx;
+          if (nx < 0 || ny < 0 || nx >= cw || ny >= ch || prev.has(nk) || C.at(nx, ny)) continue;
+          if (avoid && stuff.has(nk) && !(nx === gx && ny === gy)) continue;
+          prev.set(nk, k); q.push(nk);
+        }
+      }
+      return null;
+    };
+    const path = (bfs(true) || bfs(false) || []).slice(1);
+    path.push(goal, { x: C.up.x, y: C.up.y + 3 }); // к подножию лестницы
+    return path;
+  }
+  function minerLeaveTick(dt) {
+    const M = cave && cave.miner, L = M && M.leave, v = M && M.v;
+    if (!L) return;
+    if (!v) { M.leave = null; return; }
+    if (L.path.length) {
+      const n = L.path[0], dx = n.x - v.x, dy = n.y - v.y, d = Math.hypot(dx, dy), sp = 32 * dt;
+      if (d <= sp) { v.x = n.x; v.y = n.y; L.path.shift(); } else { v.x += dx / d * sp; v.y += dy / d * sp; }
+      if (d > 0.01) v.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : (dy < 0 ? 3 : 0);
+      v.moving = true; v.anim += dt * 6;
+      if (!L.path.length) CV.sfx('click');
+    } else { // поднимается по лестнице вместе с вагонеткой и растворяется в темноте
+      v.dir = 3; v.moving = true; v.anim += dt * 4;
+      L.climb += dt; v.y -= 14 * dt;
+      if (L.climb >= 1) { M.v = null; M.leave = null; CV.ui.toast(_t("{0} закончил смену и поднялся наверх", L.name), '#8a6436'); }
+    }
   }
   function renderCave() {
     const C = cave;
@@ -1917,7 +1965,7 @@
     for (const o of byDepth(list)) {
       if (o.player) drawPlayer();
       else if (o.pet) drawPet();
-      else if (o.vil) drawVillager(o.vil);
+      else if (o.vil) { const L = C.miner && C.miner.leave; if (L) lx.globalAlpha = Math.max(0, 1 - L.climb); drawVillager(o.vil); lx.globalAlpha = 1; }
       else if (o.torch) lx.drawImage(CV.spr.torch, o.torch.x - 4 - cam.x, o.torch.y - 4 - cam.y);
       else if (o.ore) {
         const r = o.ore, ox = r.shake > 0 ? Math.round(Math.sin(time * 70)) : 0;
