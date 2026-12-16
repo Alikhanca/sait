@@ -351,6 +351,7 @@
       <label class="row"><span>${_t("Язык")}</span><button class="btn px" data-s="lang">${CV.i18n.LANGS[CV.i18n.lang]}</button></label>
       <label class="row"><span>${_t("Звук")}</span><button class="btn px" data-s="sound"></button></label>
       <label class="row"><span>${_t("Громкость")}</span><input type="range" min="0" max="100" step="5" data-s="vol"></label>
+      <label class="row"><span>${_t("Режим")}</span><button class="btn px" data-s="mode"></button></label>
       <label class="row"><span>${_t("Крупный текст")}</span><button class="btn px" data-s="big"></button></label>
       <label class="row"><span>${_t("Игра на проекторе<small>Крупный текст, без панели заданий и лишних кнопок — классу виден только мир</small>")}</span><button class="btn px" data-s="proj"></button></label>
       <label class="row"><span>${_t("Спокойный режим<small>День идёт вдвое медленнее, в викторинах нет таймера, сообщения висят дольше</small>")}</span><button class="btn px" data-s="calm"></button></label>
@@ -363,12 +364,14 @@
       $('[data-s=sound]', m.el).textContent = st.sound ? _t("Вкл") : _t("Выкл");
       $('[data-s=touch]', m.el).textContent = { auto: _t("Авто"), on: _t("Вкл"), off: _t("Выкл") }[st.touch];
       $('[data-s=big]', m.el).textContent = st.big ? _t("Вкл") : _t("Выкл");
+      $('[data-s=mode]', m.el).textContent = CV.solo ? _t("Одиночная") : _t("Мультиплеер");
       $('[data-s=calm]', m.el).textContent = st.calm ? _t("Вкл") : _t("Выкл");
       $('[data-s=proj]', m.el).textContent = st.projector ? _t("Вкл") : _t("Выкл");
       $('[data-s=vol]', m.el).value = st.vol == null ? 100 : st.vol;
     };
     sync();
     $('[data-s=sound]', m.el).onclick = () => { st.sound = !st.sound; CV.saveSettings(); sync(); CV.sfx('click'); };
+    $('[data-s=mode]', m.el).onclick = () => { CV.sfx('click'); ui.close(m); CV.askMode(false); };
     $('[data-s=lang]', m.el).onclick = () => { const L = Object.keys(CV.i18n.LANGS); CV.i18n.set(L[(L.indexOf(CV.i18n.lang) + 1) % L.length]); };
     $('[data-s=vol]', m.el).oninput = e => { st.vol = +e.target.value; CV.saveSettings(); };
     $('[data-s=vol]', m.el).onchange = () => CV.sfx('coin');

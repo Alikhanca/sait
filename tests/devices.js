@@ -21,7 +21,7 @@ async function open(ctx, root, errors, tag) {
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(tag + ': ' + e.message));
   const url = 'file://' + path.join(root, 'index.html');
-  await p.goto(url); await p.evaluate(() => localStorage.clear()); await p.goto(url);
+  await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('cv-mode', 'multi'); }); await p.goto(url);
   await wait(800);
   return p;
 }

@@ -282,6 +282,7 @@
   };
 
   async function init() {
+    if (CV.solo) return; // одиночная игра: сервер не нужен, всё хранится на устройстве
     if (!window.claude || typeof window.claude.use !== 'function') {
       const cfg = CV.SUPABASE;
       if (cfg && /^https:\/\/[^/]+/.test(cfg.url || '') && cfg.key) supa(cfg);

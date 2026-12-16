@@ -2724,6 +2724,19 @@
     $('#btn-continue').disabled = !CV.hasSave();
   }
   net.onChange(refreshMenu);
+  // режим выбирается при первом запуске и меняется кнопкой «Режим»; смена перезагружает игру (сеть подключается при загрузке)
+  function askMode(first) {
+    const m = ui.open('ask', `<h3 class="px">${_t("Как играем?")}</h3>
+      <p>${_t("Одиночная: всё на этом устройстве, без входа. Мультиплеер: аккаунт, общая таблица рекордов и общий мир.")}</p>
+      <div class="row2"><button class="btn px" data-s>${_t("Одиночная")}</button><button class="btn orange px" data-m>${_t("Мультиплеер")}</button></div>`, { closable: !first });
+    const pick = solo => {
+      if (!first && CV.solo === solo) return ui.close(m);
+      localStorage.setItem('cv-mode', solo ? 'solo' : 'multi');
+      location.reload();
+    };
+    m.el.querySelector('[data-s]').onclick = () => { CV.sfx('click'); pick(true); };
+    m.el.querySelector('[data-m]').onclick = () => { CV.sfx('click'); pick(false); };
+  }
 
   $('#btn-play').onclick = () => {
     CV.sfx('click');
@@ -2756,8 +2769,10 @@
     else ui.account(afterAuth, 'in');
   };
   $('#btn-leaders').onclick = () => { CV.sfx('click'); ui.leaders(); };
+  CV.askMode = askMode; // окно выбора режима открывается из настроек
   $('#btn-settings').onclick = () => { CV.sfx('click'); ui.settings(); };
   $('#btn-teacher').onclick = () => { CV.sfx('click'); CV.teacher.open(); };
+  if (!localStorage.getItem('cv-mode')) askMode(true); // первый запуск: выбрать режим
 
   toMenu();
   requestAnimationFrame(frame);

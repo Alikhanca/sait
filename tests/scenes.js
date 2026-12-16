@@ -39,6 +39,7 @@ const SCENES = [
 async function shoot(root, out, only) {
   fs.mkdirSync(out, { recursive: true });
   const { b, ctx } = await browser();
+  await ctx.addInitScript(() => { if (!localStorage.getItem('cv-mode')) localStorage.setItem('cv-mode', 'multi'); });
   const errors = [];
   if (!only || only.some(s => '00b_menu_night'.includes(s))) { // меню: солнце утащили за горизонт — наступает ночь
     const p = await ctx.newPage();

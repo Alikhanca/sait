@@ -3104,5 +3104,11 @@
  "не указана": "not set",
  "Сменить почту": "Change email",
  "Почта сохранена": "Email saved",
- "Почта удалена из аккаунта": "Email removed from the account"
+ "Почта удалена из аккаунта": "Email removed from the account",
+ "Режим: {0}": "Mode: {0}",
+ "Одиночная": "Single player",
+ "Мультиплеер": "Multiplayer",
+ "Как играем?": "How do you want to play?",
+ "Одиночная: всё на этом устройстве, без входа. Мультиплеер: аккаунт, общая таблица рекордов и общий мир.": "Single player: everything stays on this device, no sign-in. Multiplayer: account, shared leaderboard and shared world.",
+ "Режим": "Mode"
 }
