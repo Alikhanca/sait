@@ -51,7 +51,8 @@ export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fet
           await send(d.email, m.subject, m.text, m.html);
         } catch (e) {
           // почту в лог не пишем: только тип ошибки почтового сервера
-          console.error('mail failed', (e as Error).name);
+          const x = e as { name?: string; code?: string; responseCode?: number };
+          console.error('mail failed', x.name, x.code, x.responseCode);
         }
       }
     } catch (e) {
