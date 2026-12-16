@@ -127,8 +127,8 @@
 
   /* ---------- окно ---------- */
   function open() {
-    const net = CV.net;
-    if (!net.admin || !net.acc || !net.acc.admin) return ui.toast(ERR().denied, '#c24470');
+    const net = CV.net, solo = !!CV.solo; // одиночная сборка: без сервера, права не нужны
+    if (!solo && (!net.admin || !net.acc || !net.acc.admin)) return ui.toast(ERR().denied, '#c24470');
     const m = ui.open('ask admin', `
       <h3 class="px">${_t("Админ-панель")}</h3>
       <div class="tabs2"><button class="btn orange px" data-t="pl">${_t("Игроки")}</button><button class="btn px" data-t="world">${_t("Мир")}</button><button class="btn px" data-t="log">${_t("Журнал")}</button></div>
@@ -265,6 +265,18 @@
       if (w[0] === 'mute') t += ' · ' + esc((MUTES().find(([v]) => v === +w[1]) || [0, _t("{0} мин", w[1])])[1]);
       if (why) t += ' · ' + esc(why);
       return t;
+    }
+    if (solo) {
+      // одиночная сборка: только мир у себя — игроков, журнала и «у всех» нет
+      ['pl', 'log'].forEach(p => { const b = m.el.querySelector(`[data-t="${p}"]`), pn = m.el.querySelector(`[data-p="${p}"]`); if (b) b.remove(); if (pn) pn.remove(); });
+      const all = m.el.querySelector('[data-where="all"]'); if (all) all.remove();
+      m.el.querySelectorAll('.hint').forEach(h => { if (/журнал|у всех/.test(h.textContent)) h.remove(); });
+      const nowEl = m.el.querySelector('[data-now]'); if (nowEl) nowEl.remove();
+      const clk = m.el.querySelector('[data-clockoff]'); if (clk) clk.remove();
+      where = 'me';
+      const me = m.el.querySelector('[data-where="me"]'); if (me) me.classList.add('orange');
+      m.el.querySelector('[data-t="world"]').click();
+      return;
     }
     load();
   }

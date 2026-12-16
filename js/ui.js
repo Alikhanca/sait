@@ -311,7 +311,7 @@
       <button class="btn px" data-a="salbum">${_t("Альбом сезонов")}</button>
       <button class="btn px" data-a="herb">${_t("Гербарий · {0}/{1}", CV.herbarium ? CV.herbarium.count() : 0, CV.herbarium ? CV.herbarium.PLANTS.length : 12)}</button>
       <button class="btn px" data-a="report">${_t("Отчёт для учителя")}</button>
-      ${CV.net && CV.net.acc && CV.net.acc.admin && CV.admin ? `<button class="btn orange px" data-a="admin">${_t("Админ-панель")}</button>` : ''}
+      ${((CV.net && CV.net.acc && CV.net.acc.admin) || CV.solo) && CV.admin ? `<button class="btn orange px" data-a="admin">${_t("Админ-панель")}</button>` : ''}
       <button class="btn px" data-a="set">${_t("Настройки")}</button>
       <button class="btn px" data-a="menu">${_t("Выйти в меню")}</button>
       <p class="hint">${_t("Прогресс сохраняется автоматически")}</p>`);
@@ -562,7 +562,7 @@
       <div class="adm-ask" data-mailform hidden><input class="px" data-mailin type="email" maxlength="120" placeholder="name@mail.ru" autocapitalize="off"><button class="btn orange px" data-mailsave>${_t("Сохранить")}</button></div>
       <p class="hint err" data-mailerr hidden></p>
       <button class="btn px" data-mail>${_t("Указать почту")}</button>
-      ${net.acc.admin && CV.admin ? `<button class="btn orange px" data-adm>${_t("Админ-панель")}</button>` : ''}
+      ${(net.acc.admin || CV.solo) && CV.admin ? `<button class="btn orange px" data-adm>${_t("Админ-панель")}</button>` : ''}
       <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn px" data-out>${_t("Выйти")}</button></div>`);
     const mailTxt = $('[data-mailtxt]', m.el), mailBtn = $('[data-mail]', m.el), mailForm = $('[data-mailform]', m.el), mailIn = $('[data-mailin]', m.el), mailErr = $('[data-mailerr]', m.el);
     const paintMail = st => { mailTxt.textContent = st && st.has_email ? st.masked : _t("не указана"); mailBtn.textContent = st && st.has_email ? _t("Сменить почту") : _t("Указать почту"); };
