@@ -113,8 +113,25 @@
         emit();
       } catch (e) { /* нет сети — остаётся то, что уже загружено, или локальная таблица */ }
     }
-    pull();
-    setInterval(() => { if (!document.hidden) pull(); }, 30000);
+    // статус аккаунта (админ, мут, бан) и команды админов миру: погода и время у всех игроков
+    async function watch() {
+      try { const w = await get('world_public?select=weather,weather_hours,weather_id,time_min,time_id'); if (w && w[0] && CV.admin) CV.admin.world(w[0]); } catch (e) { /* admin.sql не установлен */ }
+      if (!acc) return;
+      let r = null;
+      try { r = await call('my_status', { p_id: acc.id, p_secret: acc.secret }); } catch (e) { return; }
+      if (!r || !acc) return;
+      if (r.err === 'banned' || r.err === 'wrong') { // заблокирован или пароль сменили — выходим из аккаунта
+        S.reset(); setAcc(null); CV.clearSave();
+        if (CV.admin) CV.admin.kicked(r.err, r.reason);
+        return;
+      }
+      if (!r.ok) return;
+      if (!!r.admin !== !!acc.admin) setAcc(Object.assign({}, acc, { admin: !!r.admin }));
+      net.mute = r.muted_until ? { until: r.muted_until, reason: r.mute_reason || '' } : null;
+      if (CV.admin) CV.admin.muted(net.mute);
+    }
+    pull(); watch();
+    setInterval(() => { if (!document.hidden) { pull(); watch(); } }, 30000);
 
     const ERR = {
       taken: _t("Этот ник уже занят. Если это твой аккаунт — нажми «Войти»"),
@@ -123,6 +140,7 @@
       wrong: _t("Неверный ник или пароль"),
       locked: _t("Слишком много неверных паролей. Подожди 5 минут"),
       banned: _t("Этот аккаунт заблокирован админом игры"),
+      reason: _t("Причина: {0}"),
       net: _t("Нет связи с сервером. Проверь интернет"),
     };
     const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep) : Promise.resolve());
@@ -145,6 +163,7 @@
       if (!net.normNick(nick) || !pass) return { err: ERR.wrong };
       try {
         const r = await call('login', { p_nick: net.normNick(nick), p_pass: String(pass) });
+        if (r && r.err === 'banned' && r.reason) return { err: ERR.banned + '. ' + ERR.reason.replace('{0}', r.reason) };
         if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
         S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick, admin: !!r.admin });
         const rs = r.save && r.save.v === 1 ? Object.assign(r.save, { acc: r.id, name: r.nick }) : null, l = CV.load();
@@ -172,15 +191,14 @@
       } catch (e) { return null; }
     };
     // админ игры: права выдаёт владелец базы (supabase/admin.sql), сервер проверяет их при каждом действии
-    const checkAdmin = () => { if (acc) call('admin_me', { p_id: acc.id, p_secret: acc.secret }).then(a => { if (acc && !!a !== !!acc.admin) setAcc(Object.assign({}, acc, { admin: !!a })); }, () => {}); };
-    checkAdmin();
     const asAdmin = async (fn, body) => {
       if (!acc) return { err: 'denied' };
       try { return (await call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body))) || { err: 'net' }; } catch (e) { return { err: 'net' }; }
     };
     net.admin = {
       players: q => asAdmin('admin_players', { p_q: String(q || '') }),
-      act: (target, act, arg) => asAdmin('admin_action', { p_target: target, p_act: act, p_arg: arg == null ? null : String(arg) }).then(r => { if (r && r.ok) setTimeout(pull, 300); return r; }),
+      act: (target, act, arg, reason) => asAdmin('admin_action', { p_target: target, p_act: act, p_arg: arg == null ? null : String(arg), p_reason: reason || null }).then(r => { if (r && r.ok) setTimeout(pull, 300); return r; }),
+      world: (kind, val, hours) => asAdmin('admin_world', { p_kind: kind, p_val: String(val), p_hours: hours || 3 }).then(r => { if (r && r.ok) setTimeout(watch, 300); return r; }),
       journal: () => asAdmin('admin_journal', {}),
     };
     const send = (fn, body) => acc ? call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false) : Promise.resolve(false);

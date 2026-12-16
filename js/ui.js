@@ -311,6 +311,7 @@
       <button class="btn px" data-a="salbum">${_t("Альбом сезонов")}</button>
       <button class="btn px" data-a="herb">${_t("Гербарий · {0}/{1}", CV.herbarium ? CV.herbarium.count() : 0, CV.herbarium ? CV.herbarium.PLANTS.length : 12)}</button>
       <button class="btn px" data-a="report">${_t("Отчёт для учителя")}</button>
+      ${CV.net && CV.net.acc && CV.net.acc.admin && CV.admin ? `<button class="btn orange px" data-a="admin">${_t("Админ-панель")}</button>` : ''}
       <button class="btn px" data-a="set">${_t("Настройки")}</button>
       <button class="btn px" data-a="menu">${_t("Выйти в меню")}</button>
       <p class="hint">${_t("Прогресс сохраняется автоматически")}</p>`);
@@ -328,6 +329,7 @@
       if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
       if (a === 'plan') { ui.close(m); CV.course.plan(); }
       if (a === 'set') ui.settings();
+      if (a === 'admin') { ui.close(m); CV.admin.open(); }
       if (a === 'menu') { CV.save(); ui.closeAll(); CV.game.toMenu(); }
     });
   };

@@ -641,7 +641,14 @@ table.sql-t { border-collapse: collapse; width: 100%; font-family: ui-monospace,
 .adm-head { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .adm-head b { font-size: 12px; } .adm-head small { flex-basis: 100%; color: #8a7f9a; font-size: 12px; }
 .adm-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #2f8a4a; color: #fff; }
-.adm-tag.red { background: #c24470; }
+.adm-tag.red { background: #c24470; } .adm-tag.orange { background: #dd8a3e; }
+.adm-world h4 { margin: 6px 0 0; font-size: 11px; }
+.adm-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.adm-opts .btn { font-size: 10px; padding: 9px 4px; }
+.adm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.adm-line select, .adm-ask select { font: inherit; padding: 6px; border: 2px solid var(--ol); border-radius: 6px; background: #fffaf0; }
+.adm-line .btn { font-size: 10px; padding: 7px 10px; }
+@media (max-width: 560px) { .adm-opts { grid-template-columns: repeat(2, 1fr); } }
 .adm-acts, .adm-ask { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
 .adm-acts .btn, .adm-ask .btn { font-size: 10px; padding: 7px 8px; }
 .adm-ask input { flex: 1; min-width: 120px; }
