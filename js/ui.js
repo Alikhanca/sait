@@ -446,16 +446,19 @@
       <input class="px" data-nick maxlength="14" placeholder="${_t("Ник")}" autocomplete="username" autocapitalize="off" spellcheck="false">
       <input class="px" data-pass type="password" maxlength="64" placeholder="${_t("Пароль")}" autocomplete="current-password">
       <input class="px" data-pass2 type="password" maxlength="64" placeholder="${_t("Повтори пароль")}" autocomplete="new-password">
+      <input class="px" data-email type="email" maxlength="120" placeholder="${_t("Почта для восстановления (необязательно)")}" autocomplete="email" autocapitalize="off">
       <p class="hint err" hidden></p>
       <p class="hint" data-about></p>
+      <button class="btn px" data-forgot>${_t("Забыли пароль?")}</button>
       <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn orange px" data-go></button></div>`, {
       onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
-    const $n = $('[data-nick]', m.el), $p = $('[data-pass]', m.el), $p2 = $('[data-pass2]', m.el);
+    const $n = $('[data-nick]', m.el), $p = $('[data-pass]', m.el), $p2 = $('[data-pass2]', m.el), $e = $('[data-email]', m.el);
+    $('[data-forgot]', m.el).onclick = () => { CV.sfx('click'); ui.close(m); ui.recover($n.value); };
     const err = $('.err', m.el), btn = $('[data-go]', m.el);
     const show = t => { err.textContent = t; err.hidden = !t; if (t) CV.sfx('bad'); };
     function paint() {
       m.el.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('orange', (b.dataset.t === 'reg') === reg));
-      $p2.hidden = !reg;
+      $p2.hidden = !reg; $e.hidden = !reg; $('[data-forgot]', m.el).hidden = reg;
       $p.autocomplete = reg ? 'new-password' : 'current-password';
       btn.textContent = reg ? _t("Создать") : _t("Войти");
       $('[data-about]', m.el).textContent = reg
@@ -474,9 +477,11 @@
         const bad = net.nickErr(nick); if (bad) return show(bad);
         if (pass.length < 4) return show(_t("Пароль: хотя бы 4 символа"));
         if (pass !== $p2.value) return show(_t("Пароли не совпадают"));
+        if ($e.value.trim() && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($e.value.trim())) return show(_t("Почта не похожа на адрес: например, name@mail.ru"));
       } else if (!nick.trim() || !pass) return show(_t("Введи ник и пароль"));
       busy = true; btn.disabled = true; show('');
       const r = reg ? await net.register(nick, pass) : await net.login(nick, pass);
+      if (!r.err && reg && $e.value.trim()) { const e = await net.setEmail($e.value.trim()); if (e.err) ui.toast(e.err, '#c24470'); }
       busy = false; btn.disabled = false;
       if (r.err) return show(r.err);
       CV.sfx('coin');
@@ -487,13 +492,90 @@
     btn.onclick = go;
     $('[data-b]', m.el).onclick = () => ui.close(m);
   };
+  /* ---------- восстановление пароля по почте ---------- */
+  ui.recover = function (nick) {
+    const net = CV.net;
+    let stage = 'nick', who = '';
+    const m = ui.open('ask recover', `<h3 class="px">${_t("Восстановление пароля")}</h3>
+      <div data-s1>
+        <input class="px" data-rnick maxlength="14" placeholder="${_t("Ник")}" autocomplete="username" autocapitalize="off" value="${esc(nick || '')}">
+        <p class="hint">${_t("Пришлём 6-значный код на почту, которую ты указал в аккаунте. Почта нужна заранее: без неё восстановить пароль нельзя.")}</p>
+      </div>
+      <div data-s2 hidden>
+        <p class="hint" data-sent></p>
+        <input class="px" data-code inputmode="numeric" maxlength="6" placeholder="${_t("Код из письма")}" autocomplete="one-time-code">
+        <input class="px" data-rpass type="password" maxlength="64" placeholder="${_t("Новый пароль")}" autocomplete="new-password">
+        <input class="px" data-rpass2 type="password" maxlength="64" placeholder="${_t("Повтори пароль")}" autocomplete="new-password">
+        <button class="btn px" data-again>${_t("Отправить код снова")}</button>
+      </div>
+      <p class="hint err" hidden></p>
+      <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn orange px" data-go>${_t("Отправить код")}</button></div>`, {
+      onKey: e => { if (e.key === 'Enter') { go(); return true; } return e.key !== 'Escape'; } });
+    const $ = s => m.el.querySelector(s);
+    const err = $('.err'), btn = $('[data-go]');
+    const show = t => { err.textContent = t; err.hidden = !t; if (t) CV.sfx('bad'); };
+    let busy = false;
+    async function send() {
+      busy = true; show('');
+      const r = await net.recoverRequest(who);
+      busy = false;
+      if (r.err) return show(r.err);
+      stage = 'code';
+      $('[data-s1]').hidden = true; $('[data-s2]').hidden = false;
+      $('[data-sent]').textContent = _t("Если у аккаунта «{0}» есть почта, код придёт на неё за минуту. Проверь папку «Спам». Код действует 15 минут.", who);
+      btn.textContent = _t("Сменить пароль");
+      $('[data-code]').focus();
+    }
+    async function reset() {
+      const code = $('[data-code]').value.trim(), pass = $('[data-rpass]').value, pass2 = $('[data-rpass2]').value;
+      if (!/^\d{6}$/.test(code)) return show(_t("Введи 6 цифр из письма"));
+      if (pass.length < 4) return show(_t("Пароль: хотя бы 4 символа"));
+      if (pass !== pass2) return show(_t("Пароли не совпадают"));
+      busy = true; show('');
+      const r = await net.recoverReset(who, code, pass);
+      busy = false;
+      if (r.err) return show(r.err);
+      CV.sfx('coin'); ui.close(m);
+      ui.toast(_t("Пароль изменён. Войди с новым паролем"), '#3d8a2a');
+      ui.account(null, 'in');
+    }
+    async function go() {
+      if (busy) return;
+      if (stage === 'nick') {
+        who = net.normNick($('[data-rnick]').value);
+        const bad = net.nickErr(who); if (bad) return show(bad);
+        return send();
+      }
+      return reset();
+    }
+    $('[data-again]').onclick = () => { if (!busy) { CV.sfx('click'); send(); } };
+    btn.onclick = go;
+    $('[data-b]').onclick = () => { CV.sfx('click'); ui.close(m); ui.account(null, 'in'); };
+    setTimeout(() => $(stage === 'nick' ? '[data-rnick]' : '[data-code]').focus(), 50);
+  };
   ui.accountInfo = function (onOut) {
     const net = CV.net;
     const m = ui.open('ask account', `<h3 class="px">${_t("Аккаунт")}</h3>
       <p>${_t("Ты вошёл как")} <b class="px">${esc(net.acc.nick)}</b></p>
       <p class="hint">${_t("Прогресс сохраняется в аккаунте. На другом устройстве войди тем же ником и паролем.")}</p>
+      <p class="hint">${_t("Почта для восстановления пароля:")} <b data-mailtxt>…</b></p>
+      <div class="adm-ask" data-mailform hidden><input class="px" data-mailin type="email" maxlength="120" placeholder="name@mail.ru" autocapitalize="off"><button class="btn orange px" data-mailsave>${_t("Сохранить")}</button></div>
+      <p class="hint err" data-mailerr hidden></p>
+      <button class="btn px" data-mail>${_t("Указать почту")}</button>
       ${net.acc.admin && CV.admin ? `<button class="btn orange px" data-adm>${_t("Админ-панель")}</button>` : ''}
       <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn px" data-out>${_t("Выйти")}</button></div>`);
+    const mailTxt = $('[data-mailtxt]', m.el), mailBtn = $('[data-mail]', m.el), mailForm = $('[data-mailform]', m.el), mailIn = $('[data-mailin]', m.el), mailErr = $('[data-mailerr]', m.el);
+    const paintMail = st => { mailTxt.textContent = st && st.has_email ? st.masked : _t("не указана"); mailBtn.textContent = st && st.has_email ? _t("Сменить почту") : _t("Указать почту"); };
+    net.accountEmail().then(st => { if (m.wrap.isConnected) paintMail(st); });
+    mailBtn.onclick = () => { CV.sfx('click'); mailForm.hidden = !mailForm.hidden; if (!mailForm.hidden) mailIn.focus(); };
+    $('[data-mailsave]', m.el).onclick = async () => {
+      const v = mailIn.value.trim();
+      if (v && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) { mailErr.textContent = _t("Почта не похожа на адрес: например, name@mail.ru"); mailErr.hidden = false; CV.sfx('bad'); return; }
+      const r = await net.setEmail(v);
+      if (r.err) { mailErr.textContent = r.err; mailErr.hidden = false; CV.sfx('bad'); return; }
+      mailErr.hidden = true; mailForm.hidden = true; mailIn.value = ''; CV.sfx('ok');
+      paintMail(r); ui.toast(r.has_email ? _t("Почта сохранена") : _t("Почта удалена из аккаунта"), '#3d8a2a');
+    };
     $('[data-b]', m.el).onclick = () => ui.close(m);
     if ($('[data-adm]', m.el)) $('[data-adm]', m.el).onclick = () => { CV.sfx('click'); ui.close(m); CV.admin.open(); };
     $('[data-out]', m.el).onclick = async () => {

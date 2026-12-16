@@ -142,6 +142,10 @@
       banned: _t("Этот аккаунт заблокирован админом игры"),
       reason: _t("Причина: {0}"),
       net: _t("Нет связи с сервером. Проверь интернет"),
+      bad_email: _t("Почта не похожа на адрес: например, name@mail.ru"),
+      code: _t("Неверный код. Проверь письмо и попробуй ещё раз"),
+      expired: _t("Код истёк. Запроси новый"),
+      tries: _t("Слишком много неверных кодов. Запроси новый через минуту"),
     };
     const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep) : Promise.resolve());
 
@@ -200,6 +204,37 @@
       act: (target, act, arg, reason) => asAdmin('admin_action', { p_target: target, p_act: act, p_arg: arg == null ? null : String(arg), p_reason: reason || null }).then(r => { if (r && r.ok) setTimeout(pull, 300); return r; }),
       world: (kind, val, hours) => asAdmin('admin_world', { p_kind: kind, p_val: String(val), p_hours: hours || 3 }).then(r => { if (r && r.ok) setTimeout(watch, 300); return r; }),
       journal: () => asAdmin('admin_journal', {}),
+    };
+    // почта для восстановления: её указывает сам игрок, наружу уходит только маска (a***@mail.ru)
+    net.setEmail = async function (email) {
+      if (!acc) return { err: 'wrong' };
+      try {
+        const r = await call('set_email', { p_id: acc.id, p_secret: acc.secret, p_email: String(email || '') });
+        if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
+        return { ok: true, has_email: !!r.has_email, masked: r.masked || null };
+      } catch (e) { return { err: ERR.net }; }
+    };
+    net.accountEmail = async function () {
+      if (!acc) return null;
+      try { const r = await call('account_email', { p_id: acc.id, p_secret: acc.secret }); return r && r.ok ? r : null; } catch (e) { return null; }
+    };
+    // код на почту: отвечаем одинаково, есть такой игрок или нет (ответ всегда ok)
+    net.recoverRequest = async function (nick) {
+      const n = net.normNick(nick);
+      if (!n) return { err: ERR.wrong };
+      try {
+        const r = await fetch(cfg.url.replace(/\/+$/, '') + '/functions/v1/recovery', { method: 'POST', headers: H, body: JSON.stringify({ nick: n }) });
+        return r.ok ? { ok: true } : { err: ERR.net };
+      } catch (e) { return { err: ERR.net }; }
+    };
+    net.recoverReset = async function (nick, code, pass) {
+      const n = net.normNick(nick);
+      if (!n || !String(code || '').trim()) return { err: ERR.code };
+      if (String(pass || '').length < 4) return { err: ERR.bad_pass };
+      try {
+        const r = await call('recovery_reset', { p_nick: n, p_code: String(code).trim(), p_pass: String(pass) });
+        return r && r.ok ? { ok: true } : { err: ERR[r && r.err] || ERR.net };
+      } catch (e) { return { err: ERR.net }; }
     };
     const send = (fn, body) => acc ? call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false) : Promise.resolve(false);
     net.submit = (nick, score, dir) => send('submit_score', { p_nick: String(nick).slice(0, 16), p_score: Math.round(score), p_dir: String(dir || '') });
