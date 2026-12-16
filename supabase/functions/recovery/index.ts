@@ -61,6 +61,20 @@ export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fet
   return json({ ok: true });
 }
 
+type Env = { url: string; serviceKey: string; gmailUser: string; gmailPass: string };
+type Mailer = (to: string, subject: string, text: string, html: string) => Promise<unknown>;
+
+// отправка через SMTP Gmail: адрес и пароль приложения берутся из секретов функции
+function gmailMailer(env: Env): Mailer {
+  const t = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    auth: { user: env.gmailUser, pass: env.gmailPass },
+  });
+  return (to, subject, text, html) => t.sendMail({ from: `CapEdu Valley <${env.gmailUser}>`, to, subject, text, html });
+}
+
 // в Supabase функция запускается сама; в тестах handle() вызывается напрямую
 // deno-lint-ignore no-explicit-any
 const D = (globalThis as any).Deno;
