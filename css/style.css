@@ -1059,6 +1059,16 @@ table.tc tr.none td { color: #8a7f9a; }
 .tr-talk img { width: 72px; height: 72px; image-rendering: pixelated; background: #fff3d6; border: 3px solid var(--ol); border-radius: 8px; flex: none; }
 .tr-talk b { font-size: 14px; } .tr-talk p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
 @media (max-width: 600px) { .tr-talk img { width: 52px; height: 52px; } .tr-talk p { font-size: 13px; } }
+.tr-sheet .tr-scene { width: auto; max-width: 100%; max-height: 24vh; margin: 0 auto; }
+.tr-list { list-style: none; margin: 8px 0; padding: 0; }
+.tr-list li { display: flex; gap: 10px; align-items: center; padding: 4px 2px; border-bottom: 1px dashed rgba(0,0,0,.15); }
+.tr-list img { width: 40px; height: 40px; image-rendering: pixelated; background: #fff3d6; border: 2px solid var(--ol); border-radius: 6px; flex: none; }
+.tr-list div { flex: 1; } .tr-list b { font-size: 14px; display: block; } .tr-list small { font-size: 12px; color: #8a7f9a; }
+.tr-list i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d8ccbc; display: grid; place-items: center; font-style: normal; font-weight: bold; color: #fff; flex: none; }
+.tr-list li.on i { background: #2f8a4a; border-color: #2f8a4a; }
+.rd-bar { position: relative; height: 22px; margin: 8px 0; background: #e0d6c6; border: 2px solid var(--ol); border-radius: 6px; overflow: hidden; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; font-size: 11px; font-weight: bold; }
+.rd-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #7fc46a; }
+.rd-bar span { position: relative; }
 .modal.pause [data-a=menu] { grid-column: 1 / -1; }
 /* гербарий */
 .ask.herbarium { width: min(560px, 96vw); max-height: 94vh; overflow: auto; }

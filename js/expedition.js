@@ -1,9 +1,9 @@
-/* CapEdu Valley — экспедиция на поезде в город Жибек-Жолы. Билет даёт аким города, когда закрыто 6 модулей курса.
-   Пять остановок: вагон, вокзал, базар, обсерватория, ковровая мастерская. На каждой — новый житель и задачи по Python
-   (что выведет код). Нужно 2 верных из 3, тогда поезд едет дальше. Прогресс сохраняется: можно вернуться и продолжить. */
+/* CapEdu Valley — экспедиция в Жибек-Жолы. Билет продают в кассе вокзала в Городе (railway.js), едешь на настоящем поезде.
+   Пять жителей с задачами по Python (что выведет код): проводник Ержан в поезде, начальник вокзала Мейрам, купец Самат на базаре,
+   астроном Айым у обсерватории и мастерица Ұлдана у ковровой мастерской. Нужно 2 верных из 3 — и отметка в путевом листе.
+   Собрал все пять отметок — экспедиция пройдена. Порядок любой, прогресс сохраняется. */
 (function () {
   const CV = window.CV, P = CV.P, ui = CV.ui, esc = CV.esc;
-  const NEED = 6; // модулей курса для билета
   const PY = _t("Что выведет этот код на Python?");
 
   /* ---------- новые персонажи ---------- */
@@ -19,14 +19,14 @@
   /* ---------- остановки ---------- */
   const STOPS = [
     { id: 'train', who: 'erzhan', name: _t("Ержан · проводник"), place: _t("Вагон №4"), bg: '#d6e4f7', scene: 'train',
-      text: _t("Добро пожаловать в поезд «Долина — Жибек-Жолы»! Я Ержан, проводник. Пока едем, помоги мне посчитать вагоны и места — я как раз учу Python."),
+      text: _t("Добро пожаловать в поезд «Город — Жибек-Жолы»! Я Ержан, проводник. Пока едем, помоги мне посчитать вагоны и места — я как раз учу Python."),
       q: [
         { q: PY, code: _t("wagons = ['А', 'Б', 'В', 'Г']\nprint(len(wagons))"), o: ['4', '3', '5', _t("Ошибка")], why: _t("len() возвращает количество элементов списка.") },
         { q: PY, code: 'seat = 17\nwagon = seat // 10 + 1\nprint(wagon)', o: ['2', '1', '1.7', '3'], why: _t("17 // 10 = 1 (деление нацело), плюс 1 — второй вагон.") },
         { q: PY, code: "for w in range(1, 4):\n    print(w, end=' ')", o: ['1 2 3', '1 2 3 4', '0 1 2 3', '0 1 2'], why: _t("range(1, 4) — числа от 1 до 3: правая граница не входит.") },
       ] },
     { id: 'station', who: 'meiram', name: _t("Мейрам · начальник вокзала"), place: _t("Вокзал Жибек-Жолы"), bg: '#f3d0cb', scene: 'station',
-      text: _t("Приехали! Я Мейрам, начальник вокзала. Расписание поездов у нас хранится в словаре: название города — время отправления. Проверим, как ты в нём разбираешься."),
+      text: _t("Добро пожаловать в Жибек-Жолы! Я Мейрам, начальник вокзала. Расписание поездов у нас хранится в словаре: название города — время отправления. Проверим, как ты в нём разбираешься."),
       q: [
         { q: PY, code: _t("trains = {'Алматы': '08:15', 'Туркестан': '14:40'}\nprint(trains['Туркестан'])"), o: ['14:40', '08:15', _t("Туркестан"), _t("Ошибка")], why: _t("По ключу словаря получаем его значение.") },
         { q: PY, code: _t("trains = {'Алматы': '08:15'}\ntrains['Шымкент'] = '19:05'\nprint(len(trains))"), o: ['2', '1', '3', _t("Ошибка")], why: _t("Присваивание по новому ключу добавляет пару в словарь.") },
@@ -47,7 +47,7 @@
         { q: PY, code: _t("planet = 'Марс'\nprint(planet[0])"), o: [_t("М"), _t("Марс"), _t("с"), _t("Ошибка")], why: _t("Индексы в Python начинаются с нуля: [0] — первая буква.") },
       ] },
     { id: 'carpets', who: 'uldana', name: _t("Ұлдана · мастерица"), place: _t("Ковровая мастерская"), bg: '#f5d0c6', scene: 'carpets',
-      text: _t("Я Ұлдана, тку текеметы и сырмаки. Узор ковра — это тот же цикл: повторяй мотив ряд за рядом. Последняя задачка — и твоя экспедиция завершена!"),
+      text: _t("Я Ұлдана, тку текеметы и сырмаки. Узор ковра — это тот же цикл: повторяй мотив ряд за рядом. Поможешь с моим кодом?"),
       q: [
         { q: PY, code: "for i in range(1, 4):\n    print('*' * i, end=' ')", o: ['* ** ***', '*** ** *', '1 2 3', '* * *'], why: _t("Строку можно умножить на число: '*' * 3 — это '***'.") },
         { q: PY, code: _t("colors = ['красный', 'синий']\nfor c in colors:\n    print(c[0], end='')"), o: [_t("кс"), _t("красныйсиний"), _t("к с"), _t("Ошибка")], why: _t("Для каждого цвета печатаем первую букву без перевода строки.") },
@@ -124,64 +124,70 @@
     return c;
   }
 
-  const st = () => { const s = CV.state; s.trip = s.trip || { stop: 0, done: 0, runs: 0 }; return s.trip; };
-  const unlocked = s => !!CV.course && CV.course.doneCount(s) >= NEED;
+  // прогресс: got — у кого из жителей уже есть отметка; старое сохранение (stop — номер остановки) переводится
+  const st = () => {
+    const s = CV.state; s.trip = s.trip || { done: 0, runs: 0 };
+    const tr = s.trip;
+    if (!tr.got) { tr.got = {}; for (let i = 0; i < Math.min(tr.done ? STOPS.length : tr.stop || 0, STOPS.length); i++) tr.got[STOPS[i].id] = 1; delete tr.stop; }
+    return tr;
+  };
+  const has = id => !!st().got[id];
+  const gotCount = () => STOPS.filter(S => has(S.id)).length;
 
-  /* ---------- окно экспедиции ---------- */
-  let anim = 0;
-  function show(i) {
-    const S = STOPS[i], tr = st();
-    const m = ui.open('ask trip', `
-      <div class="tr-head"><span class="px">${_t("Экспедиция · {0}", esc(S.place))}</span><span class="px tr-n">${i + 1}/${STOPS.length}</span></div>
-      <canvas class="tr-scene" width="${W}" height="${H}"></canvas>
-      <div class="tr-dots">${STOPS.map((x, j) => `<i class="${j < tr.stop ? 'on' : j === i ? 'cur' : ''}"></i>`).join('')}</div>
-      <div class="tr-talk"><img src="${CV.portraitURL(S.who)}" alt=""><div><b>${esc(S.name)}</b><p>${esc(S.text)}</p></div></div>
-      <div class="row2"><button class="btn orange px" data-go>${_t("Решить задачу")}</button><button class="btn px" data-x>${_t("Вернуться в долину")}</button></div>`);
-    const cv = m.el.querySelector('canvas'), g = cv.getContext('2d');
-    const t0 = performance.now();
-    const loop = () => { if (!m.wrap.isConnected) return; g.drawImage(paint(S.scene, (performance.now() - t0) / 1000), 0, 0); if (S.scene === 'train') anim = requestAnimationFrame(loop); };
-    loop();
-    m.cleanup = () => cancelAnimationFrame(anim);
-    m.el.querySelector('[data-x]').onclick = () => { ui.close(m); ui.toast(_t("Поезд подождёт: продолжить экспедицию можно у акима в городе"), '#2b4f99'); };
-    m.el.querySelector('[data-go]').onclick = () => { ui.close(m); quiz(i); };
+  // разговор с жителем: его задача или ещё одна, если отметка уже есть
+  function talk(id, n) {
+    const i = STOPS.findIndex(S => S.id === id), S = STOPS[i], got = has(id);
+    ui.dialog({ who: S.who, name: S.name, bg: (n && n.bg) || S.bg, text: got ? _t("Рад снова видеть! Отметка в путевом листе у тебя уже есть. Хочешь ещё задачку на Python?") : S.text, options: [
+      { t: got ? _t("Ещё задачку") : _t("Решить задачу (2 из 3)"), fn: () => quiz(i) },
+      { t: _t("Путевой лист ({0}/{1})", gotCount(), STOPS.length), fn: progress },
+      { t: _t("Позже") }] });
   }
-  function quiz(i) {
+  function quiz(i, after) {
     const S = STOPS[i];
     CV.mini.quiz({
       title: S.place, icon: 'book', questions: CV.mini.pickQ(S.q, 3), cls: 'small',
       done(right, total) {
         const tr = st();
         if (right >= 2) {
-          if (tr.stop <= i) { tr.stop = i + 1; CV.reward({ stars: 30 + right * 10, xp: { cs50: 15, fullstack: 10 } }); }
+          const first = !tr.got[S.id];
+          tr.got[S.id] = 1;
+          const rew = first ? CV.reward({ stars: 30 + right * 10, xp: { cs50: 15, fullstack: 10 } }) : CV.reward({ stars: 10 });
           CV.save();
-          if (i + 1 < STOPS.length) ui.result({ win: true, title: _t("Отлично!"), stats: [[right + '/' + total, _t("верно")]], text: _t("Следующая остановка: {0}", esc(STOPS[i + 1].place)), onClose: () => show(i + 1) });
-          else finale();
-        } else ui.result({ win: false, title: _t("Ещё попытка"), stats: [[right + '/' + total, _t("верно")], ['2', _t("нужно")]], text: _t("Посмотри внимательно на код и попробуй снова."), retry: () => quiz(i) });
+          if (first && gotCount() === STOPS.length && !tr.done) return finale(after);
+          ui.result({ win: true, title: _t("Отлично!"), stats: [[right + '/' + total, _t("верно")], [gotCount() + '/' + STOPS.length, _t("отметок")]], reward: rew,
+            text: gotCount() < STOPS.length ? _t("Отметка в путевом листе! Осталось: {0}", esc(STOPS.filter(x => !tr.got[x.id]).map(x => x.name.split(' · ')[0]).join(', '))) : _t("Все отметки собраны. Спасибо, что помогаешь жителям!"),
+            onClose: after });
+        } else ui.result({ win: false, title: _t("Ещё попытка"), stats: [[right + '/' + total, _t("верно")], ['2', _t("нужно")]], text: _t("Посмотри внимательно на код и попробуй снова."), retry: () => quiz(i, after), onClose: after });
       },
     });
   }
-  function finale() {
-    const s = CV.state, tr = st(), first = !tr.done;
-    tr.done = tr.done || s.day; tr.runs = (tr.runs || 0) + 1; tr.stop = 0;
-    const rew = first ? CV.reward({ stars: 200, coins: 100, xp: { fullstack: 60 } }) : CV.reward({ stars: 20 });
+  function finale(after) {
+    const s = CV.state, tr = st();
+    tr.done = s.day; tr.runs = (tr.runs || 0) + 1;
+    const rew = CV.reward({ stars: 200, coins: 100, xp: { fullstack: 60 } });
     CV.game.cheer && CV.game.cheer();
-    ui.result({ win: true, title: _t("Экспедиция завершена!"), stats: [[STOPS.length + '/' + STOPS.length, _t("остановок")]], reward: rew,
-      text: first ? _t("Ты проехал по Шёлковому пути с Python в рюкзаке: списки, словари, условия, функции и циклы. В шкафу дома ждёт тюбетейка путешественника!")
-        : _t("Ещё одна поездка позади. Жибек-Жолы всегда рад гостям!") });
+    ui.result({ win: true, title: _t("Экспедиция завершена!"), stats: [[STOPS.length + '/' + STOPS.length, _t("отметок")]], reward: rew,
+      text: _t("Ты проехал по Шёлковому пути с Python в рюкзаке: списки, словари, условия, функции и циклы. В шкафу дома ждёт тюбетейка путешественника!"), onClose: after });
     CV.save();
   }
-  function open() {
-    const s = CV.state;
-    if (!unlocked(s)) return ui.toast(_t("Билет на поезд дают тем, кто закрыл {0} модулей курса. Сейчас: {1}", NEED, CV.course.doneCount()), '#2b4f99');
+  // путевой лист: кто где живёт и у кого уже есть отметка
+  function progress() {
     const tr = st();
-    show(Math.min(tr.stop || 0, STOPS.length - 1));
+    const m = ui.open('ask trip tr-sheet', `
+      <div class="tr-head"><span class="px">${_t("Путевой лист · Жибек-Жолы")}</span><span class="px tr-n">${gotCount()}/${STOPS.length}</span></div>
+      <canvas class="tr-scene" width="${W}" height="${H}"></canvas>
+      <ul class="tr-list">${STOPS.map(S => `<li class="${tr.got[S.id] ? 'on' : ''}"><img src="${CV.portraitURL(S.who)}" alt=""><div><b>${esc(S.name)}</b><small>${esc(S.place)}</small></div><i>${tr.got[S.id] ? '✓' : ''}</i></li>`).join('')}</ul>
+      <p class="hint">${tr.done ? _t("Экспедиция пройдена! К жителям можно приезжать за новыми задачками.") : _t("Билет — в кассе вокзала на востоке Города. Туда и обратно — 30 монет.")}</p>
+      <div class="row2"><button class="btn green px" data-x>${_t("Понятно")}</button></div>`);
+    m.el.querySelector('canvas').getContext('2d').drawImage(paint('station', 0), 0, 0);
+    m.el.querySelector('[data-x]').onclick = () => { CV.sfx('click'); ui.close(m); };
   }
   // строка в разговоре с акимом
   function option() {
-    const s = CV.state, tr = st();
-    if (!unlocked(s)) return { t: _t("Экспедиция в Жибек-Жолы (нужно {0} модулей курса)", NEED), fn: open };
-    return { t: tr.stop ? _t("Продолжить экспедицию ({0}/{1})", tr.stop + 1, STOPS.length) : tr.done ? _t("Снова в Жибек-Жолы") : _t("Билет в экспедицию на поезде!"), fn: open };
+    return { t: _t("Как попасть в Жибек-Жолы?"), fn: () => ui.dialog({ who: 'akim', name: _t("Аким Бекзат"), bg: '#f3d0cb',
+      text: _t("Вокзал — на востоке города, в конце главной улицы. Купи билет в кассе, выйди на перрон за вокзалом и садись в поезд. В Жибек-Жолы тебя ждут пять задач по Python: проводник Ержан, начальник вокзала Мейрам, купец Самат, астроном Айым и мастерица Ұлдана."),
+      options: [{ t: _t("Путевой лист ({0}/{1})", gotCount(), STOPS.length), fn: progress }, { t: _t("Спасибо!") }] }) };
   }
 
-  CV.expedition = { STOPS, open, option, unlocked, show, paint, NEED };
+  CV.expedition = { STOPS, talk, quiz, progress, option, paint, has, gotCount, open: progress };
 })();

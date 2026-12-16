@@ -230,7 +230,7 @@
       { t: _t("Сыграй в хакатон на острове"), d: !!(s.hack && s.hack.runs), extra: true },
       { t: _t("Обгони призрака в Код-саде"), d: !!(s.ghostWon && Object.keys(s.ghostWon).length), extra: true },
       { t: _t("Вырасти кристальный цветок с ярмарочного семени"), d: (s.crystals || 0) > 0, extra: true },
-      { t: _t("Съезди в экспедицию в Жибек-Жолы (билет у акима, после 6 модулей)"), d: !!(s.trip && s.trip.done), extra: true },
+      { t: _t("Съезди в экспедицию в Жибек-Жолы (билет — на вокзале в Городе)"), d: !!(s.trip && s.trip.done), extra: true },
       { t: _t("Помоги Серику с лесной переписью (вечером, после 17:00)"), d: !!(s.forest && s.forest.lvl), extra: true },
       { t: _t("Пройди уроки безопасности у почтальона Айдоса"), d: !!CV.security && CV.security.score(s) >= 3, extra: true },
       { t: _t("Приготовь блюдо казахской кухни у Жанар"), d: (s.cooked || 0) > 0, extra: true },

@@ -214,7 +214,7 @@
     const g = CV.game, P = g.player;
     let L;
     if (g.area) L = g.area.npcs.concat(g.area.walkers || []);
-    else if (!g.home && !g.cave) { const far = new Set(['city', 'island'].flatMap(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); })); L = g.people().filter(n => !far.has(n)); }
+    else if (!g.home && !g.cave) { const far = new Set(['city', 'island', 'zhibek'].flatMap(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); })); L = g.people().filter(n => !far.has(n)); }
     else return null;
     return L.find(n => !n.inside && n.vis !== 0 && Math.hypot(n.x - P.x, n.y - P.y) < 40) || null;
   }
@@ -227,6 +227,7 @@
     { id: 'winter', n: _t("Зимняя долина"), t: g => CV.season().id === 'winter' && !g.area && !g.home && !g.cave },
     { id: 'skate', n: _t("На катке"), t: g => g.onIce },
     { id: 'island', n: _t("Остров хакатона"), t: g => !!g.area && g.area.id === 'island' },
+    { id: 'silk', n: _t("На Шёлковом пути"), t: g => !!g.area && g.area.id === 'zhibek' },
     { id: 'cave', n: _t("В глубине шахты"), t: g => !!g.cave },
     { id: 'cozy', n: _t("Уютный дом"), t: g => g.home && CV.furniture && CV.furniture.ITEMS.filter(i => CV.furniture.has(i.id)).length >= 3 },
   ];

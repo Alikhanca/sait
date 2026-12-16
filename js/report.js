@@ -30,7 +30,7 @@
     add(_t("Проекты"), 'Demo Day', s.demoDone ? _t("выступил") : _t("нет"));
     add(_t("Практика"), _t("Код-сад: уровней"), _t("{0} из {1}", s.codeLevel || 0, CV.codeGarden.LEVELS.length));
     if (CV.forest) add(_t("Практика"), _t("Лесная перепись: задач"), _t("{0} из {1}", CV.forest.done(s), CV.forest.LEVELS.length));
-    add(_t("Практика"), _t("Экспедиция в Жибек-Жолы"), s.trip && s.trip.done ? _t("пройдена (день {0})", s.trip.done) : s.trip && s.trip.stop ? _t("остановка {0} из 5", s.trip.stop + 1) : _t("нет"));
+    add(_t("Практика"), _t("Экспедиция в Жибек-Жолы"), s.trip && s.trip.done ? _t("пройдена (день {0})", s.trip.done) : CV.expedition && CV.expedition.gotCount() ? _t("отметок {0} из 5", CV.expedition.gotCount()) : _t("нет"));
     add(_t("Практика"), _t("Уроки Git"), _t("{0} из {1}", s.git || 0, CV.git.LEVELS.length));
     for (const [id, n] of [['guess', _t("Угадай вывод")], ['assemble', _t("Сборка строки")], ['regex', _t("Регулярка-ловушка")], ['review', _t("Ревью кода")], ['docker', _t("Docker-склад")], ['merge', _t("Конфликт слияния")], ['layout', _t("Вёрстка по макету")], ['outlier', _t("Найди выброс")]])
       add(_t("Практика"), n, p[id] ? _t("пройдено {0} раз", p[id]) : _t("нет"));

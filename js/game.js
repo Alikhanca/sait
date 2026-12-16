@@ -73,6 +73,11 @@
     akim: { act: 'stamp', face: 0, until: 19 * 60 },      // аким — подписывает и штампует указы
     kamila: { act: 'mic', face: 0 },      // организатор хакатона — объявляет в микрофон
     guest: { act: 'camera', face: 0 },    // гость недели — фотографирует город
+    // Жибек-Жолы: жители ждут путешественников с поезда в любое время
+    meiram: { act: 'stamp', face: 0, night: true },  // начальник вокзала штампует путевые листы
+    samat: { act: 'crate', face: 0, night: true },   // купец носит ящики с курагой
+    ayim: { act: 'scope', face: 2, night: true },    // астроном смотрит в телескоп
+    uldana: { act: '', face: 0, night: true },       // мастерица у ковров
   };
   const jobFor = id => JOBS[id] || (/^guest/.test(id) ? JOBS.guest : { act: '', face: 0 });
   // у каждого 2–3 места рядом с домом, между которыми он ходит; путь между ними должен быть свободен
@@ -314,6 +319,7 @@
       L.push({ x: o.x + 15, y: o.y + 6, r: 16, label: _t("Сесть на лавочку"), act: () => sitOn(o) });
   }
   function findTarget() {
+    if (pl.ride) return null; // едет в поезде
     if (pl.sit) { // на лавочке у катка можно переобуться: E — коньки, шаг — встать
       const st = pl.sit, s = CV.state;
       if (st.shoe) return { label: st.shoe.on ? _t("Надеваю коньки…") : _t("Переобуваюсь…"), act: () => {} };
@@ -333,7 +339,7 @@
     return best;
   }
   function act() {
-    if (CV.paused || tr || pl.act) return;
+    if (CV.paused || tr || pl.act || pl.ride) return;
     const t = findTarget();
     if (t) t.act();
     else { const it = CV.state.inv[CV.state.sel]; if (it && CV.FOOD[it.id]) CV.eat(it.id); }
@@ -498,16 +504,26 @@
   }
 
   /* ---------- отдельные карты: город и остров ---------- */
+  // загрузка из Жибек-Жолы — как из Города: у северной дороги долины
   const AREA_BACK = { city: () => ({ x: 25 * T, y: 3 * T, dir: 0 }), island: () => ({ x: W.boat.x + 8, y: W.boat.y - 20, dir: 0 }) };
-  function enterArea(id) {
+  AREA_BACK.zhibek = AREA_BACK.city;
+  const AREA_HELLO = {
+    city: [() => _t("Добро пожаловать в Город! Загляни к акиму в ратушу, на рынок, в парк и на стадион"), () => _t("Город"), '#9b5de5'],
+    island: [() => _t("Остров хакатона! Поговори с Камилой у сцены"), () => _t("Остров хакатона"), '#e0457b'],
+    zhibek: [() => _t("Жибек-Жолы! Поговори с жителями: у каждого есть задача на Python"), () => _t("Жибек-Жолы"), '#1e7a7a'],
+  };
+  // how === 'train' — приехал поездом: выходишь на перрон у вагона
+  function enterArea(id, how) {
     if (tr) return;
     fadeTo(() => {
       area = CV.areas.get(id);
-      putAt(area.spawn);
+      const at = area.train ? CV.rail.enter(area, how) : null;
+      putAt(at || area.spawn);
       CV.sfx('click');
       const s = CV.state; s.visited = s.visited || {};
       const first = !s.visited[id]; s.visited[id] = true;
-      setTimeout(() => ui.toast(id === 'city' ? (first ? _t("Добро пожаловать в Город! Загляни к акиму в ратушу, на рынок, в парк и на стадион") : _t("Город")) : (first ? _t("Остров хакатона! Поговори с Камилой у сцены") : _t("Остров хакатона")), id === 'city' ? '#9b5de5' : '#e0457b'), 350);
+      const H = AREA_HELLO[id];
+      setTimeout(() => ui.toast(first ? H[0]() : H[1](), H[2]), 350);
       CV.save();
     });
   }
@@ -677,7 +693,9 @@
 
   function showAreaMap() {
     const A = area, k = 6;
-    const hint = A.id === 'city' ? _t("Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на северо-востоке.") : _t("Лодка до Git-причала ждёт на южном мостике.");
+    const hint = A.id === 'city' ? _t("Дорога в долину — на юге, по проспекту вниз. Рынок — на Жилой улице, парк с прудом — на юго-востоке, стадион — на севере, вокзал — на востоке.")
+      : A.id === 'zhibek' ? _t("Вокзал и перрон — на севере. Базар у караван-сарая — на западе, оазис — в центре, ковровая мастерская и обсерватория на холме — на востоке.")
+      : _t("Лодка до Git-причала ждёт на южном мостике.");
     const { c, x, dot, blinkMe } = openMap(CV.esc(A.name), A.MW * k, A.MH * k, k, `<p class="hint">${hint}</p>`);
     x.drawImage(A.groundCanvas, 0, 0, c.width, c.height);
     for (const o of [...A.objects].sort((a, b) => a.sy - b.sy)) x.drawImage(o.img, o.x / T * k, o.y / T * k, o.img.width / T * k, o.img.height / T * k);
@@ -707,7 +725,7 @@
   // герой дома, у кровати: так начинается каждый день и каждый заход в игру
   function putHome() {
     cave = null; area = null; tr = null; home = true;
-    pl.sit = null; pl.shot = null; pl.act = null; pl.vx = pl.vy = 0;
+    pl.ride = null; pl.sit = null; pl.shot = null; pl.act = null; pl.vx = pl.vy = 0;
     pl.anim = 0; putAt({ x: 50, y: 92, dir: 0 });
   }
   // спать можно только вечером: с 21:00. В 22:00 пора домой, а в 2:00 ночи герой засыпает прямо там, где стоит
@@ -818,7 +836,7 @@
   }
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
-  const people = () => NPCS.concat(CV.village.list, ...['city', 'island'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
+  const people = () => NPCS.concat(CV.village.list, ...['city', 'island', 'zhibek'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
   CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, goSleep, canSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
@@ -1157,7 +1175,7 @@
       if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
       if (!dx && !dy) { dx = joy.x; dy = joy.y; }
       if (pl.dizzy > 0) { pl.dizzy = Math.max(0, pl.dizzy - dt); dx = 0; dy = 0; }
-      if (tr || pl.act) { dx = 0; dy = 0; }
+      if (tr || pl.act || pl.ride) { dx = 0; dy = 0; }
       if (pl.act) tickAct(dt);
       if (pl.sit) { tickSit(dt, dx || dy ? (Math.abs(dy) >= Math.abs(dx) ? (dy < 0 ? 3 : 0) : (dx < 0 ? 1 : 2)) : -1); dx = 0; dy = 0; } // шаг с лавочки — встать
       if (pl.shot) tickShot(dt);
@@ -1196,6 +1214,7 @@
       // переходы по краю карты: северная дорога ведёт в город, южная дорога города — обратно
       if (!tr && !area && !cave && !home && pl.y < 14 && pl.x > 23 * T && pl.x < 27 * T) enterArea('city');
       if (!tr && area && area.id === 'city' && pl.y > area.h - 6) leaveArea();
+      if (area && area.train) CV.rail.tick(area, dt); // поезд подходит, стоит и уходит
       if (area && area.walkers) { cityTick(area, dt); chatter(dt, area.walkers.filter(w => !w.inside && w.side === undefined && w.goalie === undefined), area.npcs.filter(present), true); }
       else if (!area && !cave && !home) chatter(dt, CV.village.list.filter(v => !v.inside).map(v => (v.vil = true, v)), NPCS.filter(present), false);
       s.playSec = (s.playSec || 0) + dt; // время в игре — для отчёта учителю
@@ -1318,6 +1337,7 @@
     lx.fillStyle = '#2b2b38'; lx.fillRect(X + hx, Y + by, hw, 1);
   }
   function drawPlayer() {
+    if (pl.ride) return; // сидит в вагоне
     const a = pl.act, dz = pl.dizzy > 0;
     if (a && a.k === 'sleep') return drawSleep(a);
     if (pl.sit) { // сидит на лавочке
@@ -1810,7 +1830,7 @@
     const A = area, m = CV.state.minutes / 60;
     follow(A.w, A.h);
     const seNow = CV.season().id;
-    lx.fillStyle = A.id === 'island' ? '#4a9fd8' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
+    lx.fillStyle = A.id === 'island' ? '#4a9fd8' : A.id === 'zhibek' ? '#e3bd80' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
     ground(A.groundCanvas, seNow, iced && A.waterTiles);
     if (A.id === 'city') roads('city', A.get, A.MW, A.MH, seNow, CV.life.puddles());
@@ -1836,8 +1856,10 @@
     if (A.walkers) for (const w of A.walkers) if (!w.inside) list.push({ sy: w.y, walker: w });
     if (A.ball) list.push({ sy: A.ball.y, ball: A.ball });
     if (A.skate) for (const k of skaters(CITY_SKATERS, A.skateOval || (A.skateOval = ovalOf(A.skate)))) list.push({ sy: k.y, skater: k });
+    if (A.train && A.train.state !== 'away') list.push({ sy: A.train.sy, train: A.train });
     for (const o of byDepth(list)) {
       if (o.player) drawPlayer();
+      else if (o.train) CV.rail.draw(lx, o.train, cam);
       else if (o.pet) drawPet();
       else if (o.anpc) drawMentor(o.anpc, false);
       else if (o.walker) {
@@ -2017,6 +2039,7 @@
     lx.restore();
   }
   function drawPet() {
+    if (pl.ride) return; // Байт едет с тобой в рюкзаке
     shadow(pet.x - cam.x, pet.y - cam.y, 5);
     const fr = CV.spr.cat[pet.face > 0 ? 'r' : 'l'][pet.moving ? Math.floor(pet.anim) % 2 : 0];
     const bob = (!pet.moving && Math.floor(time * 1.5) % 4 === 0 ? 1 : 0) - Math.round(Math.sin(Math.max(0, pet.jump || 0) / 0.5 * Math.PI) * 6); // дышит, подпрыгивает
