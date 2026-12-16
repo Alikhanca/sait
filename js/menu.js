@@ -5,6 +5,7 @@ CV.menuScene = function (G) {
   const P = CV.P, ui = CV.ui, $ = ui.$, md = CV.art.md;
   const { lx, gx, glowC, cv, occlude, glowStart } = G;
   let grassPat = null;
+  const shadeC = new Map(); // тёмные силуэты домов и деревьев для ночи
   /* персонаж в меню: гуляет, заходит в дома, машет, если на него нажать.
      Координаты по x — доли ширины экрана, чтобы сцена не ломалась при повороте телефона */
   const DOORS = [0.17, 0.83];
@@ -231,7 +232,19 @@ CV.menuScene = function (G) {
     G.glowOn = true;
     glowStart();
     const nightLight = clamp01((0.62 - sk.b) / 0.3);
-    for (const it of items.slice(0, 2)) lx.drawImage(it.img, it.x, it.y);
+    // ночь затемняет землю ниже горизонта; то, что поднимается выше (крыши, кроны), затемняем отдельно — по силуэту
+    const shade = it => {
+      if (na <= 0.01 || it.y >= gy) return;
+      let c = shadeC.get(it.img);
+      if (!c) { c = CV.gfx.mk(it.img.width, it.img.height); shadeC.set(it.img, c); }
+      const [sc, sx] = c, col = rgb(duskC);
+      if (sc.col !== col) {
+        sc.col = col; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, sc.width, sc.height); sx.drawImage(it.img, 0, 0);
+        sx.globalCompositeOperation = 'source-atop'; sx.fillStyle = col; sx.fillRect(0, 0, sc.width, sc.height);
+      }
+      lx.save(); lx.beginPath(); lx.rect(0, 0, G.VW, gy); lx.clip(); lx.globalAlpha = na; lx.drawImage(sc, it.x, it.y); lx.restore();
+    };
+    for (const it of items.slice(0, 2)) { lx.drawImage(it.img, it.x, it.y); shade(it); }
     for (const i of [0, 1]) {
       const hx = items[i].x, hy = items[i].y;
       if (mp.door[i] > 0) {
@@ -243,7 +256,7 @@ CV.menuScene = function (G) {
       if (L > 0) { gx.globalAlpha = 0.75 * L; gx.fillStyle = '#ffd26e'; for (const wx of [17, 63]) gx.fillRect(hx + wx + 2, hy + 57, 12, 10); }
     }
     gx.globalAlpha = 1;
-    for (const it of items.slice(2)) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); occlude(it.img, it.x, it.y); }
+    for (const it of items.slice(2)) { if (it.sh) shadowAt(it.x + 17, it.y + 38, 12); lx.drawImage(it.img, it.x, it.y); shade(it); occlude(it.img, it.x, it.y); }
     // персонаж
     if (mp.st !== 'inside') {
       const px = Math.round(G.VW * mp.f), feet = py + 12 + Math.round(mp.yo);

@@ -510,8 +510,16 @@
   const AREA_HELLO = {
     city: [() => _t("Добро пожаловать в Город! Загляни к акиму в ратушу, на рынок, в парк и на стадион"), () => _t("Город"), '#9b5de5'],
     island: [() => _t("Остров хакатона! Поговори с Камилой у сцены"), () => _t("Остров хакатона"), '#e0457b'],
-    zhibek: [() => _t("Жибек-Жолы! Поговори с жителями: у каждого есть задача на Python"), () => _t("Жибек-Жолы"), '#1e7a7a'],
+    zhibek: [() => _t("Жибек-Жолы! Поговори с жителями: у каждого есть задача на Python"), () => zhibekSnow() ? _t("Жибек-Жолы: выпал снег — здесь это редкость!") : _t("Жибек-Жолы"), '#1e7a7a'],
   };
+  // Жибек-Жолы на юге: весной и осенью там как летом, снега нет даже на крышах.
+  // Зимой снег выпадает только в отдельные дни (примерно каждый третий), в остальные — тепло и сухо
+  function zhibekSnow() {
+    if (CV.season().id !== 'winter') return false;
+    let h = Math.imul(CV.calDay() ^ 0x5bd1e995, 2654435761) >>> 0; h ^= h >>> 15;
+    return h % 3 === 0;
+  }
+  const looks = A => A.id === 'zhibek' ? (zhibekSnow() ? 'winter' : 'summer') : CV.season().id; // как выглядит карта в этот день
   // how === 'train' — приехал поездом: выходишь на перрон у вагона
   function enterArea(id, how) {
     if (tr) return;
@@ -1862,7 +1870,7 @@
   function renderArea() {
     const A = area, m = CV.state.minutes / 60;
     follow(A.w, A.h);
-    const seNow = CV.season().id;
+    const seNow = looks(A);
     lx.fillStyle = A.id === 'island' ? '#4a9fd8' : A.id === 'zhibek' ? '#e3bd80' : '#3f8a35'; lx.fillRect(0, 0, VW, VH);
     const iced = A.ice && seNow === 'winter';
     ground(A.groundCanvas, seNow, iced && A.waterTiles);
@@ -1938,6 +1946,7 @@
     drawParticles();
     frost(seNow);
     if (A.id === 'city') rainOr(seNow);
+    else if (A.id === 'zhibek' && seNow === 'winter') weather('winter'); // редкий снегопад на юге
     dusk(m);
     windowsGlow(m);
   }
