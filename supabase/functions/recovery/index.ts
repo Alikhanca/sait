@@ -1,9 +1,10 @@
-// CapEdu Valley: отправка кода восстановления пароля через Resend.
+// CapEdu Valley: отправка кода восстановления пароля на Gmail (SMTP, пароль приложения Google).
 // Деплой (один раз, из папки проекта): supabase functions deploy recovery --no-verify-jwt
 // Секреты задаются в Supabase, в репозиторий не попадают:
-//   supabase secrets set RESEND_API_KEY=re_... RECOVERY_FROM="CapEdu Valley <noreply@ваш-домен>"
+//   supabase secrets set GMAIL_USER=адрес@gmail.com GMAIL_APP_PASSWORD=xxxxxxxxxxxxxxxx
 // SUPABASE_URL и SUPABASE_SERVICE_ROLE_KEY Supabase подставляет сам.
 // Ответ всегда одинаковый: по нему нельзя понять, есть ли такой игрок и есть ли у него почта.
+import nodemailer from 'npm:nodemailer@6';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -12,8 +13,6 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
-
-export type Env = { url: string; serviceKey: string; resendKey: string; from: string };
 
 // письмо: код крупно, срок и предупреждение, если письма не ждали
 export function letter(nick: string, code: string) {
@@ -29,7 +28,8 @@ export function letter(nick: string, code: string) {
   return { subject: 'CapEdu Valley: код восстановления', text, html };
 }
 
-export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fetch): Promise<Response> {
+export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fetch, mail?: Mailer): Promise<Response> {
+  const send = mail || gmailMailer(env);
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ err: 'bad_act' }, 405);
   let nick = '';
@@ -47,13 +47,12 @@ export async function handle(req: Request, env: Env, fetchFn: typeof fetch = fet
       const d = r.ok ? await r.json() : null;
       if (d && d.email && d.code) {
         const m = letter(d.nick, d.code);
-        const s = await fetchFn('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + env.resendKey, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: env.from, to: [d.email], subject: m.subject, text: m.text, html: m.html }),
-        });
-        // почту в лог не пишем: только статус ответа почтового сервиса
-        if (!s.ok) console.error('resend status', s.status);
+        try {
+          await send(d.email, m.subject, m.text, m.html);
+        } catch (e) {
+          // почту в лог не пишем: только тип ошибки почтового сервера
+          console.error('mail failed', (e as Error).name);
+        }
       }
     } catch (e) {
       console.error('recovery failed', (e as Error).name);
@@ -69,7 +68,7 @@ if (D && D.env && typeof D.serve === 'function' && !(globalThis as any).__noServ
   D.serve((req: Request) => handle(req, {
     url: D.env.get('SUPABASE_URL'),
     serviceKey: D.env.get('SUPABASE_SERVICE_ROLE_KEY'),
-    resendKey: D.env.get('RESEND_API_KEY'),
-    from: D.env.get('RECOVERY_FROM'),
+    gmailUser: D.env.get('GMAIL_USER'),
+    gmailPass: D.env.get('GMAIL_APP_PASSWORD'),
   }));
 }
