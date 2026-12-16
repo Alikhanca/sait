@@ -761,7 +761,7 @@
     CV.paused = true;
     fade = 0.001;
     CV.sfx('sleep');
-    const late = s.minutes >= 24 * 60; // лёг после полуночи — выспался хуже
+    const late = s.minutes >= 24 * 60, se0 = CV.season().id; // лёг после полуночи — выспался хуже
     const scr = sleepScreen(forced ? _t("Глаза слипаются… ты уснул прямо там, где стоял") : _t("Спокойной ночи…"));
     // общие часы мира (их включает админ): утро наступает у всех одновременно, поэтому спящий ждёт его
     const wc = !forced && CV.clock && CV.clock();
@@ -786,7 +786,7 @@
         else if (late) ui.toast(_t("Лёг после полуночи — не выспался: энергия 80. Ложись до 0:00"), '#5a6ad0');
       }, 4200);
       if (s.onSkates && !CV.frozen()) s.onSkates = false; // зима кончилась — коньки на полку
-      if ((s.day - 1) % 7 === 0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); }
+      if (CV.season().id !== se0) { const se = CV.season(); setTimeout(() => ui.toast(se.msg, se.c), 2600); } // за ночь пришёл новый сезон
       s.plots.forEach(p => { p.wet = false; });
       CV.life.morning();
       CV.fest.announce();

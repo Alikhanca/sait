@@ -3080,5 +3080,7 @@
  "<b>{0}.</b> {1}. Сезон закрепил админ.": "<b>{0}.</b> {1}. The season was set by an admin.",
  "Сезон закрепил админ: задания не сменятся, пока он идёт.": "The season was set by an admin: tasks will not change while it lasts.",
  "от админа": "by admin",
- "сезон закрепил админ": "the season was set by an admin"
+ "сезон закрепил админ": "the season was set by an admin",
+ "Время «у всех» включает общие часы мира: у всех игроков одно время, и идёт оно одинаково. День длится с 7:00 до 2:00, потом у всех сразу наступает утро; кто лёг спать раньше, ждёт утра вместе со всеми. При общих часах у всех один календарь: день, сезон, праздники и погода одинаковые. Сезон «у всех» держится, пока его не вернут на календарь. Погоду «у всех» получат те, кто сейчас в игре или зайдёт в ближайшие 30 минут.": "Setting the time \"for all players\" turns on the shared world clock: every player has the same time, and it runs the same for everyone. A day lasts from 7:00 to 2:00, then morning comes for everyone at once; whoever goes to bed earlier waits for morning together with everyone. With the shared clock everyone has one calendar: the day, season, holidays and weather are the same. A season \"for all\" stays until it is returned to the calendar. Weather \"for all\" reaches those who are in the game now or join within 30 minutes.",
+ "общий календарь: день {0}, {1}": "shared calendar: day {0}, {1}"
 }

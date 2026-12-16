@@ -8,8 +8,8 @@
   const hash = d => { let h = Math.imul(d ^ 0x27d4eb2d, 2654435761) >>> 0; h ^= h >>> 13; return h >>> 0; };
 
   /* ---------- когда что идёт ---------- */
-  const firstSnow = () => { const s = CV.state; return CV.season().id === 'winter' && (s.day - 1) % 7 === 0 && s.minutes >= 8 * 60 && s.minutes < 14 * 60; };
-  const fogDay = () => { const s = CV.state; return CV.season().id === 'autumn' && !CV.life.wetDay() && hash(s.day) % 2 === 0; };
+  const firstSnow = () => { const s = CV.state; return CV.season().id === 'winter' && (CV.calDay() - 1) % 7 === 0 && s.minutes >= 8 * 60 && s.minutes < 14 * 60; };
+  const fogDay = () => { const s = CV.state; return CV.season().id === 'autumn' && !CV.life.wetDay() && hash(CV.calDay()) % 2 === 0; };
   const fog = () => fogDay() && CV.state.minutes >= 6 * 60 && CV.state.minutes < 10 * 60;
   const mushrooms = () => fogDay() && CV.state.minutes >= 6 * 60 && CV.state.minutes < 12 * 60; // грибы стоят до полудня
   const potPos = () => CV.hide.free({ x: Math.round(24.4 * T), y: Math.round(28.4 * T) });   // правый конец радуги над прудом

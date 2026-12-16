@@ -40,19 +40,22 @@
     if (!W || !W.clock_on || W.clock_min == null || !W.clock_ms) return null;
     const now = at || Date.now() + skew;
     const e = W.clock_min - DAY0 + Math.max(0, now - W.clock_ms) / 1000 * 2, d = Math.floor(e / DAYLEN);
-    return { m: DAY0 + e - d * DAYLEN, d, id: W.clock_id };
+    return { m: DAY0 + e - d * DAYLEN, d: (W.clock_day || 0) + d, id: W.clock_id }; // d — номер дня мира, общий у всех
   }
   CV.clock = clock;
+  CV.worldDay = () => { const c = clock(); return c ? c.d : null; }; // общий календарь: сезоны, праздники и погода у всех одни
+  CV.worldSeason = () => W && W.season || null; // сезон, который админ поставил у всех
 
   /* ---------- погода и время в своей игре ---------- */
   const inGame = () => CV.game && CV.game.mode === 'game' && CV.state;
   function setWeather(w, hours, at) {
     const s = CV.state, m = Math.floor(at == null ? s.minutes : at);
+    const wd = CV.worldDay(); // при общих часах погода привязана к дню мира
     if (w === 'rainbow') { // радуга — сразу после дождя, и только днём
       if (m < 8 * 60 || m >= 19 * 60) return _t("Радуга бывает только днём, с 8:00 до 19:00");
-      s.weather = { day: s.day, w: 'rain', v: 3, why: '', from: m - 60, to: m, watered: s.day };
-    } else if (w === 'clear') s.weather = { day: s.day, w: 'clear', v: 3, why: '' };
-    else s.weather = { day: s.day, w, v: 3, why: '', from: m, to: Math.min(26 * 60, m + hours * 60) };
+      s.weather = { day: s.day, wd, w: 'rain', v: 3, why: '', from: m - 60, to: m, watered: s.day };
+    } else if (w === 'clear') s.weather = { day: s.day, wd, w: 'clear', v: 3, why: '' };
+    else s.weather = { day: s.day, wd, w, v: 3, why: '', from: m, to: Math.min(26 * 60, m + hours * 60) };
     CV.save();
     return '';
   }
@@ -75,15 +78,17 @@
   // состояние мира с сервера: общие часы и сезон действуют постоянно, погода — разовая команда
   let toldSeason, toldClock = null; // о чём игрок уже знает: сообщаем об изменениях один раз
   function world(row) {
+    const before = inGame() ? CV.season().id : null;
     W = row; if (row.now_ms) skew = row.now_ms - Date.now();
     const se = row.season || null;
-    CV.worldSeason = se;
     const c = clock();
     if (!inGame()) return; // остальное — когда игрок зайдёт в игру
+    const after = CV.season().id;
+    if (after !== before) seasonChanged(); // сезон сменился на ходу (админ или общий календарь)
     if (se !== toldSeason) {
-      if (se || toldSeason) { seasonChanged(); ui.toast(se ? _t("Админ поставил сезон у всех: {0}", SEASON()[se]) : _t("Сезоны снова идут по календарю"), '#5a6ad0'); }
+      if (se || toldSeason) ui.toast(se ? _t("Админ поставил сезон у всех: {0}", SEASON()[se]) : _t("Сезоны снова идут по календарю"), '#5a6ad0');
       toldSeason = se;
-    }
+    } else if (after !== before) { const x = CV.season(); ui.toast(x.msg, x.c); }
     if (c && c.id !== toldClock) ui.toast(_t("Общие часы мира: у всех сейчас {0}", hm(c.m)), '#5a6ad0');
     if (!c && toldClock) ui.toast(_t("Общие часы выключены: время снова идёт у каждого своё"), '#5a6ad0');
     toldClock = c ? c.id : null;
@@ -143,7 +148,7 @@
         <h4 class="px">${_t("Сезон")}</h4>
         <div class="adm-opts">${CV.SEASONS.map(x => `<button class="btn px" data-se="${x.id}">${esc(x.n)}</button>`).join('')}</div>
         <label class="adm-line"><button class="btn px" data-se="auto">${_t("Сезоны по календарю")}</button></label>
-        <p class="hint">${_t("Время «у всех» включает общие часы мира: у всех игроков одно время, и идёт оно одинаково. День длится с 7:00 до 2:00, потом у всех сразу наступает утро; кто лёг спать раньше, ждёт утра вместе со всеми. Сезон «у всех» держится, пока его не вернут на календарь. Погоду «у всех» получат те, кто сейчас в игре или зайдёт в ближайшие 30 минут.")}</p>
+        <p class="hint">${_t("Время «у всех» включает общие часы мира: у всех игроков одно время, и идёт оно одинаково. День длится с 7:00 до 2:00, потом у всех сразу наступает утро; кто лёг спать раньше, ждёт утра вместе со всеми. При общих часах у всех один календарь: день, сезон, праздники и погода одинаковые. Сезон «у всех» держится, пока его не вернут на календарь. Погоду «у всех» получат те, кто сейчас в игре или зайдёт в ближайшие 30 минут.")}</p>
       </div>
       <div class="adm-tab adm-log hidden" data-p="log"></div>
       <p class="hint">${_t("Все действия записываются в журнал, его видят все админы.")}</p>
@@ -167,7 +172,7 @@
     function now() {
       const c = clock(), el = $('[data-now]');
       if (!el || !m.wrap.isConnected) return;
-      el.textContent = (c ? _t("Общие часы включены: у всех {0}", hm(c.m)) : _t("Общие часы выключены: у каждого игрока своё время")) + ' · ' + (CV.worldSeason ? _t("сезон у всех: {0}", SEASON()[CV.worldSeason]) : _t("сезоны по календарю"));
+      el.textContent = (c ? _t("Общие часы включены: у всех {0}", hm(c.m)) : _t("Общие часы выключены: у каждого игрока своё время")) + ' · ' + (CV.worldSeason() ? _t("сезон у всех: {0}", SEASON()[CV.worldSeason()]) : c ? _t("общий календарь: день {0}, {1}", c.d + 1, CV.SEASONS[Math.floor(c.d / 7) % 4].n) : _t("сезоны по календарю"));
       $('[data-clockoff]').classList.toggle('hidden', !c);
       setTimeout(now, 1000);
     }
@@ -177,7 +182,7 @@
       if (where === 'me') {
         if (!inGame()) { CV.sfx('bad'); return ui.toast(_t("Сначала зайди в игру — тогда можно менять погоду, время и сезон у себя"), '#c24470'); }
         if (kind === 'time' && clock()) { CV.sfx('bad'); return ui.toast(_t("Сейчас включены общие часы — время меняется только у всех сразу"), '#c24470'); }
-        if (kind === 'season' && CV.worldSeason) { CV.sfx('bad'); return ui.toast(_t("Сейчас сезон стоит у всех — сначала верни сезоны по календарю"), '#c24470'); }
+        if (kind === 'season' && CV.worldSeason()) { CV.sfx('bad'); return ui.toast(_t("Сейчас сезон стоит у всех — сначала верни сезоны по календарю"), '#c24470'); }
         const bad = kind === 'weather' ? setWeather(val, hours) : kind === 'season' ? (setSeason(val), '') : (setTime(val), '');
         if (bad) { CV.sfx('bad'); return ui.toast(bad, '#c24470'); }
         CV.sfx('ok'); return ui.toast(_t("У тебя: {0}", text), '#3d8a2a');

@@ -39,8 +39,30 @@
     const from = at(20.5 * 60, 23.5 * 60);                                                           // ночной дождь
     return [from, R() < 0.5 ? NIGHT_END : Math.min(NIGHT_END, from + at(90, 180))];
   }
+  // общая погода мира: при общих часах погода дня одна у всех — она считается только из номера дня мира D
+  // (летом не бывает двух мокрых дней подряд, весной и осенью — трёх)
+  function shared(D) {
+    const s = CV.state, se = (CV.worldSeason && CV.worldSeason()) || CV.SEASONS[Math.floor(D / 7) % 4].id, base = WET[se] || 0; // сезон мира, а не свой
+    const raw = d => {
+      if (!base || rnd(d * 7 + 1, 11) >= base) return null;
+      const share = se === 'summer' ? 0.45 : se === 'spring' && d % 7 >= 4 ? 0.3 : 0;
+      return rnd(d * 7 + 2, 13) < share ? 'storm' : 'rain';
+    };
+    let w = raw(D) || 'clear';
+    if (w !== 'clear' && raw(D - 1) && (se === 'summer' || raw(D - 2))) w = 'clear';
+    const out = { day: s.day, wd: D, w, v: 3, why: '' };
+    if (w !== 'clear') { let k = 20; [out.from, out.to] = rainWindow(se, w, () => rnd(D * 7 + 3, k++)); }
+    return out;
+  }
+  const worldDay = () => CV.worldDay ? CV.worldDay() : null;
   function morning() {
     const s = CV.state, se = CV.season().id, R = Math.random;
+    if (worldDay() != null) { // общие часы: погода дня одна у всех
+      s.today = 0; s.weather = shared(worldDay());
+      const wd = s.weather;
+      if (wd.from != null) setTimeout(() => ui.toast(_t("Прогноз на сегодня: {0} {1}{2}", wd.w === 'storm' ? _t("гроза") : _t("дождь"), span(wd.from, wd.to), ''), P.water), 3200);
+      return;
+    }
     const busy = s.today || 0, neglect = s.day - (s.lastGarden || s.day) >= 3;
     s.today = 0;
     const yWet = s.weather && s.weather.day === s.day - 1 && (s.weather.w === 'rain' || s.weather.w === 'storm');
@@ -74,7 +96,10 @@
     s.weather = { day: d, w, v: 3, why: '' };
     if (w === 'rain' || w === 'storm') [s.weather.from, s.weather.to] = rainWindow(se, w, R);
   }
-  const today = () => { const s = CV.state; if (!s || !s.weather || s.weather.day !== s.day) return null; if ((s.weather.v || 0) < 3) migrate(s); return s.weather; };
+  const today = () => {
+    const s = CV.state, D = worldDay(); if (!s) return null;
+    if (D != null && (!s.weather || s.weather.wd !== D || s.weather.day !== s.day)) s.weather = shared(D); // день мира сменился или игрок только зашёл
+    if (!s.weather || s.weather.day !== s.day) return null; if ((s.weather.v || 0) < 3) migrate(s); return s.weather; };
   const weatherNow = () => { const t = today(); return t ? t.w : 'clear'; };
   const wetDay = () => { const t = today(); return !!t && (t.w === 'rain' || t.w === 'storm'); };
   const rain = () => { if (!wetDay()) return false; const t = CV.state.weather, m = CV.state.minutes; return m >= t.from && m < t.to; };

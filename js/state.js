@@ -302,10 +302,14 @@
     { id: 'autumn', n: _t("Осень"), msg: _t("Наступила осень: листья желтеют и летят по ветру"), c: '#e9733a' },
     { id: 'winter', n: _t("Зима"), msg: _t("Наступила зима: в долину пришёл снег"), c: '#5ac8ff' },
   ];
+  // день календаря: свой день игрока, а при общих часах мира (их включает админ) — общий день мира, один у всех
+  CV.calDay = () => { const D = CV.worldDay && CV.worldDay(); return D != null ? D + 1 : CV.state.day; };
+  const cal = day => CV.calDay() + ((day || CV.state.day) - CV.state.day); // свой день игрока → день календаря
   // сезон может закрепить админ (у всех игроков или только у себя): тогда он не меняется по дням
-  const fixed = () => CV.state && (CV.worldSeason || CV.state.seasonFix) && CV.SEASONS.find(x => x.id === (CV.worldSeason || CV.state.seasonFix));
-  CV.season = (day) => fixed() || CV.SEASONS[Math.floor(((day || CV.state.day) - 1) / 7) % 4];
-  CV.seasonLeft = () => fixed() ? null : 7 - (CV.state.day - 1) % 7;
+  const fixId = () => CV.state && ((CV.worldSeason && CV.worldSeason()) || CV.state.seasonFix);
+  const fixed = () => fixId() && CV.SEASONS.find(x => x.id === fixId());
+  CV.season = (day) => fixed() || CV.SEASONS[Math.floor((cal(day) - 1) / 7) % 4];
+  CV.seasonLeft = () => fixed() ? null : 7 - (CV.calDay() - 1) % 7;
   CV.frozen = () => !!CV.state && CV.season().id === 'winter'; // зимой пруды покрываются льдом
 
   /* ---------- лидеры (локальные) ---------- */

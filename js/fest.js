@@ -42,8 +42,8 @@
   // праздник сегодня (или в указанный день)
   CV.holiday = day => {
     const s = CV.state; if (!s) return null;
-    const d = day || s.day;
-    return (d - 1) % 7 === 3 ? H[CV.season(d).id] : null;
+    const d = CV.calDay() + ((day || s.day) - s.day); // при общих часах праздник у всех в один день мира
+    return (d - 1) % 7 === 3 ? H[CV.season(day).id] : null;
   };
 
   // Ночь кода: все очки ×2
