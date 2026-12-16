@@ -490,8 +490,10 @@
     const m = ui.open('ask account', `<h3 class="px">${_t("Аккаунт")}</h3>
       <p>${_t("Ты вошёл как")} <b class="px">${esc(net.acc.nick)}</b></p>
       <p class="hint">${_t("Прогресс сохраняется в аккаунте. На другом устройстве войди тем же ником и паролем.")}</p>
+      ${net.acc.admin && CV.admin ? `<button class="btn orange px" data-adm>${_t("Админ-панель")}</button>` : ''}
       <div class="row2"><button class="btn px" data-b>${_t("Назад")}</button><button class="btn px" data-out>${_t("Выйти")}</button></div>`);
     $('[data-b]', m.el).onclick = () => ui.close(m);
+    if ($('[data-adm]', m.el)) $('[data-adm]', m.el).onclick = () => { CV.sfx('click'); ui.close(m); CV.admin.open(); };
     $('[data-out]', m.el).onclick = async () => {
       const b = $('[data-out]', m.el); b.disabled = true;
       await net.logout();

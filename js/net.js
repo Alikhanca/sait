@@ -87,10 +87,10 @@
     const setAcc = a => {
       acc = a;
       if (a) localStorage.setItem('cv-acc', JSON.stringify(a)); else localStorage.removeItem('cv-acc');
-      net.acc = a ? { nick: a.nick } : null; net.uid = a ? a.id : null;
+      net.acc = a ? { nick: a.nick, admin: !!a.admin } : null; net.uid = a ? a.id : null;
       emit();
     };
-    net.acc = acc ? { nick: acc.nick } : null; net.uid = acc ? acc.id : null;
+    net.acc = acc ? { nick: acc.nick, admin: !!acc.admin } : null; net.uid = acc ? acc.id : null;
 
     const get = async path => { const r = await fetch(base + path, { headers: H, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
     const call = async (fn, body, keepalive) => {
@@ -122,6 +122,7 @@
       bad_pass: _t("Пароль: от 4 до 64 символов"),
       wrong: _t("Неверный ник или пароль"),
       locked: _t("Слишком много неверных паролей. Подожди 5 минут"),
+      banned: _t("Этот аккаунт заблокирован админом игры"),
       net: _t("Нет связи с сервером. Проверь интернет"),
     };
     const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep) : Promise.resolve());
@@ -145,7 +146,7 @@
       try {
         const r = await call('login', { p_nick: net.normNick(nick), p_pass: String(pass) });
         if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
-        S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick });
+        S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick, admin: !!r.admin });
         const rs = r.save && r.save.v === 1 ? Object.assign(r.save, { acc: r.id, name: r.nick }) : null, l = CV.load();
         // на устройстве игра без аккаунта, а в аккаунте своя: молча не затираем — пусть игрок выберет
         if (rs && l && !l.acc) return { ok: true, nick: r.nick, hasSave: true, conflict: { local: l, remote: rs } };
@@ -169,6 +170,18 @@
         if (r && r.ok && r.nick !== acc.nick) setAcc(Object.assign({}, acc, { nick: r.nick }));
         return r && r.ok ? newer(r.save, acc.id) : null;
       } catch (e) { return null; }
+    };
+    // админ игры: права выдаёт владелец базы (supabase/admin.sql), сервер проверяет их при каждом действии
+    const checkAdmin = () => { if (acc) call('admin_me', { p_id: acc.id, p_secret: acc.secret }).then(a => { if (acc && !!a !== !!acc.admin) setAcc(Object.assign({}, acc, { admin: !!a })); }, () => {}); };
+    checkAdmin();
+    const asAdmin = async (fn, body) => {
+      if (!acc) return { err: 'denied' };
+      try { return (await call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body))) || { err: 'net' }; } catch (e) { return { err: 'net' }; }
+    };
+    net.admin = {
+      players: q => asAdmin('admin_players', { p_q: String(q || '') }),
+      act: (target, act, arg) => asAdmin('admin_action', { p_target: target, p_act: act, p_arg: arg == null ? null : String(arg) }).then(r => { if (r && r.ok) setTimeout(pull, 300); return r; }),
+      journal: () => asAdmin('admin_journal', {}),
     };
     const send = (fn, body) => acc ? call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false) : Promise.resolve(false);
     net.submit = (nick, score, dir) => send('submit_score', { p_nick: String(nick).slice(0, 16), p_score: Math.round(score), p_dir: String(dir || '') });
