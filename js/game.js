@@ -763,7 +763,22 @@
     CV.sfx('sleep');
     const late = s.minutes >= 24 * 60; // лёг после полуночи — выспался хуже
     const scr = sleepScreen(forced ? _t("Глаза слипаются… ты уснул прямо там, где стоял") : _t("Спокойной ночи…"));
+    // общие часы мира (их включает админ): утро наступает у всех одновременно, поэтому спящий ждёт его
+    const wc = !forced && CV.clock && CV.clock();
+    if (wc) {
+      const wait = () => {
+        const c = CV.clock();
+        if (!c || c.id !== wc.id || c.d !== wc.d) return wake();
+        const left = Math.max(0, Math.ceil((FAINT_AT - c.m) / 2)); // 2 игровые минуты в секунду
+        scr.querySelector('b').textContent = _t("Спишь… По общим часам утро наступит через {0}", Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
+        setTimeout(wait, 500);
+      };
+      return setTimeout(wait, 1300);
+    }
+    wake();
+    function wake() {
     setTimeout(() => {
+      clkDay = null; // после сна часы мира подхватываются заново
       putHome(); // где бы ни уснул — просыпаешься дома
       s.day++; s.minutes = 7 * 60; s.energy = forced ? 50 : late ? 80 : 100;
       setTimeout(() => {
@@ -795,18 +810,20 @@
           if (r.projects) setTimeout(() => afterProject('frontend'), 1200);
         }, 1600);
       });
-    }, 1300);
+    }, wc ? 0 : 1300);
     setTimeout(() => {
       scr.classList.remove('on');
       setTimeout(() => { scr.classList.add('hidden'); CV.paused = !!ui.top(); sleeping = false; }, 600);
       if (!s.wakeHint) { s.wakeHint = 1; setTimeout(() => ui.toast(_t("Доброе утро! Ты дома. Выход — дверь внизу"), P.orange), 700); }
-    }, 2600);
+    }, wc ? 1300 : 2600);
+    }
   }
+  let clkDay = null, clkId = null; // день и номер общих часов мира, по которым шёл герой
 
   /* ---------- режимы ---------- */
   function startGame(state) {
     CV.state = state;
-    cave = null; tr = null; home = false; area = null;
+    cave = null; tr = null; home = false; area = null; clkDay = null;
     mp.wave = 0; mp.dizzy = 0; mp.waveAfter = false; mp.dizzyAfter = false; // реплики героя из меню не уходят в игру
     CV.mineState();
     CV.village.reset();
@@ -837,7 +854,20 @@
 
   // все, с кем можно подружиться: менторы, жители долины, горожане и прохожие
   const people = () => NPCS.concat(CV.village.list, ...['city', 'island', 'zhibek'].map(id => { const A = CV.areas.get(id); return A.npcs.concat(A.walkers || []); }));
-  CV.game = { get mode() { return mode; }, get onIce() { return onIce(); }, people, sleep, goSleep, canSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
+  // сезон сменился на ходу (лёд растаял): если герой оказался в воде, переносим его на ближайшее свободное место
+  function unstick() {
+    const s = CV.state; if (!s || mode !== 'game') return;
+    if (s.onSkates && !CV.frozen()) s.onSkates = false;
+    if (home || cave) return;
+    const bl = area ? (x, y) => area.blocked(x - 5, y - 4, x + 5, y + 1) : (x, y) => W.blocked(x - 5, y - 4, x + 5, y + 1);
+    if (!bl(pl.x, pl.y)) return;
+    for (let r = 1; r < 30; r++) for (let a = 0; a < 8 * r; a++) {
+      const x = pl.x + Math.round(Math.cos(a / (8 * r) * 6.283) * r * 8), y = pl.y + Math.round(Math.sin(a / (8 * r) * 6.283) * r * 8);
+      if (!bl(x, y)) { pl.x = x; pl.y = y; pl.vx = pl.vy = 0; return; }
+    }
+    putHome();
+  }
+  CV.game = { get mode() { return mode; }, unstick, get onIce() { return onIce(); }, people, sleep, goSleep, canSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- шаги и действия героя ---------- */
   // зимой ребята катаются на «Медеу» днём и вечером при прожекторах, в другие сезоны играют там в стритбол (просто для красоты: не мешают и не разговаривают)
@@ -1218,7 +1248,10 @@
       if (area && area.walkers) { cityTick(area, dt); chatter(dt, area.walkers.filter(w => !w.inside && w.side === undefined && w.goalie === undefined), area.npcs.filter(present), true); }
       else if (!area && !cave && !home) chatter(dt, CV.village.list.filter(v => !v.inside).map(v => (v.vil = true, v)), NPCS.filter(present), false);
       s.playSec = (s.playSec || 0) + dt; // время в игре — для отчёта учителю
-      s.minutes += dt * (CV.settings.calm ? 1 : 2); // в спокойном режиме день идёт вдвое медленнее
+      const wc = CV.clock && CV.clock(); // общие часы мира: время у всех игроков одно, его ставит админ
+      if (!wc) { clkDay = null; s.minutes += dt * (CV.settings.calm ? 1 : 2); } // в спокойном режиме день идёт вдвое медленнее
+      else if (clkDay !== null && clkId === wc.id && wc.d !== clkDay) { clkDay = wc.d; s.minutes = FAINT_AT; } // у всех наступила ночь 2:00
+      else { const jump = Math.abs(s.minutes - wc.m) > 5; clkDay = wc.d; clkId = wc.id; s.minutes = wc.m; if (jump) CV.hud.update(); } // админ перевёл часы — сразу видно на часах
       CV.life.tick();
       // ясный вечер: капитан зовёт смотреть на звёзды (раз за вечер)
       if (s.minutes >= 20 * 60 && s.minutes < 21.9 * 60 && !CV.life.rain() && s.starCall !== s.day && !cave && !home && s.talked.timur) {

@@ -298,7 +298,7 @@
       <p class="hint">${_t("Задания {0}: за каждое — подарок, за все три — главный подарок.", SE[se].word)}</p>
       <ul class="stasks-list">${list.map(t => row(t.id, t.t, done(tr, t), T.opened[t.id], prog(tr, t) + '/' + t.need)).join('')}
         ${row('main', _t("Главный подарок: за все три задания"), allDone(tr), T.opened.main, '★')}</ul>
-      <p class="hint">${_t("До конца сезона: {0} дн. {1} будут новые задания и подарки.", CV.seasonLeft(), SE[se].next)}</p>
+      <p class="hint">${CV.seasonLeft() === null ? _t("Сезон закрепил админ: задания не сменятся, пока он идёт.") : _t("До конца сезона: {0} дн. {1} будут новые задания и подарки.", CV.seasonLeft(), SE[se].next)}</p>
       <div class="row2"><button class="btn px" data-x>${_t("Закрыть")}</button></div>`);
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
     m.el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {

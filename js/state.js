@@ -302,8 +302,10 @@
     { id: 'autumn', n: _t("Осень"), msg: _t("Наступила осень: листья желтеют и летят по ветру"), c: '#e9733a' },
     { id: 'winter', n: _t("Зима"), msg: _t("Наступила зима: в долину пришёл снег"), c: '#5ac8ff' },
   ];
-  CV.season = (day) => CV.SEASONS[Math.floor(((day || CV.state.day) - 1) / 7) % 4];
-  CV.seasonLeft = () => 7 - (CV.state.day - 1) % 7;
+  // сезон может закрепить админ (у всех игроков или только у себя): тогда он не меняется по дням
+  const fixed = () => CV.state && (CV.worldSeason || CV.state.seasonFix) && CV.SEASONS.find(x => x.id === (CV.worldSeason || CV.state.seasonFix));
+  CV.season = (day) => fixed() || CV.SEASONS[Math.floor(((day || CV.state.day) - 1) / 7) % 4];
+  CV.seasonLeft = () => fixed() ? null : 7 - (CV.state.day - 1) % 7;
   CV.frozen = () => !!CV.state && CV.season().id === 'winter'; // зимой пруды покрываются льдом
 
   /* ---------- лидеры (локальные) ---------- */

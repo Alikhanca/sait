@@ -113,9 +113,9 @@
         emit();
       } catch (e) { /* нет сети — остаётся то, что уже загружено, или локальная таблица */ }
     }
-    // статус аккаунта (админ, мут, бан) и команды админов миру: погода и время у всех игроков
+    // статус аккаунта (админ, мут, бан) и состояние мира от админов: общие часы, сезон и погода у всех игроков
     async function watch() {
-      try { const w = await get('world_public?select=weather,weather_hours,weather_id,time_min,time_id'); if (w && w[0] && CV.admin) CV.admin.world(w[0]); } catch (e) { /* admin.sql не установлен */ }
+      try { const w = await get('world_public?select=*'); if (w && w[0] && CV.admin) CV.admin.world(w[0]); } catch (e) { /* admin.sql не установлен */ }
       if (!acc) return;
       let r = null;
       try { r = await call('my_status', { p_id: acc.id, p_secret: acc.secret }); } catch (e) { return; }

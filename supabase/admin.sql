@@ -12,7 +12,9 @@
 -- Что может админ (кнопка «Админ-панель» в окне аккаунта):
 --   игроки — бан и разбан (с причиной), мут на время (ник пропадает из таблиц, рекорды не принимаются),
 --            убрать рекорды, новый пароль, сменить ник, удалить аккаунт;
---   мир    — погода и время суток у всех игроков (команду получают все, кто сейчас в игре или зайдёт в ближайшие 30 минут).
+--   мир    — общие часы мира (время у всех игроков одно и идёт одинаково, пока админ их не выключит),
+--            сезон у всех игроков (держится, пока админ не вернёт сезоны по календарю),
+--            погода у всех (команду получают все, кто сейчас в игре или зайдёт в ближайшие 30 минут).
 -- С другими админами ничего сделать нельзя. Каждое действие записывается в журнал admin_log — его видят все админы.
 
 alter table public.players add column if not exists admin boolean not null default false;
@@ -47,15 +49,27 @@ create or replace function public.my_status(p_id uuid, p_secret text) returns js
 
 create table if not exists public.world (id integer primary key default 1 check (id = 1), weather text, weather_hours integer, weather_id bigint, weather_ts timestamptz, time_min integer, time_id bigint, time_ts timestamptz);
 
+alter table public.world add column if not exists clock_on boolean not null default false;
+
+alter table public.world add column if not exists clock_min integer;
+
+alter table public.world add column if not exists clock_ts timestamptz;
+
+alter table public.world add column if not exists clock_id bigint;
+
+alter table public.world add column if not exists season text;
+
 insert into public.world (id) values (1) on conflict (id) do nothing;
 
 alter table public.world enable row level security;
 
-create or replace view public.world_public as select weather, weather_hours, weather_id, time_min, time_id from public.world where id = 1 and (weather_ts > now() - interval '30 minutes' or time_ts > now() - interval '30 minutes');
+drop view if exists public.world_public;
+
+create view public.world_public as select case when weather_ts > now() - interval '30 minutes' then weather end as weather, weather_hours, case when weather_ts > now() - interval '30 minutes' then weather_id end as weather_id, (extract(epoch from weather_ts) * 1000)::bigint as weather_ms, clock_on, clock_min, (extract(epoch from clock_ts) * 1000)::bigint as clock_ms, clock_id, season, (extract(epoch from now()) * 1000)::bigint as now_ms from public.world where id = 1;
 
 grant select on public.world_public to anon, authenticated;
 
-create or replace function public.admin_world(p_id uuid, p_secret text, p_kind text, p_val text, p_hours integer default 3) returns json language plpgsql security definer set search_path = public as $$ declare me players; cid bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint; m integer; begin select * into me from players where id = p_id and secret = p_secret and admin and not banned; if me.id is null then return json_build_object('err', 'denied'); end if; if p_kind = 'weather' then if coalesce(p_val, '') not in ('clear', 'rain', 'storm', 'rainbow') or coalesce(p_hours, 0) < 1 or p_hours > 20 then return json_build_object('err', 'bad_act'); end if; update world set weather = p_val, weather_hours = p_hours, weather_id = cid, weather_ts = now() where id = 1; elsif p_kind = 'time' then m := case when coalesce(p_val, '') ~ '^\d{1,4}$' then p_val::integer else -1 end; if m < 360 or m > 1430 then return json_build_object('err', 'bad_time'); end if; update world set time_min = m, time_id = cid, time_ts = now() where id = 1; else return json_build_object('err', 'bad_act'); end if; insert into admin_log (admin_id, admin_nick, target_nick, act) values (me.id, me.nick, null, 'world ' || p_kind || ' ' || p_val || case when p_kind = 'weather' then ' ' || p_hours else '' end); return json_build_object('ok', true); end $$;
+create or replace function public.admin_world(p_id uuid, p_secret text, p_kind text, p_val text, p_hours integer default 3) returns json language plpgsql security definer set search_path = public as $$ declare me players; cid bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint; m integer; begin select * into me from players where id = p_id and secret = p_secret and admin and not banned; if me.id is null then return json_build_object('err', 'denied'); end if; if p_kind = 'weather' then if coalesce(p_val, '') not in ('clear', 'rain', 'storm', 'rainbow') or coalesce(p_hours, 0) < 1 or p_hours > 20 then return json_build_object('err', 'bad_act'); end if; update world set weather = p_val, weather_hours = p_hours, weather_id = cid, weather_ts = now() where id = 1; elsif p_kind = 'time' then m := case when coalesce(p_val, '') ~ '^\d{1,4}$' then p_val::integer else -1 end; if m < 420 or m > 1430 then return json_build_object('err', 'bad_time'); end if; update world set clock_on = true, clock_min = m, clock_ts = now(), clock_id = cid where id = 1; elsif p_kind = 'clock' then if p_val <> 'off' then return json_build_object('err', 'bad_act'); end if; update world set clock_on = false, clock_id = cid where id = 1; elsif p_kind = 'season' then if coalesce(p_val, '') not in ('spring', 'summer', 'autumn', 'winter', 'auto') then return json_build_object('err', 'bad_act'); end if; update world set season = nullif(p_val, 'auto') where id = 1; else return json_build_object('err', 'bad_act'); end if; insert into admin_log (admin_id, admin_nick, target_nick, act) values (me.id, me.nick, null, 'world ' || p_kind || ' ' || p_val || case when p_kind = 'weather' then ' ' || p_hours else '' end); return json_build_object('ok', true); end $$;
 
 create or replace function public.is_admin(p_id uuid, p_secret text) returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from players where id = p_id and secret = p_secret and admin and not banned) $$;
 

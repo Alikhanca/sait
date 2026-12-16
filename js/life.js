@@ -338,7 +338,7 @@
   function news() {
     const s = CV.state, out = [];
     const se = CV.season();
-    out.push(_t("<b>{0}.</b> {1}. До смены сезона: {2} дн.", se.n, se.msg, CV.seasonLeft()));
+    out.push(CV.seasonLeft() === null ? _t("<b>{0}.</b> {1}. Сезон закрепил админ.", se.n, se.msg) : _t("<b>{0}.</b> {1}. До смены сезона: {2} дн.", se.n, se.msg, CV.seasonLeft()));
     const hol = CV.holiday && CV.holiday(), nx = CV.holiday && !hol && CV.holiday(s.day + 1);
     if (hol) out.push(_t("<b>Праздник!</b> {0}", hol.news));
     else if (nx) out.push(_t("<b>Завтра праздник:</b> {0}. Приходи на площадь к фонтану!", nx.name));

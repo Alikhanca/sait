@@ -2,7 +2,10 @@
    Права выдаёт владелец базы (supabase/admin.sql), а сервер проверяет их при каждом действии:
    подделать кнопку в браузере бесполезно. С аккаунтами других админов ничего сделать нельзя.
    Игроки: бан и разбан с причиной, мут на время (ник пропадает из таблиц, рекорды не принимаются), пароль, ник, удаление.
-   Мир: погода и время суток — у себя или у всех игроков (команду получают все, кто в игре или зайдёт в ближайшие 30 минут). */
+   Мир: время, сезон и погода — у себя или у всех игроков. Время «у всех» включает общие часы мира: у всех игроков
+   одно время, и идёт оно одинаково (день с 7:00 до 2:00, потом у всех сразу утро), пока админ их не выключит.
+   Сезон «у всех» держится, пока админ не вернёт сезоны по календарю. Погоду «у всех» получают все, кто в игре
+   или зайдёт в ближайшие 30 минут. */
 (function () {
   const CV = window.CV, ui = CV.ui, esc = CV.esc;
   const ERR = () => ({
@@ -27,11 +30,24 @@
   const MUTES = () => [[15, _t("15 минут")], [60, _t("1 час")], [1440, _t("1 день")], [10080, _t("1 неделя")]];
   const WEATHER = () => ({ clear: _t("Ясно"), rain: _t("Дождь"), storm: _t("Гроза"), rainbow: _t("Радуга") });
   const TIMES = () => [[8 * 60, _t("Утро")], [13 * 60, _t("День")], [18 * 60, _t("Вечер")], [21.5 * 60, _t("Ночь")]];
+  const SEASON = () => Object.assign({}, ...CV.SEASONS.map(x => ({ [x.id]: x.n })));
+
+  /* ---------- общие часы мира ---------- */
+  // игровой день у всех идёт с 7:00 до 2:00 (26:00), 2 игровые минуты в секунду, потом у всех сразу наступает утро
+  const DAY0 = 7 * 60, DAYLEN = 19 * 60;
+  let W = null, skew = 0; // последнее состояние мира с сервера и разница часов сервера и компьютера
+  function clock(at) {
+    if (!W || !W.clock_on || W.clock_min == null || !W.clock_ms) return null;
+    const now = at || Date.now() + skew;
+    const e = W.clock_min - DAY0 + Math.max(0, now - W.clock_ms) / 1000 * 2, d = Math.floor(e / DAYLEN);
+    return { m: DAY0 + e - d * DAYLEN, d, id: W.clock_id };
+  }
+  CV.clock = clock;
 
   /* ---------- погода и время в своей игре ---------- */
   const inGame = () => CV.game && CV.game.mode === 'game' && CV.state;
-  function setWeather(w, hours) {
-    const s = CV.state, m = Math.floor(s.minutes);
+  function setWeather(w, hours, at) {
+    const s = CV.state, m = Math.floor(at == null ? s.minutes : at);
     if (w === 'rainbow') { // радуга — сразу после дождя, и только днём
       if (m < 8 * 60 || m >= 19 * 60) return _t("Радуга бывает только днём, с 8:00 до 19:00");
       s.weather = { day: s.day, w: 'rain', v: 3, why: '', from: m - 60, to: m, watered: s.day };
@@ -42,24 +58,52 @@
   }
   function setTime(min) {
     const s = CV.state;
-    s.minutes = Math.max(6 * 60, Math.min(23 * 60 + 50, min));
+    s.minutes = Math.max(7 * 60, Math.min(23 * 60 + 50, min));
     CV.hud.update(); CV.save();
   }
-  // команды админов всем игрокам: каждая применяется один раз
+  // сезон у себя («только у меня»): хранится в сохранении; сезон у всех приходит с сервера и главнее
+  function setSeason(id) {
+    const s = CV.state;
+    if (id === 'auto') delete s.seasonFix; else s.seasonFix = id;
+    seasonChanged(); CV.save();
+  }
+  function seasonChanged() {
+    if (!inGame()) return;
+    CV.game.unstick(); // лёд растаял под ногами — герой выходит на берег
+    CV.hud.update();
+  }
+  // состояние мира с сервера: общие часы и сезон действуют постоянно, погода — разовая команда
+  let toldSeason, toldClock = null; // о чём игрок уже знает: сообщаем об изменениях один раз
   function world(row) {
-    if (!inGame()) return; // применим, когда игрок зайдёт в игру
+    W = row; if (row.now_ms) skew = row.now_ms - Date.now();
+    const se = row.season || null;
+    CV.worldSeason = se;
+    const c = clock();
+    if (!inGame()) return; // остальное — когда игрок зайдёт в игру
+    if (se !== toldSeason) {
+      if (se || toldSeason) { seasonChanged(); ui.toast(se ? _t("Админ поставил сезон у всех: {0}", SEASON()[se]) : _t("Сезоны снова идут по календарю"), '#5a6ad0'); }
+      toldSeason = se;
+    }
+    if (c && c.id !== toldClock) ui.toast(_t("Общие часы мира: у всех сейчас {0}", hm(c.m)), '#5a6ad0');
+    if (!c && toldClock) ui.toast(_t("Общие часы выключены: время снова идёт у каждого своё"), '#5a6ad0');
+    toldClock = c ? c.id : null;
+    if (!row.weather_id || !WEATHER()[row.weather]) return;
     let done = {};
     try { done = JSON.parse(localStorage.getItem('cv-world')) || {}; } catch (e) { done = {}; }
-    let ch = false; // сначала часы, потом погода: дождь начнётся с нового времени
-    if (row.time_id && done.t !== row.time_id && row.time_min >= 360) {
-      done.t = row.time_id; ch = true;
-      setTime(row.time_min); ui.toast(_t("Админ перевёл часы: {0}", hm(row.time_min)), '#5a6ad0');
+    if (done.w === row.weather_id) return;
+    done.w = row.weather_id; localStorage.setItem('cv-world', JSON.stringify(done));
+    // при общих часах дождь идёт у всех в одни и те же часы: от момента команды, если тот же игровой день
+    let at = null;
+    if (c) {
+      const c0 = clock(row.weather_ms);
+      if (row.weather_ms >= W.clock_ms) { // команда дана при этих же часах
+        if (!c0 || c0.d !== c.d) return; // команда была во вчерашнем дне мира
+        at = c0.m;
+      }
+      const end = row.weather === 'rainbow' ? at + 60 : row.weather === 'clear' ? Infinity : at + (row.weather_hours || 3) * 60;
+      if (at !== null && c.m >= end) return; // уже закончилось
     }
-    if (row.weather_id && done.w !== row.weather_id && WEATHER()[row.weather]) {
-      done.w = row.weather_id; ch = true;
-      if (!setWeather(row.weather, row.weather_hours || 3)) ui.toast(_t("Админ изменил погоду: {0}", WEATHER()[row.weather]), '#5a6ad0');
-    }
-    if (ch) localStorage.setItem('cv-world', JSON.stringify(done));
+    if (!setWeather(row.weather, row.weather_hours || 3, at)) ui.toast(_t("Админ изменил погоду: {0}", WEATHER()[row.weather]), '#5a6ad0');
   }
   // игрока заблокировали или сменили ему пароль — он вышел из аккаунта
   function kicked(why, reason) {
@@ -93,9 +137,13 @@
         <div class="adm-opts">${Object.entries(WEATHER()).map(([k, n]) => `<button class="btn px" data-w="${k}">${esc(n)}</button>`).join('')}</div>
         <label class="adm-line">${_t("Дождь или гроза идут:")} <select data-hours>${[[1, _t("1 час")], [3, _t("3 часа")], [6, _t("6 часов")], [20, _t("до утра")]].map(([h, n]) => `<option value="${h}"${h === 3 ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
         <h4 class="px">${_t("Время суток")}</h4>
+        <p class="adm-now" data-now></p>
         <div class="adm-opts">${TIMES().map(([t, n]) => `<button class="btn px" data-time="${t}">${esc(n)} · ${hm(t)}</button>`).join('')}</div>
-        <label class="adm-line">${_t("Или точно:")} <select data-hh>${Array.from({ length: 18 }, (_, i) => i + 6).map(h => `<option value="${h}"${h === 12 ? ' selected' : ''}>${h}:00</option>`).join('')}</select><button class="btn px" data-settime>${_t("Поставить")}</button></label>
-        <p class="hint">${_t("«У всех игроков» — команду получат все, кто сейчас в игре или зайдёт в ближайшие 30 минут. У каждого игрока свои часы и своя погода, команда просто меняет их один раз.")}</p>
+        <label class="adm-line">${_t("Или точно:")} <select data-hh>${Array.from({ length: 17 }, (_, i) => i + 7).map(h => `<option value="${h}"${h === 12 ? ' selected' : ''}>${h}:00</option>`).join('')}</select><button class="btn px" data-settime>${_t("Поставить")}</button><button class="btn px" data-clockoff>${_t("Выключить общие часы")}</button></label>
+        <h4 class="px">${_t("Сезон")}</h4>
+        <div class="adm-opts">${CV.SEASONS.map(x => `<button class="btn px" data-se="${x.id}">${esc(x.n)}</button>`).join('')}</div>
+        <label class="adm-line"><button class="btn px" data-se="auto">${_t("Сезоны по календарю")}</button></label>
+        <p class="hint">${_t("Время «у всех» включает общие часы мира: у всех игроков одно время, и идёт оно одинаково. День длится с 7:00 до 2:00, потом у всех сразу наступает утро; кто лёг спать раньше, ждёт утра вместе со всеми. Сезон «у всех» держится, пока его не вернут на календарь. Погоду «у всех» получат те, кто сейчас в игре или зайдёт в ближайшие 30 минут.")}</p>
       </div>
       <div class="adm-tab adm-log hidden" data-p="log"></div>
       <p class="hint">${_t("Все действия записываются в журнал, его видят все админы.")}</p>
@@ -115,11 +163,22 @@
 
     /* --- мир --- */
     m.el.querySelectorAll('[data-where]').forEach(b => b.onclick = () => { CV.sfx('click'); where = b.dataset.where; m.el.querySelectorAll('[data-where]').forEach(x => x.classList.toggle('orange', x === b)); });
+    // что сейчас действует у всех: общие часы и сезон
+    function now() {
+      const c = clock(), el = $('[data-now]');
+      if (!el || !m.wrap.isConnected) return;
+      el.textContent = (c ? _t("Общие часы включены: у всех {0}", hm(c.m)) : _t("Общие часы выключены: у каждого игрока своё время")) + ' · ' + (CV.worldSeason ? _t("сезон у всех: {0}", SEASON()[CV.worldSeason]) : _t("сезоны по календарю"));
+      $('[data-clockoff]').classList.toggle('hidden', !c);
+      setTimeout(now, 1000);
+    }
+    now();
     async function worldCmd(kind, val, text) {
       const hours = +$('[data-hours]').value;
       if (where === 'me') {
-        if (!inGame()) { CV.sfx('bad'); return ui.toast(_t("Сначала зайди в игру — тогда можно менять погоду и время у себя"), '#c24470'); }
-        const bad = kind === 'weather' ? setWeather(val, hours) : (setTime(val), '');
+        if (!inGame()) { CV.sfx('bad'); return ui.toast(_t("Сначала зайди в игру — тогда можно менять погоду, время и сезон у себя"), '#c24470'); }
+        if (kind === 'time' && clock()) { CV.sfx('bad'); return ui.toast(_t("Сейчас включены общие часы — время меняется только у всех сразу"), '#c24470'); }
+        if (kind === 'season' && CV.worldSeason) { CV.sfx('bad'); return ui.toast(_t("Сейчас сезон стоит у всех — сначала верни сезоны по календарю"), '#c24470'); }
+        const bad = kind === 'weather' ? setWeather(val, hours) : kind === 'season' ? (setSeason(val), '') : (setTime(val), '');
         if (bad) { CV.sfx('bad'); return ui.toast(bad, '#c24470'); }
         CV.sfx('ok'); return ui.toast(_t("У тебя: {0}", text), '#3d8a2a');
       }
@@ -132,6 +191,8 @@
     m.el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => worldCmd('weather', b.dataset.w, WEATHER()[b.dataset.w]));
     m.el.querySelectorAll('[data-time]').forEach(b => b.onclick = () => worldCmd('time', +b.dataset.time, hm(+b.dataset.time)));
     $('[data-settime]').onclick = () => { const t = +$('[data-hh]').value * 60; worldCmd('time', t, hm(t)); };
+    $('[data-clockoff]').onclick = () => { where = 'all'; m.el.querySelectorAll('[data-where]').forEach(x => x.classList.toggle('orange', x.dataset.where === 'all')); worldCmd('clock', 'off', _t("общие часы выключены")); };
+    m.el.querySelectorAll('[data-se]').forEach(b => b.onclick = () => worldCmd('season', b.dataset.se, b.dataset.se === 'auto' ? _t("сезоны по календарю") : SEASON()[b.dataset.se]));
 
     /* --- игроки --- */
     async function load() {
@@ -193,7 +254,7 @@
     // запись журнала: «ban · причина», «mute 60 · причина», «nick → Новый», «world weather rain 3», «world time 1260»
     function line(x) {
       const a = String(x.act || ''), [head, why] = a.split(' · '), w = head.split(' ');
-      if (w[0] === 'world') return esc(w[1] === 'time' ? _t("перевёл часы у всех: {0}", hm(+w[2])) : _t("поменял погоду у всех: {0}", WEATHER()[w[2]] || w[2]));
+      if (w[0] === 'world') return esc(w[1] === 'time' ? _t("поставил общие часы: {0}", hm(+w[2])) : w[1] === 'clock' ? _t("выключил общие часы") : w[1] === 'season' ? (w[2] === 'auto' ? _t("вернул сезоны по календарю") : _t("поставил сезон у всех: {0}", SEASON()[w[2]] || w[2])) : _t("поменял погоду у всех: {0}", WEATHER()[w[2]] || w[2]));
       let t = esc(ACT()[w[0]] || head) + ' <b>' + esc(x.target_nick || '') + '</b>';
       if (w[0] === 'nick') t += ' → ' + esc(head.slice(7));
       if (w[0] === 'mute') t += ' · ' + esc((MUTES().find(([v]) => v === +w[1]) || [0, _t("{0} мин", w[1])])[1]);
@@ -202,5 +263,5 @@
     }
     load();
   }
-  CV.admin = { open, world, kicked, muted, setWeather, setTime };
+  CV.admin = { open, world, kicked, muted, setWeather, setTime, setSeason, clock };
 })();

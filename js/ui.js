@@ -118,8 +118,8 @@
       const se = CV.season(), left = CV.seasonLeft();
       const chip = $('#h-season');
       chip.style.background = se.c;
-      chip.innerHTML = `${se.n}<small>${left === 1 ? _t("посл. день") : _t("ещё {0} дн.", left)}</small>`;
-      chip.title = se.n + ': ' + (left === 1 ? _t("последний день сезона") : _t("до конца сезона {0} дн.", left));
+      chip.innerHTML = `${se.n}<small>${left === null ? _t("от админа") : left === 1 ? _t("посл. день") : _t("ещё {0} дн.", left)}</small>`;
+      chip.title = se.n + ': ' + (left === null ? _t("сезон закрепил админ") : left === 1 ? _t("последний день сезона") : _t("до конца сезона {0} дн.", left));
       const hh = Math.floor(s.minutes / 60) % 24, mm = Math.floor(s.minutes % 60 / 10) * 10;
       $('#h-clock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
       const e = $('#h-energy');

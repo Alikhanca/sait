@@ -101,7 +101,7 @@
         <p>${f ? _t("Прогноз: <b>{0}</b>.", esc(f)) : (w === 'rainbow' ? _t("Утром была радуга, дальше весь день ясно.") : _t("Весь день без осадков."))}</p></div>`;
     } });
     out.push({ id: 'time', t: _t("Который час"), kw: _t("время час часы который дата день сезон сегодня"), url: 'time.dolina.kz', live: true, body: () =>
-      `<div class="nd-card"><div class="nd-big">${hm(s.minutes)}</div><p>${_t("День {0}, {1}. До конца сезона: {2} дн.", s.day, esc(se.n), CV.seasonLeft())}</p></div>` });
+      `<div class="nd-card"><div class="nd-big">${hm(s.minutes)}</div><p>${CV.seasonLeft() === null ? _t("День {0}, {1}. Сезон закрепил админ.", s.day, esc(se.n)) : _t("День {0}, {1}. До конца сезона: {2} дн.", s.day, esc(se.n), CV.seasonLeft())}</p></div>` });
     out.push({ id: 'news', t: _t("Новости долины"), kw: _t("новости праздник событие сегодня афиша наурыз фестиваль ночь кода новый год"), url: 'news.dolina.kz', live: true, body: () => {
       const L = CV.life, f = L.forecast(), items = [];
       if (hol) items.push(hol.news); else items.push(_t("Праздников сегодня нет. Следующий — на 4-й день сезона."));
