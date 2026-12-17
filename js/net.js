@@ -240,6 +240,14 @@
     net.submit = (nick, score, dir) => send('submit_score', { p_nick: String(nick).slice(0, 16), p_score: Math.round(score), p_dir: String(dir || '') });
     net.hackSubmit = (nick, score, week) => send('submit_hack', { p_nick: String(nick).slice(0, 16), p_score: Math.min(Math.round(score), 1e6), p_week: week });
     net.ghostSubmit = (nick, levels) => send('submit_ghost', { p_nick: String(nick).slice(0, 16), p_levels: JSON.parse(JSON.stringify(levels)) });
+    // чат: отправка от имени аккаунта, чтение последних 50 сообщений (supabase/chat.sql)
+    net.chatSend = async function (text) {
+      if (!acc) return { err: 'wrong' };
+      try { return (await call('chat_send', { p_id: acc.id, p_secret: acc.secret, p_text: String(text || '') })) || { err: 'net' }; } catch (e) { return { err: 'net' }; }
+    };
+    net.chatList = async function () {
+      try { return await get('chat_public?select=id,nick,body,ts&order=id.desc&limit=50'); } catch (e) { return null; }
+    };
     emit();
   }
 

@@ -178,6 +178,7 @@
     else if (c === 'KeyI' || c === 'Tab') { ui.inventory(); CV.sfx('click'); e.preventDefault(); }
     else if (c === 'Escape') { ui.pause(); CV.sfx('click'); }
     else if (c === 'KeyM') { showMap(); CV.sfx('click'); }
+    else if (c === 'KeyT') { CV.chat.open(); CV.sfx('click'); }
     else if (c === 'KeyB') { ui.badges(); CV.sfx('click'); }
     else if (c === 'KeyP') CV.life.photo();
     else if (c === 'KeyO') { CV.portfolio.open(); CV.sfx('click'); }

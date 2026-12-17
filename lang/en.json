@@ -3110,5 +3110,15 @@
  "Мультиплеер": "Multiplayer",
  "Как играем?": "How do you want to play?",
  "Одиночная: всё на этом устройстве, без входа. Мультиплеер: аккаунт, общая таблица рекордов и общий мир.": "Single player: everything stays on this device, no sign-in. Multiplayer: account, shared leaderboard and shared world.",
- "Режим": "Mode"
+ "Режим": "Mode",
+ "Войди в аккаунт, чтобы писать в чат": "Sign in to your account to write in the chat",
+ "Аккаунт заблокирован, чат недоступен": "Your account is blocked, chat is unavailable",
+ "Тебя временно заглушили в чате": "You have been temporarily muted in the chat",
+ "Подожди пару секунд перед следующим сообщением": "Wait a couple of seconds before the next message",
+ "Сообщение пустое или длиннее 200 символов": "The message is empty or longer than 200 characters",
+ "Пока тихо. Напиши первым!": "It's quiet for now. Be the first to write!",
+ "Чат работает в мультиплеере: выбери режим в настройках": "Chat works in multiplayer: choose the mode in settings",
+ "Чат игроков": "Players chat",
+ "Напиши сообщение…": "Write a message…",
+ "Отправить": "Send"
 }

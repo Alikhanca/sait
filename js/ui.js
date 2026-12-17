@@ -307,6 +307,7 @@
       <button class="btn px" data-a="plan">${_t("Учебный план · {0}/{1}", CV.course.doneCount(), CV.course.LESSONS.length)}</button>
       <button class="btn px" data-a="pf">${_t("Портфолио")}</button>
       <button class="btn px" data-a="friends">${_t("Друзья")}</button>
+      <button class="btn px" data-a="chat">${_t("Чат игроков")}</button>
       <button class="btn px" data-a="album">${_t("Фотоальбом")}</button>
       <button class="btn px" data-a="salbum">${_t("Альбом сезонов")}</button>
       <button class="btn px" data-a="herb">${_t("Гербарий · {0}/{1}", CV.herbarium ? CV.herbarium.count() : 0, CV.herbarium ? CV.herbarium.PLANTS.length : 12)}</button>
@@ -326,6 +327,7 @@
       if (a === 'herb') { ui.close(m); CV.herbarium.open(); }
       if (a === 'report') { ui.close(m); CV.report.open(); }
       if (a === 'friends') { ui.close(m); CV.friends.list(); }
+      if (a === 'chat') { ui.close(m); CV.chat.open(); }
       if (a === 'pf') { ui.close(m); CV.portfolio.open(); }
       if (a === 'plan') { ui.close(m); CV.course.plan(); }
       if (a === 'set') ui.settings();
