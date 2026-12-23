@@ -51,6 +51,8 @@ async function startGame(ctx, root, onError) {
   p.on('pageerror', e => onError(e.message));
   const url = 'file://' + path.join(root, 'index.html');
   await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('cv-mode', 'multi'); }); await p.goto(url);
+  // сохранение прошлой страницы может записаться уже после clear(): тогда «Играть» спросит «Новая игра?» вместо имени
+  await p.evaluate(() => CV.clearSave());
   const step = ms => p.evaluate(ms => __step(ms), ms);
   await step(1500);
   const menu = await p.$('canvas').then(c => c.screenshot());
