@@ -5,12 +5,10 @@
   const PHOTOS = 'capedu-valley-photos-v1', MAX_PHOTOS = 12;
 
   /* ---------- дневная активность: считаем награды за день ---------- */
-  const reward = CV.reward;
-  CV.reward = function (o) {
+  CV.onReward({ before(o) {
     const s = CV.state;
     if (s && o && (o.stars || o.coins)) s.today = (s.today || 0) + 1;
-    return reward(o);
-  };
+  } });
 
   /* =====================================================================
      Погода. Утром решается, будет ли сегодня дождь, и если да — в какие часы:

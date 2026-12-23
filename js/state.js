@@ -167,7 +167,21 @@
 
   /* ---------- уровни и награды ---------- */
   CV.level = xp => 1 + Math.floor(xp / 100);
+  // Кто следит за наградами (поручение дня, доска дел, праздники…), подписывается здесь, а не подменяет CV.reward:
+  //   before(o) — до начисления, change(o) — вернуть изменённую награду, after(o) — после начисления.
+  // before и after получают награду, как её передали в CV.reward; change меняет только то, что начислится игроку.
+  const rewardSubs = [];
+  CV.onReward = sub => rewardSubs.push(sub);
   CV.reward = function (o) {
+    for (const h of rewardSubs) if (h.before) h.before(o);
+    let paid = o;
+    for (const h of rewardSubs) if (h.change) paid = h.change(paid);
+    const text = pay(paid);
+    for (const h of rewardSubs) if (h.after) h.after(o);
+    return text;
+  };
+  // начислить награду и вернуть её текстом: «+20 очков · +5 монет»
+  function pay(o) {
     const s = CV.state;
     const parts = [];
     if (o.stars) { s.stars += o.stars; parts.push(_t("+{0} очков", o.stars)); }
@@ -181,7 +195,7 @@
     CV.hud && CV.hud.update();
     CV.save();
     return parts.join(' · ');
-  };
+  }
   CV.useEnergy = function (n) {
     const s = CV.state;
     if (s.energy < n) {

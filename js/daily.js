@@ -47,18 +47,16 @@
   }
 
   // считаем, что заработано за день: опыт по направлениям, монеты, очки
-  const reward = CV.reward;
-  CV.reward = function (o) {
-    const s = CV.state, t = !paying && today();
-    if (t && o && !s.daily.done) {
+  CV.onReward({
+    before(o) {
+      const s = CV.state, t = !paying && today();
+      if (!t || !o || s.daily.done) return;
       if (t.kind === 'xp' && o.xp && o.xp[t.dir] > 0) s.daily.prog += o.xp[t.dir];
       if (t.kind === 'coins' && o.coins > 0) s.daily.prog += o.coins;
       if (t.kind === 'stars' && o.stars > 0) s.daily.prog += o.stars;
-    }
-    const r = reward(o);
-    if (t) setTimeout(check, 0);
-    return r;
-  };
+    },
+    after() { if (!paying && today()) setTimeout(check, 0); },
+  });
 
   // строка в панели заданий
   function line() {
