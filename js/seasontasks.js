@@ -257,16 +257,12 @@
 
   // заработанное за сезон: монеты, очки, опыт (сами подарки не в счёт)
   let paying = false;
-  const reward = CV.reward;
-  CV.reward = function (o) {
-    const r = reward(o);
-    if (!paying && o && active()) {
-      if (o.coins > 0) add('coins', o.coins);
-      if (o.stars > 0) add('stars', o.stars);
-      if (o.xp) for (const k in o.xp) if (o.xp[k] > 0) add('xp:' + k, o.xp[k]);
-    }
-    return r;
-  };
+  CV.onReward({ after(o) {
+    if (paying || !o || !active()) return;
+    if (o.coins > 0) add('coins', o.coins);
+    if (o.stars > 0) add('stars', o.stars);
+    if (o.xp) for (const k in o.xp) if (o.xp[k] > 0) add('xp:' + k, o.xp[k]);
+  } });
   // разговор — поздравление; каждый человек считается один раз за сезон, в долине и в городе — свои
   const met = CV.friends.met;
   CV.friends.met = function (n) {

@@ -59,15 +59,11 @@
   }
 
   let paying = false;
-  const reward = CV.reward;
-  CV.reward = function (o) {
-    const r = reward(o);
-    if (!paying && o) {
-      if (o.coins > 0) add('coins', o.coins);
-      if (o.xp) { let n = 0; for (const k in o.xp) if (o.xp[k] > 0) n += o.xp[k]; if (n) add('xp', n); }
-    }
-    return r;
-  };
+  CV.onReward({ after(o) {
+    if (paying || !o) return;
+    if (o.coins > 0) add('coins', o.coins);
+    if (o.xp) { let n = 0; for (const k in o.xp) if (o.xp[k] > 0) n += o.xp[k]; if (n) add('xp', n); }
+  } });
   const met = CV.friends.met;
   CV.friends.met = function (n) {
     const r = met.apply(this, arguments);

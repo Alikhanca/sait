@@ -47,12 +47,10 @@
   };
 
   // Ночь кода: все очки ×2
-  const reward = CV.reward;
-  CV.reward = function (o) {
+  CV.onReward({ change(o) {
     const h = CV.holiday();
-    if (h && h.double && o && o.stars) o = Object.assign({}, o, { stars: o.stars * 2 });
-    return reward(o);
-  };
+    return h && h.double && o && o.stars ? Object.assign({}, o, { stars: o.stars * 2 }) : o;
+  } });
 
   const spot = () => ({ x: CV.world.fountain.x + 52, y: CV.world.fountain.y + 22 });
 
