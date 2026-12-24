@@ -129,12 +129,68 @@
     };
   };
 
-  CV.hasSave = () => !!localStorage.getItem(SAVE);
+  // localStorage is only a one-time migration source. Keep the last signed
+  // snapshot and a non-exportable device key in IndexedDB. This catches file
+  // edits, not arbitrary code running in the game or a compromised device.
+  let snapshot = null, vault, key, pending = Promise.resolve(), loaded = false;
+  const bytes = text => new TextEncoder().encode(text);
+  const request = req => new Promise((resolve,reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  function persist(text) {
+    snapshot = text;
+    pending = pending.then(async () => {
+      if (!vault || !key) throw Error('Storage unavailable');
+      const mac = await crypto.subtle.sign('HMAC', key, bytes(text || ''));
+      await new Promise((resolve,reject) => {
+        const tx = vault.transaction('saves','readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore('saves').put({text,mac}, 'current');
+      });
+      localStorage.removeItem(SAVE);
+    }).catch(() => CV.ui?.toast(_t("Не удалось записать игру на устройство.")));
+    return pending;
+  }
+  CV.flushLocal = () => pending;
+  CV.saveReady = (async () => {
+    try {
+      const open = indexedDB.open('capedu-device-v2',1);
+      open.onupgradeneeded = () => open.result.createObjectStore('saves');
+      vault = await request(open);
+      const candidate = await crypto.subtle.generateKey({name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+      const store = vault.transaction('saves','readwrite').objectStore('saves');
+      const read = store.get('key'), current = store.get('current');
+      read.onsuccess = () => { if (!read.result) store.put(candidate,'key'); };
+      const row = await request(current);
+      key = read.result || candidate;
+      if (row) {
+        if (!await crypto.subtle.verify('HMAC',key,row.mac,bytes(row.text || ''))) throw Error('Invalid save');
+        snapshot = row.text;
+      } else {
+        const old = localStorage.getItem(SAVE);
+        if (old && !CV.validSave(JSON.parse(old))) throw Error('Invalid legacy save');
+        // Unsigned account caches must not outrank the server on the first sync.
+        if (old) {
+          const migrated = JSON.parse(old);
+          if (migrated.acc) migrated.saved = 0;
+          if (!migrated.studentId) migrated.studentId = crypto.randomUUID();
+          await persist(JSON.stringify(migrated));
+        } else await persist(null);
+      }
+    } catch {
+      CV.saveWarning = true;
+    } finally { loaded = true; }
+  })();
+  CV.hasSave = () => !!snapshot;
   CV.save = function () {
     if (!CV.state) return;
     CV.checkAch();
     CV.state.saved = Date.now();
-    localStorage.setItem(SAVE, JSON.stringify(CV.state));
+    if (!loaded || !CV.validSave(CV.state)) return;
+    if (!CV.state.studentId && crypto.randomUUID) CV.state.studentId = crypto.randomUUID();
+    persist(JSON.stringify(CV.state));
     if (CV.net && CV.net.pushSave) CV.net.pushSave(CV.state); // копия в аккаунте (если вошёл)
   };
   // Shape checks only. A valid save is still user-controlled and cannot certify a score.
@@ -142,16 +198,18 @@
     const count = n => Number.isSafeInteger(n) && n >= 0;
     return !!s && s.v === 1 && typeof s.name === 'string' && count(s.day) && s.day > 0 &&
       count(s.coins) && count(s.stars) && Number.isFinite(s.energy) && s.energy >= 0 && s.energy <= 100 &&
-      Array.isArray(s.inv) && Array.isArray(s.plots) && !!s.projects && !!s.xp &&
+      Array.isArray(s.inv) && Array.isArray(s.plots) && Array.isArray(s.rocks) && !!s.projects && !!s.xp &&
+      typeof s.demoDone === 'boolean' && count(s.codeLevel) && s.codeLevel <= 6 &&
+      (!s.demoDone || ['cs50','frontend','backend','mobile'].every(k => s.projects[k] > 0)) &&
       ['cs50','frontend','backend','mobile'].every(k => count(s.projects[k]) && count(s.xp[k])) &&
       count(s.xp.fullstack) && (s.demoAttempts == null || (count(s.demoAttempts) && count(s.demoBest) && s.demoBest <= 3));
   };
-  CV.putSave = s => { if (CV.validSave(s)) localStorage.setItem(SAVE, JSON.stringify(s)); };
+  CV.putSave = s => { if (CV.validSave(s)) persist(JSON.stringify(s)); };
   CV.load = function () {
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (CV.validSave(s)) return s; } catch (e) { /* ignore */ }
+    try { const s = JSON.parse(snapshot); if (CV.validSave(s)) return s; } catch (e) { /* ignore */ }
     return null;
   };
-  CV.clearSave = () => localStorage.removeItem(SAVE);
+  CV.clearSave = () => persist(null);
 
   /* ---------- инвентарь ---------- */
   CV.count = id => CV.state.inv.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0);

@@ -148,7 +148,9 @@
       expired: _t("Код истёк. Запроси новый"),
       tries: _t("Слишком много неверных кодов. Запроси новый через минуту"),
     };
-    const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep) : Promise.resolve());
+    const S = saver((body, keep) => acc ? call('save_progress', { p_id: acc.id, p_secret: acc.secret, p_save: JSON.parse(body) }, keep).then(ok => {
+      if (!ok) { CV.ui.toast(_t("Сервер отклонил сохранение. Проверь прогресс.")); throw Error('save rejected'); }
+    }) : Promise.resolve());
 
     net.register = async function (nick, pass) {
       const bad = net.nickErr(nick); if (bad) return { err: bad };
@@ -395,5 +397,5 @@
   net.flushSave = () => Promise.resolve();
   net.syncSave = () => Promise.resolve(null);
 
-  setTimeout(init, 0);
+  CV.saveReady.then(init);
 })();

@@ -3146,5 +3146,9 @@
  "Попыток": "Attempts",
  "подсказок": "hints",
  "Локальные отчёты можно изменить. Сервер не подтверждает оценки и авторство.": "Local reports can be edited. The server cannot verify the grades or who completed the work.",
- "Demo Day · сервер оценил ответы. Игровые звёзды сюда не входят.": "Demo Day · the server scored the answers. In-game stars do not count here."
+ "Demo Day · сервер оценил ответы. Игровые звёзды сюда не входят.": "Demo Day · the server scored the answers. In-game stars do not count here.",
+ "Не удалось проверить сохранение. Проверь доступ к хранилищу.": "Could not verify your save. Check storage permissions.",
+ "Сервер отклонил сохранение. Проверь прогресс.": "The server rejected your save. Check your progress.",
+ "Не удалось записать игру на устройство.": "Could not save the game on this device.",
+ "Проверь WHERE и LIMIT. Запрос должен работать и на других данных.": "Check WHERE and LIMIT. The query must work with other data too."
 }

@@ -14,7 +14,7 @@
   function summary(s) {
     const c = s.course || { done: {} }, got = s.ach || {}, P = s.projects || {}, xp = s.xp || {};
     return {
-      capedu: 1, name: s.name || '', klass: s.klass || '', day: s.day || 1, sec: Math.round(s.playSec || 0), stars: s.stars || 0,
+      capedu: 1, studentId: s.acc || s.studentId, name: s.name || '', klass: s.klass || '', day: s.day || 1, sec: Math.round(s.playSec || 0), stars: s.stars || 0,
       les: CV.course.LESSONS.map(l => (c.done && c.done[l.id]) || 0),
       xp: KEYS.map(k => xp[k] || 0),
       hints: Object.keys(s.gardenHints || {}).length, demoBest: s.demoBest, attempts: s.demoAttempts,
@@ -74,10 +74,23 @@
   function addResult(k, o) {
     const id = norm(o.name);
     if (!id || !validSummary(o)) return false;
-    if (!k.students.some(n => norm(n) === id)) k.students.push(o.name.trim());
-    const old = k.res[id];
-    if (old && old.at > o.at) return true;
-    Object.defineProperty(k.res, id, { value: o, configurable: true, enumerable: true, writable: true });
+    const uid = typeof o.studentId === 'string' && /^[a-f0-9-]{36}$/i.test(o.studentId) ? o.studentId : null;
+    // Legacy files have no identity. Only an identical reimport is a duplicate.
+    const match = Object.keys(k.res).find(key => uid ? k.res[key].studentId === uid :
+      JSON.stringify(k.res[key]) === JSON.stringify(o));
+    let key = match || id;
+    if (!match) {
+      let label = o.name.trim(), suffix = 2;
+      while (Object.hasOwn(k.res,key)) {
+        label = o.name.trim() + ' (' + suffix++ + ')';
+        key = norm(label);
+      }
+      if (!k.students.some(n => norm(n) === key)) k.students.push(label);
+    } else if (!k.students.some(n => norm(n) === key)) {
+      k.students.push(key);
+    }
+    if (match && k.res[key].at > o.at) return true;
+    Object.defineProperty(k.res, key, { value: o, configurable: true, enumerable: true, writable: true });
     return true;
   }
 
@@ -158,7 +171,13 @@
       };
       q('[data-save]').onclick = () => {
         const names = q('[data-list]').value.split('\n').map(x => x.trim()).filter(Boolean);
-        k.students = names.filter((n, i) => names.findIndex(x => norm(x) === norm(n)) === i);
+        const taken = new Set();
+        k.students = names.map(n => {
+          let label = n, i = 2;
+          while (taken.has(norm(label))) label = n + ' (' + i++ + ')';
+          taken.add(norm(label));
+          return label;
+        });
         put(d); CV.sfx('ok'); render();
       };
       m.el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const n = k.students[+b.dataset.del]; k.students.splice(+b.dataset.del, 1); delete k.res[norm(n)]; put(d); render(); });
@@ -206,5 +225,5 @@
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   }
 
-  CV.teacher = { open, summary, toCode, fromText, studentFile, studentCode, classRows, db, norm };
+  CV.teacher = { open, summary, addResult, toCode, fromText, studentFile, studentCode, classRows, db, norm };
 })();

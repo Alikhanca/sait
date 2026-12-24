@@ -34,6 +34,7 @@ async function test() {
     p.on('pageerror', e=>errors.push(e.message));
     await p.goto(require('node:url').pathToFileURL(REPO+'/index.html').href);
     const step = ms => p.evaluate(ms=>__step(ms),ms);
+    await p.evaluate(()=>CV.saveReady);
     await step(1600);
     p.setDefaultTimeout(5500);
     const ev = fn => p.evaluate(fn);
@@ -50,6 +51,25 @@ async function test() {
     assert.ok(reg.ok, JSON.stringify([reg, errors]));
     await p.click('#btn-play');
     await step(2500);
+    const checks = await ev(()=>{
+      const {tasks,accepts} = CV.mini.sqlCheck;
+      const expected = [[1,1,0,0],[2,2,0,0],[2,0,1,2],[4,4,0,0],[1,5,1,1],[3,3,0,0],[1,6,3,0]];
+      let checked = 0;
+      tasks.forEach((task,k)=>{
+        for (let s=0;s<5;s++) for (let w=0;w<7;w++) for (let o=0;o<4;o++) for (let l=0;l<3;l++) {
+          const valid = expected[k].every((x,i)=> i===2 && [0,1,5].includes(k) || x===[s,w,o,l][i]);
+          if (accepts(task,[s,w,o,l])!==valid) throw Error('SQL mismatch '+[k,s,w,o,l]);
+          checked++;
+        }
+      });
+      const T = CV.teacher, k = {students:[],res:{},name:'A'};
+      const a = T.summary(CV.state), b = {...a, studentId:crypto.randomUUID(),stars:15};
+      for (const row of [a,b,{...a,at:a.at+1,stars:45},a]) T.addResult(k,T.fromText(T.toCode(row)));
+      const legacy = {students:[],res:{}};
+      for (const row of [a,b,b]) T.addResult(legacy,{...row,studentId:undefined});
+      return [checked,k.students.length, ...T.classRows(k).slice(1).map(row=>row.at(-6)),legacy.students.length];
+    });
+    assert.deepEqual(checks,[2940,2,45,15,2]);
     const hints = await ev(()=>{
       CV.ui.closeAll();
       CV.codeGarden.open();
@@ -111,12 +131,39 @@ async function test() {
     await ev(()=>{ document.querySelector('.mg-hack .opt').click(); document.querySelector('.mg-hack [data-exit]').click(); });
     await step(300);
     assert.equal(results.length,4);
+    await ev(()=>CV.net.flushSave());
+    assert.equal((await db.query("select save->>'demoDone' as completed from public.players")).rows[0].completed,'true');
+    const previous = await ev(async()=>{
+      CV.save();
+      await CV.flushLocal();
+      const valid = CV.load();
+      localStorage.setItem('capedu-valley-save-v1',JSON.stringify({...valid,coins:999999}));
+      return valid.coins;
+    });
+    await p.reload();
+    assert.equal(await ev(async()=>{await CV.saveReady;return CV.load().coins;}),previous);
+    await ev(async()=>{
+      const db = await new Promise(resolve=>{
+        const r=indexedDB.open('capedu-device-v2');
+        r.onsuccess=()=>resolve(r.result);
+      });
+      await new Promise(resolve=>{
+        const tx=db.transaction('saves','readwrite');
+        const st=tx.objectStore('saves'), req=st.get('current');
+        req.onsuccess=()=>st.put({...req.result,text:req.result.text+' '},'current');
+        tx.oncomplete=resolve;
+      });
+      db.close();
+    });
+    await p.reload();
+    assert.deepEqual(await ev(async()=>{await CV.saveReady;return [CV.saveWarning,CV.load()];}),[true,null]);
     assert.deepEqual(errors,[]);
-    console.log('PASS garden, retry, rewards, PostgreSQL-backed Demo Day and hack rankings', results);
+    console.log('PASS 2940 SQL cases, namesakes, save integrity, garden, retries, cloud scoring', results);
   } catch(e) {
     console.error(errors);
     for (const p of ctx.pages()) console.log(await p.evaluate(()=>document.body.innerText.slice(-350)).catch(()=>{}));
     throw e;
   } finally { await b.close(); await db.close(); }
 }
-test().catch(e=>{ console.error(e.message,e.stack?.slice(0,450)); process.exitCode=1; });
+module.exports = test;
+if (require.main === module) test().catch(e=>{ console.error(e.message,e.stack?.slice(0,450)); process.exitCode=1; });

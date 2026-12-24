@@ -50,6 +50,9 @@ async function play(root) {
 (async () => {
   const a = args();
   const now = await play(a.root);
+  // Run the current educational regression suite even when comparing old movement logs.
+  await require('./verified.cjs').test();
+  await require('./education.cjs')();
   now.errors.forEach(e => console.log('ОШИБКА', e));
   if (!a.against) {
     now.log.forEach(l => console.log(l));

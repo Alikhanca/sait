@@ -1075,7 +1075,7 @@
     const b = $('#btn-account');
     b.hidden = net.mode !== 'supa';
     b.textContent = net.acc ? '👤 ' + net.acc.nick : _t("Войти");
-    $('#btn-continue').disabled = !CV.hasSave();
+    $('#btn-continue').disabled = !CV.hasSave() && !(net.mode === 'supa' && net.acc);
   }
   net.onChange(refreshMenu);
   // режим выбирается при первом запуске и меняется кнопкой «Режим»; смена перезагружает игру (сеть подключается при загрузке)
@@ -1129,6 +1129,13 @@
   if (!localStorage.getItem('cv-mode')) askMode(true); // первый запуск: выбрать режим
 
   toMenu();
+  const startup = ['#btn-play','#btn-account','#btn-teacher'].map(id => $(id));
+  startup.forEach(b => b.disabled = true);
+  CV.saveReady.then(() => {
+    startup.forEach(b => b.disabled = false);
+    if (CV.saveWarning) ui.toast(_t("Не удалось проверить сохранение. Проверь доступ к хранилищу."));
+    refreshMenu();
+  });
   requestAnimationFrame(frame);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { /* перерисовка подписей с нужным шрифтом */ });
 })();

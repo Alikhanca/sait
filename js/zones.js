@@ -165,6 +165,15 @@
     if (!ordered) { ra.sort(); rb.sort(); }
     return ra.join('|') === rb.join('|');
   }
+  // In this finite builder different filters and limits are never equivalent
+  // for all datasets. Ignore order only for tasks that allow arbitrary ordering.
+  function acceptsSQL(task, q) {
+    const [select, where, order, limit] = task.q;
+    return q[0] === select && q[1] === where && q[3] === limit &&
+      ((!task.ordered && select !== 4) || q[2] === order) &&
+      sameResult(runSQL(q), runSQL(task.q), task.ordered);
+  }
+  MG.sqlCheck = { tasks: TASKS, accepts: acceptsSQL };
   const tableHTML = (res, cap) => `<table class="sql-t"><caption>${esc(cap)}</caption><thead><tr>${res.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
     <tbody>${res.rows.length ? res.rows.map(r => `<tr>${r.map(v => `<td class="${typeof v === 'number' ? 'num' : ''}">${esc(v)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${res.cols.length}" class="empty">${_t("0 строк")}</td></tr>`}</tbody></table>`;
   const opt = (list, lab) => list.map((x, i) => `<option value="${i}">${esc(Array.isArray(x) ? (x[1] || x[0]) : x)}</option>`).join('');
@@ -210,7 +219,7 @@
       const got = runSQL(q), want = runSQL(tasks[k].q);
       resEl.innerHTML = tableHTML(got, _t("Результат запроса"));
       resEl.classList.remove('hidden');
-      if (sameResult(got, want, tasks[k].ordered)) {
+      if (acceptsSQL(tasks[k], q)) {
         solved = true; CV.sfx('ok');
         sels.forEach(s => { s.disabled = true; });
         msg.className = 'sql-msg ok'; msg.textContent = _t("Верно! Именно эти данные и были нужны.");
@@ -219,6 +228,7 @@
         mistakes++; CV.sfx('bad');
         msg.className = 'sql-msg bad';
         msg.textContent = got.cols.join() !== want.cols.join() ? _t("Данные похожи, но столбцы не те. Проверь SELECT.")
+          : q[1] !== tasks[k].q[1] || q[3] !== tasks[k].q[3] ? _t("Проверь WHERE и LIMIT. Запрос должен работать и на других данных.")
           : got.rows.length !== want.rows.length ? _t("Строк получилось {0}, а нужно {1}. Проверь WHERE и LIMIT.", got.rows.length, want.rows.length)
           : _t("Строки те, но порядок не тот. Проверь ORDER BY.");
       }

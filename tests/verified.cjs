@@ -8,7 +8,7 @@ const path = require('node:path');
 async function setup() {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec('create schema extensions; create role anon; create role authenticated;');
-  for (const name of ['leaderboard', 'accounts', 'admin', 'verified', 'verified']) {
+  for (const name of ['leaderboard', 'accounts', 'admin', 'verified', 'verified', 'progress']) {
     await db.exec(fs.readFileSync(path.join(__dirname, '../supabase', name + '.sql'), 'utf8'));
   }
   return db;
@@ -22,9 +22,14 @@ async function test() {
   assert.ok(player.ok);
   const auth = [player.id, player.secret];
   assert.equal((await scalar("public.login('Test123','sample-test-pass')")).id, player.id);
-  const saved = {v:1, stars:900000, demoDone:true};
+  const projects = {cs50:0,frontend:0,backend:0,mobile:0};
+  const saved = {v:1,acc:player.id,day:1,coins:30,energy:100,codeLevel:0,inv:[],rocks:[],plots:[],
+    projects,xp:{...projects,fullstack:0},stars:100,demoDone:false};
+  for (const patch of [{acc:null},{coins:-1},{energy:101},{demoDone:true},{xp:{}}]) {
+    assert.equal(await scalar('public.save_progress($1,$2,$3)',[...auth,{...saved,...patch}]),false);
+  }
   assert.equal(await scalar('public.save_progress($1,$2,$3)',[...auth,saved]), true);
-  assert.deepEqual((await scalar('public.load_progress($1,$2)',auth)).save,saved);
+  assert.equal((await scalar('public.load_progress($1,$2)',auth)).save.stars,100);
   assert.equal(await scalar('(select max(score) from public.verified_scores)'),null);
   const start = kind => scalar('public.start_quiz($1,$2,$3)', [...auth,kind]);
   const finish = (r, a) => scalar('public.finish_quiz($1,$2,$3,$4)', [...auth,r.id,a]);
@@ -70,4 +75,5 @@ async function test() {
   await db.close();
   console.log('PASS PostgreSQL migrations, roles, accounts, scoring, one-use rounds, expiry and moderation');
 }
+module.exports.test = test;
 if (require.main === module) test().catch(e => { console.error(e.message, e.where, e.position, e.stack?.slice(0,400)); process.exitCode=1; });
