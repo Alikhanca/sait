@@ -1,0 +1,66 @@
+// NODE_PATH pointing to a local install of @electric-sql/pglite is sufficient.
+const { PGlite } = require('@electric-sql/pglite');
+const { pgcrypto } = require('@electric-sql/pglite/contrib/pgcrypto');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+async function setup() {
+  const db = new PGlite({ extensions: { pgcrypto } });
+  await db.exec('create schema extensions; create role anon; create role authenticated;');
+  for (const name of ['leaderboard', 'accounts', 'admin', 'verified', 'verified']) {
+    await db.exec(fs.readFileSync(path.join(__dirname, '../supabase', name + '.sql'), 'utf8'));
+  }
+  return db;
+}
+module.exports = setup;
+
+async function test() {
+  const db = await setup();
+  const scalar = async (sql, args = []) => (await db.query('select ' + sql + ' as v', args)).rows[0].v;
+  const player = await scalar("public.register('Test123','sample-test-pass')");
+  assert.ok(player.ok);
+  const auth = [player.id, player.secret];
+  assert.equal((await scalar("public.login('Test123','sample-test-pass')")).id, player.id);
+  const saved = {v:1, stars:900000, demoDone:true};
+  assert.equal(await scalar('public.save_progress($1,$2,$3)',[...auth,saved]), true);
+  assert.deepEqual((await scalar('public.load_progress($1,$2)',auth)).save,saved);
+  assert.equal(await scalar('(select max(score) from public.verified_scores)'),null);
+  const start = kind => scalar('public.start_quiz($1,$2,$3)', [...auth,kind]);
+  const finish = (r, a) => scalar('public.finish_quiz($1,$2,$3,$4)', [...auth,r.id,a]);
+  const key = r => scalar('(select answer_key from public.quiz_rounds where round_id=$1)', [r.id]);
+  const wrong = x => (x+1)%4;
+  for (const role of ['anon','authenticated']) {
+    for (const fn of ['submit_score','submit_hack']) {
+      assert.equal(await scalar(`has_function_privilege('${role}','public.${fn}(uuid,text,text,integer,text)','EXECUTE')`), false);
+    }
+    assert.equal(await scalar(`has_table_privilege('${role}','public.quiz_rounds','SELECT')`), false);
+  }
+  assert.equal((await scalar("public.start_quiz($1,'invalid','demo')",[player.id])).err,'denied');
+  await db.query("insert into public.scores(id,secret,nick,score) values ($1,$2,'Test123',999999)",auth);
+  for (let n=0;n<=3;n++) {
+    const r = await start('demo');
+    assert.equal(r.deck.length,3);
+    const a = (await key(r)).map((x,i) => i<n ? x : wrong(x));
+    const result = await finish(r,a);
+    assert.equal(result.score,n<2 ? 0 : 150+n*60);
+    assert.equal((await finish(r,a)).err,'round');
+    assert.equal(await scalar('(select max(score) from public.verified_scores)'), n<2 ? null : result.score);
+  }
+  const bad = await start('demo');
+  assert.equal((await finish(bad,[1,null,8])).err,'answers');
+  const expired = await start('hack');
+  await db.exec("update public.quiz_rounds set issued=now()-interval '5 minutes'");
+  assert.equal((await finish(expired,[1])).err,'expired');
+  const h = await start('hack');
+  const v = (await key(h)).slice(0,9);
+  v[6]=wrong(v[6]);
+  assert.equal((await finish(h,v)).score,2300);
+  assert.equal(await scalar('(select max(score) from public.verified_hack)'),2300);
+  await db.exec('update public.players set banned=true');
+  assert.equal((await start('demo')).err,'denied');
+  assert.equal(await scalar('(select max(score) from public.verified_scores)'),null);
+  await db.close();
+  console.log('PASS PostgreSQL migrations, roles, accounts, scoring, one-use rounds, expiry and moderation');
+}
+if (require.main === module) test().catch(e => { console.error(e.message, e.where, e.position, e.stack?.slice(0,400)); process.exitCode=1; });

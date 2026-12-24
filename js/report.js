@@ -10,6 +10,7 @@
   function rows() {
     const s = CV.state, c = s.course || { done: {}, learned: {} }, tr = c.tries || {}, R = [];
     const add = (a, b, v) => R.push([a, b, v == null ? '' : String(v)]);
+    add(_t("Ученик"), _t("Источник"), _t("Локальный отчёт без проверки сервером"));
     add(_t("Ученик"), _t("Имя"), s.name);
     if (s.klass) add(_t("Ученик"), _t("Класс"), s.klass);
     add(_t("Ученик"), _t("Дней в игре"), s.day);
@@ -28,6 +29,8 @@
     add(_t("Проекты"), _t("Дежурство на сервере (Backend)"), P.backend || 0);
     add(_t("Проекты"), _t("Мобильное приложение (Mobile)"), P.mobile || 0);
     add(_t("Проекты"), 'Demo Day', s.demoDone ? _t("выступил") : _t("нет"));
+    if (s.demoAttempts) add(_t("Проекты"), 'Demo Day', _t("Попыток {0}, лучший результат {1}/3", s.demoAttempts, s.demoBest));
+    add(_t("Практика"), _t("Код-сад · уровни с подсказкой"), Object.keys(s.gardenHints || {}).join(', ') || '—');
     add(_t("Практика"), _t("Код-сад: уровней"), _t("{0} из {1}", s.codeLevel || 0, CV.codeGarden.LEVELS.length));
     if (CV.forest) add(_t("Практика"), _t("Лесная перепись: задач"), _t("{0} из {1}", CV.forest.done(s), CV.forest.LEVELS.length));
     add(_t("Практика"), _t("Экспедиция в Жибек-Жолы"), s.trip && s.trip.done ? _t("пройдена (день {0})", s.trip.done) : CV.expedition && CV.expedition.gotCount() ? _t("отметок {0} из 5", CV.expedition.gotCount()) : _t("нет"));

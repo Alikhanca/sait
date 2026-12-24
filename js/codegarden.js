@@ -83,21 +83,21 @@
       goal: _t("Ночью прошёл дождь, и часть грядок уже мокрая. Полей только сухие: мокрые трогать не надо, это лишний расход воды."),
       plots: L([1, 2, 1, 2, 2, 1, 2, 1, 1, 2, 1, 2], [1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1]),
       starter: _t("function tick(plot) {\n  // plot.dry — сухая ли грядка (true/false)\n  // верни 'water', чтобы полить её\n\n}\n"),
-      hint: "function tick(plot) {\n  if (plot.dry) {\n    return 'water';\n  }\n}\n",
+      mentorLen: 48,
     },
     {
       id: 2, title: _t("Сажай и поливай"), strict: true, days: 1, water: null,
       goal: _t("Часть грядок пустая. На пустых посади семя, а сухие посадки полей. За день с каждой грядкой можно сделать одно действие."),
       plots: L([-1, 1, 2, -1, 2, -1, 1, 2, 1, -1, 2, 1], [1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 1, 0]),
       starter: _t("function tick(plot) {\n  // plot.empty — грядка пустая?\n  // 'plant' — посадить, 'water' — полить\n\n}\n"),
-      hint: "function tick(plot) {\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n",
+      mentorLen: 74,
     },
     {
       id: 3, title: _t("Урожай"), strict: true, days: 4, water: null,
       goal: _t("Четыре дня. Созревшие подсолнухи (plot.ready) собирай, пустые грядки засевай, сухие поливай. Подумай, в каком порядке проверять условия: созревший подсолнух тоже бывает сухим."),
       plots: L([4, 4, 3, 2, 4, 3, 2, -1, 3, 2, -1, -1]),
       starter: _t("function tick(plot) {\n  // plot.ready — подсолнух созрел, верни 'harvest'\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n"),
-      hint: "function tick(plot) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n",
+      mentorLen: 104,
     },
     {
       id: 4, title: _t("Засуха"), strict: false, days: 5, water: 4,
@@ -105,7 +105,7 @@
       plots: L([3, 2, -1, 1, 4, 2, 3, -1, 1, 3, 2, 0]),
       rain: (() => { const r = R(7); return Array.from({ length: 5 }, () => Array.from({ length: 12 }, () => r() < 0.3)); })(),
       starter: _t("function tick(plot, ctx) {\n  // ctx.water — вёдер осталось сегодня\n  // ctx.day — номер дня\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry) return 'water';\n}\n"),
-      hint: "function tick(plot, ctx) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) return 'water';\n}\n",
+      mentorLen: 121,
     },
     {
       id: 5, title: _t("Капельный полив"), strict: false, days: 8, water: 3,
@@ -113,14 +113,14 @@
       plots: L([2, 1, 3, 0, 3, 2, -1, 1, 2, 3, 1, -1]),
       drip: [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
       starter: _t("function tick(plot, ctx) {\n  // plot.drip — у грядки есть капельная трубка\n  // 'drip' — капельный полив (мокро 2 дня)\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) return 'water';\n}\n"),
-      hint: "function tick(plot, ctx) {\n  if (plot.ready) return 'harvest';\n  if (plot.empty) return 'plant';\n  if (plot.dry && ctx.water > 0) {\n    return plot.drip ? 'drip' : 'water';\n  }\n}\n",
+      mentorLen: 140,
     },
     {
       id: 6, title: _t("Вода по приоритету"), strict: false, days: 4, water: 4, plan: true,
       goal: _t("Новый режим: функция plan(plots, ctx) вызывается раз в день и получает все 12 грядок. Верни массив действий (acts[plot.id - 1] = 'water'). Воды — 4 ведра на 12 сухих грядок. Обойди грядки циклом и полей сначала те, что ближе к урожаю: отсортируй по plot.stage."),
       plots: L([0, 1, 3, 0, 2, 1, 3, 0, 2, 1, 2, 0]),
       starter: _t("function plan(plots, ctx) {\n  const acts = [];\n  let water = ctx.water;\n  // сейчас поливаем по порядку: 1, 2, 3…\n  // подсказка: plots.slice().sort((a, b) => b.stage - a.stage)\n  for (const p of plots) {\n    if (p.ready) acts[p.id - 1] = 'harvest';\n    else if (p.dry && water > 0) {\n      acts[p.id - 1] = 'water';\n      water--;\n    }\n  }\n  return acts;\n}\n"),
-      hint: "function plan(plots, ctx) {\n  const acts = [];\n  let water = ctx.water;\n  const order = plots.slice().sort((a, b) => b.stage - a.stage);\n  for (const p of order) {\n    if (p.ready) acts[p.id - 1] = 'harvest';\n    else if (p.dry && water > 0) {\n      acts[p.id - 1] = 'water';\n      water--;\n    }\n  }\n  return acts;\n}\n",
+      mentorLen: 229,
     },
   ];
   // эталонные решения ментора — по ним считается цель урожая
@@ -189,7 +189,7 @@
   const better = (a, b) => !b || a.h > b.h || (a.h === b.h && a.len < b.len);
   function ghostFor(lv) {
     const i = LEVELS.indexOf(lv);
-    let best = { nick: _t("Ментор Мадина"), len: codeLen(lv.hint), h: lv.target, acts: pack(simulate(lv, REF[i]).trace), mentor: true };
+    let best = { nick: _t("Ментор Мадина"), len: lv.mentorLen, h: lv.target, acts: pack(simulate(lv, REF[i]).trace), mentor: true };
     const net = CV.net;
     if (net && net.ghostRows) for (const row of net.ghostRows) {
       if (row.id === net.uid) continue;
@@ -303,6 +303,7 @@
     function load() {
       const lv = LEVELS[li];
       clearTimeout(anim);
+      m.el.querySelector('[data-hint]').textContent = s.gardenHints?.[lv.id] ? _t("Повторить подсказку") : _t("Подсказка (−10 энергии)");
       renderTabs();
       $('.cg-title', m.el).textContent = _t("Уровень {0}: {1}", lv.id, lv.title);
       $('.cg-goal', m.el).textContent = lv.goal + (lv.target ? _t(" Цель: собрать {0} подсолнух{1}.", lv.target, (lv.target % 10 === 1 && lv.target !== 11 ? '' : lv.target % 10 >= 2 && lv.target % 10 <= 4 && (lv.target < 12 || lv.target > 14) ? _t("а") : _t("ов"))) : '');
@@ -394,9 +395,23 @@
     m.el.querySelector('[data-run]').onclick = run;
     m.el.querySelector('[data-hint]').onclick = () => {
       if (running) return;
-      if (!CV.useEnergy(10)) return;
-      ta.value = LEVELS[li].hint; ta.dispatchEvent(new Event('input')); CV.sfx('select');
-      ui.toast(_t("Подсказка в редакторе. Разберись, почему это работает, и запусти"));
+      const tips = [
+        _t("Как по plot.dry отличить сухую грядку от уже политой?"),
+        _t("Сначала проверь, пустая ли грядка. Когда стоит сажать, а когда поливать?"),
+        _t("Проверь готовность урожая до посадки и полива."),
+        _t("Воды на всех не хватит. Перед поливом проверь остаток в ctx.water."),
+        _t("Выбирай способ полива по plot.drip и следи за запасом воды."),
+        _t("Отсортируй копию грядок по убыванию stage. Считай расход воды и сохраняй исходные индексы.")
+      ];
+      const id = LEVELS[li].id;
+      if (!s.gardenHints?.[id]) {
+        if (!CV.useEnergy(10)) return;
+        s.gardenHints = { ...s.gardenHints, [id]: true };
+        CV.save();
+      }
+      m.el.querySelector('[data-hint]').textContent = _t("Повторить подсказку");
+      log.textContent = tips[li];
+      CV.sfx('select');
     };
     m.el.querySelector('[data-reset]').onclick = () => { if (running) return; ta.value = LEVELS[li].starter; ta.dispatchEvent(new Event('input')); CV.sfx('click'); };
     m.el.querySelector('[data-exit]').onclick = () => ui.close(m);

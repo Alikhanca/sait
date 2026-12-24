@@ -137,9 +137,18 @@
     localStorage.setItem(SAVE, JSON.stringify(CV.state));
     if (CV.net && CV.net.pushSave) CV.net.pushSave(CV.state); // копия в аккаунте (если вошёл)
   };
-  CV.putSave = s => localStorage.setItem(SAVE, JSON.stringify(s));
+  // Shape checks only. A valid save is still user-controlled and cannot certify a score.
+  CV.validSave = s => {
+    const count = n => Number.isSafeInteger(n) && n >= 0;
+    return !!s && s.v === 1 && typeof s.name === 'string' && count(s.day) && s.day > 0 &&
+      count(s.coins) && count(s.stars) && Number.isFinite(s.energy) && s.energy >= 0 && s.energy <= 100 &&
+      Array.isArray(s.inv) && Array.isArray(s.plots) && !!s.projects && !!s.xp &&
+      ['cs50','frontend','backend','mobile'].every(k => count(s.projects[k]) && count(s.xp[k])) &&
+      count(s.xp.fullstack) && (s.demoAttempts == null || (count(s.demoAttempts) && count(s.demoBest) && s.demoBest <= 3));
+  };
+  CV.putSave = s => { if (CV.validSave(s)) localStorage.setItem(SAVE, JSON.stringify(s)); };
   CV.load = function () {
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v === 1) return s; } catch (e) { /* ignore */ }
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (CV.validSave(s)) return s; } catch (e) { /* ignore */ }
     return null;
   };
   CV.clearSave = () => localStorage.removeItem(SAVE);

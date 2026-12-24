@@ -177,7 +177,7 @@
       const bs = oEl.querySelectorAll('.opt');
       bs.forEach((b, j) => { if (j === q.a) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
       if (!ok && q.why) why.textContent = q.why;
-      if (o.onAnswer) o.onAnswer(k, ok, m.el);
+      if (o.onAnswer) o.onAnswer(k, ok, m.el, i);
       setTimeout(() => {
         k++;
         if (k < qs.length) show();
@@ -339,15 +339,26 @@
      ===================================================================== */
   MG.pickQ = pickQ; MG.banks = { FRONT, BACK, FULL };
   MG.demo = function () {
-    MG.quiz({
-      title: _t("Demo Day: вопросы жюри"), icon: 'rocket', questions: pickQ(FULL, 3), exit: false, wrap: 'full night',
+    const s = CV.state;
+    if (s.demoDone || !CV.fullstackOpen()) return;
+    CV.net.withQuiz('demo', FULL, round => MG.quiz({
+      title: _t("Demo Day · нужно 2 из 3"), icon: 'rocket', questions: round ? round.questions : pickQ(FULL, 3), exit: false, wrap: 'full night',
+      onAnswer(k, ok, el, i) { if (round) round.answers.push(i); },
       done(right) {
-        const s = CV.state;
+        if (s !== CV.state || s.demoDone) return;
+        if (round) round.finish();
+        s.demoAttempts = (s.demoAttempts || 0) + 1;
+        s.demoBest = Math.max(s.demoBest || 0, right);
+        if (right < 2) {
+          CV.save();
+          return ui.result({ win: false, title: _t("Demo Day не пройден"), stats: [[right + '/3', _t("верно")]],
+            text: _t("Для зачёта нужно хотя бы два верных ответа. Попробуй ещё раз."), retry: MG.demo });
+        }
         s.demoDone = true;
         CV.reward({ stars: 150 + right * 60, coins: 50, xp: { fullstack: 100 + right * 30 } });
         CV.save();
         CV.ui.finale();
       },
-    });
+    }));
   };
 })();

@@ -403,10 +403,10 @@
     return L.map((x, i) => `<div class="lead ${i === 0 ? 'gold' : ''} ${x.id && String(x.id) === String(hiId) ? 'me' : ''}"><span>${i + 1} · ${esc(x.n)}</span><b class="px">${fmt(x.s)}</b></div>`).join('');
   };
   ui.leadersNote = () => shared()
-    ? _t("Общая таблица: имя и лучший результат видят все, у кого есть доступ к игре.")
+    ? (CV.net.mode === 'supa' ? _t("Demo Day · сервер оценил ответы. Игровые звёзды сюда не входят.") : _t("Общая таблица без проверки сервером."))
     : _t("Таблица хранится на этом устройстве. Игроки А–Д — пример для сравнения.");
   if (CV.net) CV.net.onChange(() => {
-    document.querySelectorAll('.lead-list').forEach(el => { el.innerHTML = ui.leadersHTML(el.dataset.hi); });
+    document.querySelectorAll('.lead-list:not(.hk-list)').forEach(el => { el.innerHTML = ui.leadersHTML(el.dataset.hi); });
     document.querySelectorAll('.lead-note').forEach(el => { el.textContent = ui.leadersNote(); });
   });
   ui.leaders = function () {
@@ -612,7 +612,7 @@
     const best = CV.strongest(), d = CV.DIRS[best];
     const score = s.stars;
     const id = CV.addLeader(s.name, score);
-    if (CV.net) CV.net.submit(s.name, score, best);
+    if (CV.net?.mode === 'claude') CV.net.submit(s.name, score, best);
     CV.sfx('win');
     const m = ui.open('finale', `
       <canvas class="fireworks"></canvas>

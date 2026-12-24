@@ -17,6 +17,7 @@
       capedu: 1, name: s.name || '', klass: s.klass || '', day: s.day || 1, sec: Math.round(s.playSec || 0), stars: s.stars || 0,
       les: CV.course.LESSONS.map(l => (c.done && c.done[l.id]) || 0),
       xp: KEYS.map(k => xp[k] || 0),
+      hints: Object.keys(s.gardenHints || {}).length, demoBest: s.demoBest, attempts: s.demoAttempts,
       code: s.codeLevel || 0, git: s.git || 0,
       proj: (P.cs50 || 0) + (P.frontend || 0) + (P.backend || 0) + (P.mobile || 0) + (s.demoDone ? 1 : 0),
       ach: CV.ACH.filter(a => got[a.id]).length,
@@ -26,12 +27,27 @@
   }
   // короткий код для учителя: JSON → base64 (кириллица через UTF-8)
   const toCode = o => 'CV1-' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  // Reject malformed imports. A well-formed file is still a self-report.
+  function validSummary(o) {
+    const count = x => Number.isSafeInteger(x) && x >= 0;
+    return o?.capedu === 1 && typeof o.name === 'string' && !!o.name.trim() &&
+      (!o.klass || typeof o.klass === 'string') &&
+      Array.isArray(o.les) && o.les.length === CV.course.LESSONS.length && o.les.every(count) &&
+      Array.isArray(o.xp) && o.xp.length === KEYS.length && o.xp.every(count) &&
+      [o.code,o.git,o.proj,o.ach,o.day,o.stars,o.at].every(count) && o.code <= CV.codeGarden.LEVELS.length &&
+      o.git <= CV.git.LEVELS.length && Number.isFinite(o.sec) && o.sec >= 0 &&
+      [o.sec2,o.hints,o.demoBest,o.attempts].every(n=>n == null || count(n)) &&
+      (o.hints ?? 0) <= CV.codeGarden.LEVELS.length && (o.demoBest ?? 0) <= 3;
+  }
   function fromText(t) {
     t = String(t || '').trim();
     try {
       const o = t.startsWith('CV1-') ? JSON.parse(decodeURIComponent(escape(atob(t.slice(4).replace(/\s+/g, ''))))) : JSON.parse(t);
-      if (o && o.capedu === 1 && o.name && Array.isArray(o.les)) return o;
-      if (o && o.v === 1 && o.xp && o.inv) return summary(o); // целое сохранение тоже подойдёт
+      if (validSummary(o)) return o;
+      if (CV.validSave(o)) {
+        const row = summary(o);
+        if (validSummary(row)) return row;
+      } // целое сохранение тоже подойдёт
     } catch (e) { /* не код */ }
     return null;
   }
@@ -41,6 +57,11 @@
     let d = null;
     try { d = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { d = null; }
     if (!d || !Array.isArray(d.classes)) d = { classes: [], cur: '' };
+    d.classes = d.classes.filter(k=>k && typeof k.name==='string' && typeof k.id==='string' &&
+      Array.isArray(k.students) && k.students.every(n=>typeof n==='string') && k.res && typeof k.res==='object');
+    for (const k of d.classes) {
+      k.res = Object.fromEntries(Object.entries(k.res).filter(([,o])=>validSummary(o)));
+    }
     return d;
   }
   const put = d => localStorage.setItem(KEY, JSON.stringify(d));
@@ -52,11 +73,11 @@
   // добавить результат ученика: если его нет в списке — дописать в конец; старый результат не затирает новый
   function addResult(k, o) {
     const id = norm(o.name);
-    if (!id) return false;
+    if (!id || !validSummary(o)) return false;
     if (!k.students.some(n => norm(n) === id)) k.students.push(o.name.trim());
     const old = k.res[id];
     if (old && old.at > o.at) return true;
-    k.res[id] = o;
+    Object.defineProperty(k.res, id, { value: o, configurable: true, enumerable: true, writable: true });
     return true;
   }
 
@@ -65,13 +86,14 @@
   function classRows(k) {
     const L = CV.course.LESSONS;
     const head = [_t("Ученик"), _t("Класс"), _t("Модулей"), ...L.map((l, i) => (i + 1) + '. ' + l.title), ...KEYS.map(x => 'XP ' + CV.DIRS[x].name),
-      _t("Код-сад"), _t("Уроки Git"), _t("Проекты"), _t("Безопасность"), _t("Значки"), _t("Дней в игре"), _t("Время в игре"), _t("Очки"), _t("Обновлено")];
+      _t("Код-сад"), _t("Уроки Git"), _t("Проекты"), _t("Безопасность"), _t("Значки"), _t("Дней в игре"), _t("Время в игре"), _t("Очки"), _t("Обновлено"), _t("Уровней с подсказкой"), _t("Demo Day · лучший из 3"), _t("Попыток"), _t("Источник")];
     const R = [head];
     for (const n of k.students) {
-      const o = k.res[norm(n)];
+      const o = Object.hasOwn(k.res,norm(n)) ? k.res[norm(n)] : null;
       if (!o) { R.push([n, k.name, _t("нет данных")]); continue; }
       R.push([n, o.klass || k.name, o.les.filter(Boolean).length, ...o.les.map(d => (d ? _t("день {0}", d) : '')), ...o.xp,
-        o.code, o.git, o.proj, o.sec2 || 0, o.ach, o.day, hm(o.sec), o.stars, new Date(o.at).toLocaleDateString()]);
+        o.code, o.git, o.proj, o.sec2 || 0, o.ach, o.day, hm(o.sec), o.stars, new Date(o.at).toLocaleDateString(),
+        o.hints ?? '—', o.demoBest ?? '—', o.attempts ?? '—', _t("Локальный отчёт без проверки сервером")]);
     }
     return R;
   }
@@ -92,15 +114,15 @@
     const table = () => {
       if (!k.students.length) return `<p class="hint">${_t("Список пуст. Впиши имена учеников или загрузи их файлы — имена добавятся сами.")}</p>`;
       const rows = k.students.map((n, i) => {
-        const o = k.res[norm(n)];
+        const o = Object.hasOwn(k.res,norm(n)) ? k.res[norm(n)] : null;
         if (!o) return `<tr class="none"><td>${i + 1}</td><td>${esc(n)}</td><td colspan="6">${_t("нет данных")}</td><td><button class="tc-del" data-del="${i}" title="${esc(_t("Убрать из списка"))}">×</button></td></tr>`;
         const done = o.les.filter(Boolean).length, xp = o.xp.reduce((a, b) => a + b, 0);
         const dots = o.les.map((x, j) => `<i class="${x ? 'on' : ''}" title="${esc((j + 1) + '. ' + L[j].title + (x ? ' · ' + _t("день {0}", x) : ''))}"></i>`).join('');
         return `<tr><td>${i + 1}</td><td>${esc(n)}</td><td><b>${done}/${L.length}</b><div class="tc-dots">${dots}</div></td><td>${xp}</td>
-          <td>${o.code}/${CV.codeGarden.LEVELS.length}</td><td>${o.git}/${CV.git.LEVELS.length}</td><td>${o.ach}</td><td>${esc(hm(o.sec))}</td>
+          <td>${o.code}/${CV.codeGarden.LEVELS.length} · ${_t("подсказок")} ${esc(String(o.hints ?? '—'))}</td><td>${o.git}/${CV.git.LEVELS.length}</td><td>${o.ach}</td><td>${esc(hm(o.sec))}</td>
           <td><button class="tc-del" data-del="${i}" title="${esc(_t("Убрать из списка"))}">×</button></td></tr>`;
       }).join('');
-      const withData = k.students.filter(n => k.res[norm(n)]);
+      const withData = k.students.filter(n => Object.hasOwn(k.res,norm(n)));
       const avg = withData.length ? (withData.reduce((a, n) => a + k.res[norm(n)].les.filter(Boolean).length, 0) / withData.length).toFixed(1) : '—';
       return `<p class="tc-sum">${_t("Учеников: {0} · с данными: {1} · в среднем модулей: {2}", k.students.length, withData.length, avg)}</p>
         <div class="tc-wrap"><table class="tc"><thead><tr><th>#</th><th>${_t("Ученик")}</th><th>${_t("Курс")}</th><th>XP</th><th>${_t("Код-сад")}</th><th>Git</th><th>${_t("Значки")}</th><th>${_t("Время")}</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -109,6 +131,8 @@
       if (!k) k = newClass(d), put(d);
       m.el.innerHTML = `<h3 class="px">${_t("Режим учителя")}</h3>
         <p class="hint">${_t("Ученик открывает в игре «Меню → Отчёт для учителя», вписывает класс и нажимает «Файл для учителя» или «Код для учителя». Здесь ты собираешь результаты всего класса. Данные хранятся только в этом браузере.")}</p>
+        <p class="hint"><b>${_t("Локальные отчёты можно изменить. Сервер не подтверждает оценки и авторство.")}</b></p>
+        ${CV.net?.mode === 'supa' && CV.net.ready ? `<details class="tc-box"><summary>Demo Day · ${_t("Лидеры")}</summary><p class="hint">${esc(ui.leadersNote())}</p>${ui.leadersHTML()}</details>` : ''}
         <div class="tc-bar"><select data-k>${d.classes.map(c => `<option value="${c.id}" ${c.id === k.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
           <button class="btn px" data-new>${_t("Новый класс")}</button><button class="btn px" data-ren>${_t("Переименовать")}</button><button class="btn px" data-rm>${_t("Удалить")}</button></div>
         ${table()}

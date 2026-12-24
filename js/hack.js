@@ -34,15 +34,16 @@
     { q: _t("SQL: как оставить только первые 3 строки?"), o: ['LIMIT 3', 'TOP 3 ROWS', 'FIRST 3', 'WHERE 3'] },
     { q: _t("Как отменить коммит, который уже в main, не переписывая историю?"), o: ['git revert', 'git reset --hard', _t("Удалить папку .git"), 'git delete'] },
   ];
-  function pool() {
-    const B = MG.banks;
-    const all = B.FRONT.concat(B.BACK, B.FULL, EXTRA, MG.guess.data);
-    return MG.pickQ(all, all.length);
-  }
-
   function start(practice) {
     if (!CV.useEnergy(practice ? 5 : COST)) return;
-    const qs = pool();
+    const B = MG.banks;
+    const bank = B.FULL.concat(B.FRONT, B.BACK, EXTRA, MG.guess.data);
+    if (practice) return run(true, bank, null);
+    CV.net.withQuiz('hack', bank, round => run(false, bank, round));
+  }
+
+  function run(practice, bank, round) {
+    const qs = round ? round.questions : MG.pickQ(bank, bank.length);
     let k = 0, score = 0, combo = 1, bestCombo = 1, right = 0, wrong = 0, left = LIMIT, locked = false, over = false;
     const m = ui.open('mg mg-hack', `
       <div class="mg-head modal-card hk-head">
@@ -76,12 +77,13 @@
     function answer(i) {
       if (locked || over) return;
       locked = true;
+      if (round) round.answers.push(i);
       const q = qs[k % qs.length], ok = i === q.a;
       oEl.querySelectorAll('.opt').forEach((b, j) => { if (j === q.a) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
       if (ok) { right++; score += 100 * combo; combo = Math.min(5, combo + 1); bestCombo = Math.max(bestCombo, combo); CV.sfx('ok'); }
       else { wrong++; combo = 1; left -= 10; CV.sfx('bad'); why.textContent = _t("−10 секунд. {0}", (q.why || '')); }
       hud();
-      setTimeout(() => { if (over) return; k++; show(); }, ok ? 350 : (q.why ? 1800 : 900));
+      setTimeout(() => { if (over) return; k++; if (round && k === qs.length) finish(); else show(); }, ok ? 350 : (q.why ? 1800 : 900));
     }
     const iv = setInterval(() => { if (over) return; left -= 0.1; hud(); if (left <= 0) finish(); }, 100);
     m.cleanup = () => clearInterval(iv);
@@ -98,7 +100,8 @@
       if (!practice && score >= 500) CV.prog().hack = (CV.prog().hack || 0) + 1;
       const rew = practice ? CV.reward({ xp: { fullstack: Math.round(right * 2) } })
         : CV.reward({ stars: Math.round(score / 5), coins: Math.round(score / 25), xp: { fullstack: 20 + right * 3 } });
-      if (!practice && CV.net && CV.net.hackSubmit) CV.net.hackSubmit(CV.state.name, score, h.week);
+      if (round) round.finish();
+      if (!practice && CV.net?.mode === 'claude') CV.net.hackSubmit(CV.state.name, score, h.week);
       CV.save();
       ui.result({ win: score >= 500, title: practice ? _t("Тренировка окончена") : rec ? _t("Новый рекорд недели!") : _t("Хакатон окончен"),
         stats: [[String(score), _t("очков")], [right + '/' + (right + wrong), _t("верно")], ['×' + bestCombo, _t("лучшая серия")]],
@@ -121,7 +124,7 @@
     const h = st(), me = CV.state.name;
     let rows;
     if (CV.net && CV.net.hackReady) {
-      rows = CV.net.hackRows.filter(r => r.week === h.week).map(r => ({ n: r.nick, s: r.score, me: r.id === CV.net.uid }));
+      rows = CV.net.hackRows.filter(r => CV.net.mode === 'supa' || r.week === h.week).map(r => ({ n: r.nick, s: r.score, me: r.id === CV.net.uid }));
     } else {
       rows = BOTS.map(([n, s]) => ({ n, s }));
       if (h.best) rows.push({ n: me, s: h.best, me: true });
@@ -133,7 +136,7 @@
   function board() {
     const h = st();
     const m = ui.open('leaders', `<h3 class="px">${_t("{0} Хакатон {1}", CV.iconHTML('trophy', 'sm'), esc(h.week))}</h3><div class="lead-list hk-list">${rowsHTML()}</div>
-      <p class="hint">${_t("{0} Обнуляется каждый понедельник.", CV.net && CV.net.hackReady ? _t("Общая таблица недели: её видят все, кому открыта игра.") : _t("Таблица хранится на этом устройстве. В опубликованной игре она общая."))}</p>
+      <p class="hint">${_t("{0} Обнуляется каждый понедельник.", CV.net && CV.net.hackReady ? (CV.net.mode === 'supa' ? _t("Ответы проверены сервером. Неделя по времени Алматы.") : _t("Общая таблица без проверки сервером.")) : _t("Таблица хранится на этом устройстве. В опубликованной игре она общая."))}</p>
       <button class="btn green px" data-x>${_t("Закрыть")}</button>`);
     $('[data-x]', m.el).onclick = () => ui.close(m);
   }

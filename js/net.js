@@ -7,6 +7,7 @@
   const CV = window.CV;
   const net = (CV.net = { mode: 'local', ready: false, rows: [], uid: null, acc: null, canLogin: false, listeners: [], hackReady: false, hackRows: [], ghostRows: [] });
   let db = null;
+  net.withQuiz = (kind, bank, play) => play(null);
 
   const clean = d => {
     const nick = typeof d.nick === 'string' ? d.nick.trim().slice(0, 16) : '';
@@ -64,7 +65,7 @@
   }
   // из двух сохранений берётся более позднее; локальное, привязанное к другому аккаунту, не считается
   function newer(remote, uid) {
-    if (!remote || remote.v !== 1) return null;
+    if (!CV.validSave(remote)) return null;
     const local = CV.load();
     if (local && local.acc === uid && (local.saved || 0) >= (remote.saved || 0)) return null;
     remote.acc = uid;
@@ -93,8 +94,8 @@
     net.acc = acc ? { nick: acc.nick, admin: !!acc.admin } : null; net.uid = acc ? acc.id : null;
 
     const get = async path => { const r = await fetch(base + path, { headers: H, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
-    const call = async (fn, body, keepalive) => {
-      const r = await fetch(base + 'rpc/' + fn, { method: 'POST', headers: H, body: JSON.stringify(body), keepalive: !!keepalive });
+    const call = async (fn, body, keepalive, signal) => {
+      const r = await fetch(base + 'rpc/' + fn, { method: 'POST', headers: H, body: JSON.stringify(body), keepalive: !!keepalive, signal });
       if (!r.ok) throw new Error(r.status);
       const t = await r.text();
       return t ? JSON.parse(t) : null;
@@ -102,8 +103,8 @@
     async function pull() {
       try {
         const [sc, hk, gh] = await Promise.all([
-          get('scores_public?select=id,nick,score,dir&order=score.desc&limit=30'),
-          get('hack_public?select=id,nick,score,week&order=score.desc&limit=60'),
+          get('verified_scores?select=id,nick,score,dir&order=score.desc&limit=30'),
+          get('verified_hack?select=id,nick,score,week&order=score.desc&limit=60'),
           get('ghosts_public?select=id,nick,levels&limit=60'),
         ]);
         net.rows = sc.map(d => { const c = clean(d); return c && Object.assign({ id: d.id }, c); }).filter(Boolean);
@@ -170,7 +171,7 @@
         if (r && r.err === 'banned' && r.reason) return { err: ERR.banned + '. ' + ERR.reason.replace('{0}', r.reason) };
         if (!r || !r.ok) return { err: ERR[r && r.err] || ERR.net };
         S.reset(); setAcc({ id: r.id, secret: r.secret, nick: r.nick, admin: !!r.admin });
-        const rs = r.save && r.save.v === 1 ? Object.assign(r.save, { acc: r.id, name: r.nick }) : null, l = CV.load();
+        const rs = CV.validSave(r.save) ? Object.assign(r.save, { acc: r.id, name: r.nick }) : null, l = CV.load();
         // на устройстве игра без аккаунта, а в аккаунте своя: молча не затираем — пусть игрок выберет
         if (rs && l && !l.acc) return { ok: true, nick: r.nick, hasSave: true, conflict: { local: l, remote: rs } };
         if (rs) { if (!(l && l.acc === r.id && (l.saved || 0) >= (rs.saved || 0))) CV.putSave(rs); } // своё более свежее — оставляем
@@ -237,8 +238,44 @@
       } catch (e) { return { err: ERR.net }; }
     };
     const send = (fn, body) => acc ? call(fn, Object.assign({ p_id: acc.id, p_secret: acc.secret }, body)).then(() => { setTimeout(pull, 300); return true; }, () => false) : Promise.resolve(false);
-    net.submit = (nick, score, dir) => send('submit_score', { p_nick: String(nick).slice(0, 16), p_score: Math.round(score), p_dir: String(dir || '') });
-    net.hackSubmit = (nick, score, week) => send('submit_hack', { p_nick: String(nick).slice(0, 16), p_score: Math.min(Math.round(score), 1e6), p_week: week });
+    // The RPC accepts ordered choices only. No save, total, nickname or client clock.
+    net.withQuiz = async (kind, bank, play) => {
+      if (!acc) return play(null);
+      const user = acc, state = CV.state, ui = CV.ui;
+      const auth = { p_id: user.id, p_secret: user.secret };
+      const loading = ui.open('ask', '<p>' + _t("Загружаем вопросы…") + '</p>', { closable: false });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6500);
+      let round = null;
+      try {
+        const data = await call('start_quiz', { ...auth, p_kind: kind }, false, ctrl.signal);
+        if (!data || !data.id || data.deck.length !== (kind === 'demo' ? 3 : bank.length)) throw Error('deck');
+        const questions = data.deck.map(({ idx, opts }) => {
+          const q = bank[idx], o = opts.map(x => _t(x));
+          if (o.length !== q.o.length || !q.o.every(x => o.includes(x))) throw Error('bank mismatch');
+          return { ...q, o, a: o.indexOf(q.o[0]) };
+        });
+        const answers = [];
+        let sent = false;
+        round = { questions, answers, async finish() {
+          if (sent || acc !== user || !answers.length) return;
+          sent = true;
+          try {
+            const result = await call('finish_quiz', { ...auth, p_round: data.id, p_answers: answers });
+            if (!result?.ok) throw Error('round');
+            await pull();
+          } catch {
+            ui.toast(_t("Сервер не подтвердил результат. Он остался на устройстве."));
+          }
+        } };
+      } catch {
+        ui.toast(_t("Сервер недоступен. Играем без записи в рейтинг."));
+      } finally {
+        clearTimeout(timer);
+        ui.close(loading);
+      }
+      if (user === acc && state === CV.state) play(round);
+    };
     net.ghostSubmit = (nick, levels) => send('submit_ghost', { p_nick: String(nick).slice(0, 16), p_levels: JSON.parse(JSON.stringify(levels)) });
     // чат: отправка от имени аккаунта, чтение последних 50 сообщений (supabase/chat.sql)
     net.chatSend = async function (text) {
