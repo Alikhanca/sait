@@ -1,11 +1,31 @@
 -- Run last, after leaderboard.sql, accounts.sql and admin.sql.
 begin;
+set local lock_timeout='5s';
+create schema if not exists valley_private;
+revoke all on schema valley_private from public,anon,authenticated;
+grant usage on schema valley_private to anon,authenticated;
 alter table public.scores add column if not exists verified boolean not null default false;
 alter table public.hack add column if not exists verified boolean not null default false;
 revoke execute on function public.submit_score(uuid,text,text,integer,text),
   public.submit_hack(uuid,text,text,integer,text) from public, anon, authenticated;
 
-create table if not exists public.quiz_rounds (
+-- Keep a separate copy of pre-migration scores without secrets or save contents.
+create table if not exists valley_private.legacy_results (
+  player uuid not null,
+  kind text not null,
+  score integer not null,
+  detail text not null,
+  recorded timestamptz not null,
+  primary key (player,kind)
+);
+revoke all on valley_private.legacy_results from public,anon,authenticated;
+alter table valley_private.legacy_results enable row level security;
+insert into valley_private.legacy_results
+  select id,'demo',score,dir,ts from public.scores where not verified
+  union all select id,'hack',score,week,ts from public.hack where not verified
+on conflict do nothing;
+
+create table if not exists valley_private.quiz_rounds (
   player uuid references public.players(id) on delete cascade,
   kind text check (kind in ('demo','hack')),
   round_id uuid not null unique,
@@ -13,21 +33,35 @@ create table if not exists public.quiz_rounds (
   answer_key integer[] not null,
   primary key (player,kind)
 );
-alter table public.quiz_rounds enable row level security;
-revoke all on public.quiz_rounds from public, anon, authenticated;
+alter table valley_private.quiz_rounds enable row level security;
+revoke all on valley_private.quiz_rounds from public, anon, authenticated;
 
-create or replace view public.verified_scores as
+-- Only project the public leaderboard fields. Base tables remain inaccessible.
+create or replace function valley_private.demo_board()
+returns table(id uuid,nick text,score integer,dir text)
+language sql stable security definer set search_path = pg_catalog as $board$
   select p.id,p.nick,s.score,s.dir from public.scores s join public.players p using(id)
   where s.verified and not p.banned and (p.muted_until is null or p.muted_until <= now())
   order by s.score desc, s.ts limit 30;
-create or replace view public.verified_hack as
+$board$;
+create or replace function valley_private.hack_board()
+returns table(id uuid,nick text,score integer,week text)
+language sql stable security definer set search_path = pg_catalog as $board$
   select p.id,p.nick,h.score,h.week from public.hack h join public.players p using(id)
   where h.verified and h.week=to_char(now() at time zone 'Asia/Almaty','IYYY-"W"IW')
     and not p.banned and (p.muted_until is null or p.muted_until <= now())
   order by h.score desc, h.ts limit 60;
+$board$;
+revoke all on function valley_private.demo_board(),valley_private.hack_board() from public;
+grant execute on function valley_private.demo_board(),valley_private.hack_board() to anon,authenticated;
+create or replace view public.verified_scores with (security_invoker=true) as
+  select * from valley_private.demo_board();
+create or replace view public.verified_hack with (security_invoker=true) as
+  select * from valley_private.hack_board();
+revoke all on public.verified_scores,public.verified_hack from public,anon,authenticated;
 grant select on public.verified_scores, public.verified_hack to anon, authenticated;
 
-create or replace function public.start_quiz(p_id uuid,p_secret text,p_kind text)
+create or replace function valley_private.start_quiz(p_id uuid,p_secret text,p_kind text)
 returns jsonb language plpgsql security definer set search_path = pg_catalog as $fn$
 declare
   -- Canonical Russian options, correct first. Order: FULL, FRONT, BACK, EXTRA, guess.
@@ -111,7 +145,7 @@ begin
     keys_ := array_append(keys_,array_position(opts,bank->idx->>0)-1);
     deck := deck || jsonb_build_array(jsonb_build_object('idx',idx,'opts',opts));
   end loop;
-  insert into public.quiz_rounds(player,kind,round_id,issued,answer_key)
+  insert into valley_private.quiz_rounds(player,kind,round_id,issued,answer_key)
     values(p_id,p_kind,rid,clock_timestamp(),keys_)
     on conflict(player,kind) do update set round_id=excluded.round_id,
       issued=excluded.issued,answer_key=excluded.answer_key;
@@ -119,10 +153,10 @@ begin
 end
 $fn$;
 
-create or replace function public.finish_quiz(p_id uuid,p_secret text,p_round uuid,p_answers int[])
+create or replace function valley_private.finish_quiz(p_id uuid,p_secret text,p_round uuid,p_answers int[])
 returns jsonb language plpgsql security definer set search_path = pg_catalog as $fn$
 declare
-  r public.quiz_rounds;
+  r valley_private.quiz_rounds;
   n text;
   points int := 0;
   hits int := 0;
@@ -136,7 +170,7 @@ begin
     and (muted_until is null or muted_until <= now());
   if n is null then return '{"err":"denied"}'; end if;
   -- Consume once, including malformed attempts. Concurrent submissions cannot both win.
-  delete from public.quiz_rounds where player=p_id and round_id=p_round returning * into r;
+  delete from valley_private.quiz_rounds where player=p_id and round_id=p_round returning * into r;
   if not found then return '{"err":"round"}'; end if;
   elapsed := clock_timestamp()-r.issued;
   if elapsed > (case when r.kind='demo' then interval '30 minutes' else interval '195 seconds' end)
@@ -164,7 +198,8 @@ begin
         dir=excluded.dir,verified=true,ts=now() where not s.verified or excluded.score>s.score;
   else
     -- A wrong answer costs ten seconds. Reject sequences impossible within the round.
-    if (len-hits-1)*10+(len-1)*0.35 >= 180 then return '{"err":"time"}'; end if;
+    if ((select count(*) from generate_series(1,len-1) j where p_answers[j]<>r.answer_key[j])*10
+        +(len-1)*0.35) >= 180 then return '{"err":"time"}'; end if;
     wk := to_char(now() at time zone 'Asia/Almaty','IYYY-"W"IW');
     insert into public.hack as h(id,secret,nick,score,week,verified)
       values(p_id,p_secret,n,points,wk,true)
@@ -174,6 +209,18 @@ begin
   return jsonb_build_object('ok',true,'right',hits,'score',points);
 end
 $fn$;
+-- Game accounts use their existing player secret, not a Supabase Auth session.
+revoke all on function valley_private.start_quiz(uuid,text,text),valley_private.finish_quiz(uuid,text,uuid,int[]) from public;
+grant execute on function valley_private.start_quiz(uuid,text,text),valley_private.finish_quiz(uuid,text,uuid,int[]) to anon,authenticated;
+
+create or replace function public.start_quiz(p_id uuid,p_secret text,p_kind text)
+returns jsonb language sql security invoker set search_path = pg_catalog as $rpc$
+  select valley_private.start_quiz(p_id,p_secret,p_kind)
+$rpc$;
+create or replace function public.finish_quiz(p_id uuid,p_secret text,p_round uuid,p_answers int[])
+returns jsonb language sql security invoker set search_path = pg_catalog as $rpc$
+  select valley_private.finish_quiz(p_id,p_secret,p_round,p_answers)
+$rpc$;
 revoke all on function public.start_quiz(uuid,text,text), public.finish_quiz(uuid,text,uuid,int[]) from public;
 grant execute on function public.start_quiz(uuid,text,text), public.finish_quiz(uuid,text,uuid,int[]) to anon,authenticated;
 notify pgrst,'reload schema';

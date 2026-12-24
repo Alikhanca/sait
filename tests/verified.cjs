@@ -28,16 +28,22 @@ async function test() {
   assert.equal(await scalar('(select max(score) from public.verified_scores)'),null);
   const start = kind => scalar('public.start_quiz($1,$2,$3)', [...auth,kind]);
   const finish = (r, a) => scalar('public.finish_quiz($1,$2,$3,$4)', [...auth,r.id,a]);
-  const key = r => scalar('(select answer_key from public.quiz_rounds where round_id=$1)', [r.id]);
+  const key = r => scalar('(select answer_key from valley_private.quiz_rounds where round_id=$1)', [r.id]);
   const wrong = x => (x+1)%4;
   for (const role of ['anon','authenticated']) {
     for (const fn of ['submit_score','submit_hack']) {
       assert.equal(await scalar(`has_function_privilege('${role}','public.${fn}(uuid,text,text,integer,text)','EXECUTE')`), false);
     }
-    assert.equal(await scalar(`has_table_privilege('${role}','public.quiz_rounds','SELECT')`), false);
+    assert.equal(await scalar(`has_table_privilege('${role}','valley_private.quiz_rounds','SELECT')`), false);
   }
   assert.equal((await scalar("public.start_quiz($1,'invalid','demo')",[player.id])).err,'denied');
   await db.query("insert into public.scores(id,secret,nick,score) values ($1,$2,'Test123',999999)",auth);
+  await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/verified.sql'),'utf8'));
+  await db.exec('set role anon');
+  const anonymous = await start('demo');
+  assert.equal((await finish(anonymous,[0,0])).err,'answers');
+  assert.equal(await scalar('(select max(score) from public.verified_scores)'),null);
+  await db.exec('reset role');
   for (let n=0;n<=3;n++) {
     const r = await start('demo');
     assert.equal(r.deck.length,3);
@@ -47,10 +53,11 @@ async function test() {
     assert.equal((await finish(r,a)).err,'round');
     assert.equal(await scalar('(select max(score) from public.verified_scores)'), n<2 ? null : result.score);
   }
+  assert.equal(await scalar('(select score from valley_private.legacy_results)'),999999);
   const bad = await start('demo');
   assert.equal((await finish(bad,[1,null,8])).err,'answers');
   const expired = await start('hack');
-  await db.exec("update public.quiz_rounds set issued=now()-interval '5 minutes'");
+  await db.exec("update valley_private.quiz_rounds set issued=now()-interval '5 minutes'");
   assert.equal((await finish(expired,[1])).err,'expired');
   const h = await start('hack');
   const v = (await key(h)).slice(0,9);
