@@ -83,6 +83,29 @@ async function test() {
       return a;
     });
     assert.deepEqual(hints,['// own work',10,1,0]);
+    await ev(()=>CV.ui.closeAll());
+    await p.keyboard.press('l');
+    assert.equal(await p.locator('.study [data-study]').count(),5);
+    for (const [i,cls] of ['lesson','plan','mg-code','mg-sql','mg-bug'].entries()) {
+      await p.click(`.study [data-study="${i}"]`);
+      assert.equal(await p.evaluate(c=>CV.ui.top().el.classList.contains(c),cls),true,cls);
+      await ev(()=>CV.ui.close());
+    }
+    await p.click('.study [data-x]');
+    assert.equal(await ev(()=>CV.paused),false);
+    await ev(()=>CV.ui.pause());
+    await p.click('[data-a="study"]');
+    await p.click('.study [data-x]');
+    const ghosts = await ev(()=>{
+      const G=CV.codeGarden;
+      const levels=Object.fromEntries(G.LEVELS.map(l=>[l.id,G.ghostFor(l)]));
+      const parse=()=>Object.keys(CV.net.parseGhost('test',{nick:'Test',levels}).levels);
+      const valid=parse();
+      levels[5].acts.pop();
+      levels[6].h++;
+      return [valid,parse()];
+    });
+    assert.deepEqual(ghosts,[['1','2','3','4','5','6'],['1','2','3','4']]);
     assert.equal(await ev(()=>CV.validSave({...CV.state, stars:-10})),false);
     await ev(()=>{
       CV.state.projects = {cs50:1,frontend:1,backend:1,mobile:1};
@@ -107,6 +130,7 @@ async function test() {
       }
     }
     assert.deepEqual(await ev(()=>[CV.state.demoDone,CV.state.demoBest,CV.state.demoAttempts,CV.state.xp.fullstack]),[true,2,3,160]);
+    assert.ok(await ev(()=>CV.state.stars>900000));
     await until(()=>CV.net.rows[0]?.score===270);
     await ev(()=>{ CV.ui.closeAll(); CV.hack.start(false); });
     await p.waitForSelector('.mg-hack .opt');

@@ -3,7 +3,7 @@
    страницы о жителях, предметах, уроках курса, живой прогноз погоды и калькулятор. */
 (function () {
   const CV = window.CV, ui = CV.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.CV.esc;
   const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   const hm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
   const LOGO = (() => { // название поисковика по буквам разными цветами (на любом языке)

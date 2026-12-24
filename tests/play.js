@@ -44,6 +44,14 @@ async function play(root) {
   await go(() => CV.game.leaveHome());
   await go(() => { CV.state.minutes = 26 * 60 - 1; }, 9000); await snap('faintAt2am');
   await b.close();
+  const assert = require('node:assert/strict');
+  const states = Object.fromEntries(log.map(l=>[l.split(' ')[0], JSON.parse(l.slice(l.indexOf(' ')+1))]));
+  assert.equal(states.leaveHome.home,false);
+  assert.equal(states.enterHome.home,true);
+  assert.equal(states.cave1.cave,1);
+  assert.equal(states.city.area,'city');
+  assert.equal(states.morning.day,2);
+  assert.equal(states.faintAt2am.day,3);
   return { errors, log };
 }
 

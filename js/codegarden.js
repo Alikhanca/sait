@@ -189,7 +189,8 @@
   const better = (a, b) => !b || a.h > b.h || (a.h === b.h && a.len < b.len);
   function ghostFor(lv) {
     const i = LEVELS.indexOf(lv);
-    let best = { nick: _t("Ментор Мадина"), len: lv.mentorLen, h: lv.target, acts: pack(simulate(lv, REF[i]).trace), mentor: true };
+    const mentor = simulate(lv, REF[i]);
+    let best = { nick: _t("Ментор Мадина"), len: lv.mentorLen, h: mentor.harvested, acts: pack(mentor.trace), mentor: true };
     const net = CV.net;
     if (net && net.ghostRows) for (const row of net.ghostRows) {
       if (row.id === net.uid) continue;
@@ -200,9 +201,19 @@
     }
     return best;
   }
-  const replay = (lv, acts) => simulate(lv, lv.plan
+  const replayResult = (lv, acts) => simulate(lv, lv.plan
     ? (plots, c) => plots.map(v => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]])
-    : (v, c) => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]]).trace;
+    : (v, c) => CH_ACT[(acts[c.day - 1] || '')[v.id - 1]]);
+  const replay = (lv, acts) => replayResult(lv, acts).trace;
+  function validGhost(lv, g) {
+    if (!g || !Number.isSafeInteger(g.len) || g.len < 1 || !Array.isArray(g.acts) ||
+        g.acts.length !== lv.days || !g.acts.every(a => typeof a === 'string' &&
+        a.length === lv.plots.length && /^[wphd.]+$/.test(a))) return false;
+    const r = replayResult(lv, g.acts);
+    return !r.mistakes.length && (!lv.strict || !r.missed.length) &&
+      r.harvested >= (lv.target || 0) && r.harvested === g.h &&
+      pack(r.trace).every((a, i) => a === g.acts[i]);
+  }
   function miniHTML(plots, acts) {
     const im = imgs();
     return plots.map((p, i) => `<div class="cg-mini ${acts && acts[i] && acts[i].bad ? 'bad' : ''}"><img src="${p.stage >= 0 && !p.dry ? im.wet : im.dry}" alt="">${p.stage >= 0 ? `<img class="cg-mcrop" src="${im.crops[p.stage]}" alt="">` : ''}${acts && acts[i] && !acts[i].bad ? `<i class="cg-ma">${{ water: '💧', plant: '🌱', harvest: '🌻' }[acts[i].a]}</i>` : ''}</div>`).join('');
@@ -449,5 +460,5 @@
     return { grown, planted: r.count.plant, harvested: r.harvested, projects, crystals, mistakes: r.mistakes.length };
   }
 
-  CV.codeGarden = { open, night, LEVELS, simulate, runCode, ghostFor, codeLen };
+  CV.codeGarden = { open, night, LEVELS, simulate, runCode, ghostFor, validGhost, codeLen };
 })();

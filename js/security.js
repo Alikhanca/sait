@@ -3,7 +3,7 @@
    собрать надёжный пароль, «Найди фишинг» в почтовом ящике, включить вход по коду. Пароль из практики нигде не сохраняется. */
 (function () {
   const CV = window.CV, P = CV.P, ui = CV.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.CV.esc;
 
   const L = [
     {

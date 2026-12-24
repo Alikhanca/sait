@@ -171,48 +171,7 @@
   /* ---------- ввод ---------- */
   const keys = new Set();
   const joy = { x: 0, y: 0 };
-  addEventListener('keydown', e => {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) { if (ui.top()) ui.key(e); return; }
-    if (ui.top()) { ui.key(e); if (e.key !== 'F5' && e.key !== 'F12') e.preventDefault(); return; }
-    if (mode !== 'game') return;
-    keys.add(e.code);
-    const c = e.code;
-    if (c === 'KeyE' || c === 'Space' || c === 'Enter') { act(); e.preventDefault(); }
-    else if (c === 'KeyI' || c === 'Tab') { ui.inventory(); CV.sfx('click'); e.preventDefault(); }
-    else if (c === 'Escape') { ui.pause(); CV.sfx('click'); }
-    else if (c === 'KeyM') { showMap(); CV.sfx('click'); }
-    else if (c === 'KeyT') { CV.chat.open(); CV.sfx('click'); }
-    else if (c === 'KeyB') { ui.badges(); CV.sfx('click'); }
-    else if (c === 'KeyP') CV.life.photo();
-    else if (c === 'KeyO') { CV.portfolio.open(); CV.sfx('click'); }
-    else if (/^Digit[1-8]$/.test(c)) { CV.state.sel = +c.slice(5) - 1; CV.sfx('select'); CV.hud.update(); }
-    else if (c.startsWith('Arrow')) e.preventDefault();
-  });
-  addEventListener('keyup', e => keys.delete(e.code));
-  addEventListener('blur', () => keys.clear());
-  addEventListener('wheel', e => {
-    if (mode !== 'game' || ui.top()) return;
-    const s = CV.state; s.sel = (s.sel + (e.deltaY > 0 ? 1 : 7)) % 8; CV.hud.update();
-  }, { passive: true });
-
-  // сенсорное управление
-  (function () {
-    const pad = $('#joy'), knob = $('#joy i');
-    let id = null, ox = 0, oy = 0;
-    pad.addEventListener('pointerdown', e => { id = e.pointerId; const r = pad.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; pad.setPointerCapture(id); move(e); });
-    pad.addEventListener('pointermove', e => { if (e.pointerId === id) move(e); });
-    const end = e => { if (e.pointerId !== id) return; id = null; joy.x = joy.y = 0; knob.style.transform = ''; };
-    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
-    function move(e) {
-      let dx = e.clientX - ox, dy = e.clientY - oy;
-      const L = Math.hypot(dx, dy), max = 40;
-      if (L > max) { dx = dx / L * max; dy = dy / L * max; }
-      knob.style.transform = `translate(${dx}px,${dy}px)`;
-      joy.x = Math.abs(dx) > 8 ? dx / max : 0; joy.y = Math.abs(dy) > 8 ? dy / max : 0;
-    }
-    $('#t-act').addEventListener('pointerdown', e => { e.preventDefault(); if (!ui.top()) act(); });
-    $('#t-bag').addEventListener('pointerdown', e => { e.preventDefault(); if (!ui.top()) ui.inventory(); });
-  })();
+  CV.bindInput({ keys, joy, act, showMap: () => showMap(), inGame: () => mode === 'game' });
   function updateTouch() {
     const st = CV.settings.touch;
     const on = st === 'on' || (st === 'auto' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
@@ -1007,27 +966,6 @@
   CV.game = { get mode() { return mode; }, unstick, get onIce() { return onIce(); }, people, sleep, goSleep, canSleep, toMenu, afterProject, burst, sparkle, updateTouch, startGame, showMap, player: pl, pet, get menuPlayer() { return mp; }, get sky() { return sk; }, shake: onShake, get cave() { return cave; }, get home() { return home; }, get area() { return area; }, enterArea, leaveArea, rinkBodies, get view() { return { x: cam.x, y: cam.y, w: VW, h: VH }; }, animate, busy, float, cheer, enterCave, goDown, goUp, enterHome, leaveHome };
 
   /* ---------- цикл ---------- */
-  let last = performance.now();
-  function frame(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
-    last = now;
-    update(dt);
-    if (mode === 'menu') renderMenu(); else renderWorld();
-    ctx.imageSmoothingEnabled = false;
-    const sh = shakeT > 0 ? S * 2 : 0;
-    ctx.drawImage(low, sh ? Math.round((Math.random() - 0.5) * 2 * sh) : 0, sh ? Math.round((Math.random() - 0.5) * 2 * sh) : 0, VW * S, VH * S);
-    if (mode === 'game') renderLabels();
-    if (tr) {
-      const a = tr.t < 0.28 ? tr.t / 0.28 : Math.max(0, 1 - (tr.t - 0.28) / 0.28);
-      ctx.fillStyle = `rgba(10,6,16,${a})`; ctx.fillRect(0, 0, cv.width, cv.height);
-    }
-    else if (mode === 'menu' && (mp.wave > 0 || mp.dizzy > 0) && mp.st !== 'inside') {
-      const fs = Math.max(11, Math.round(3.4 * S));
-      labelPill(mp.dizzy > 0 ? _t("Ой-ой-ой!") : sk.night || sk.u > 0.9 ? _t("Спокойной ночи!") : _t("Привет!"), Math.round(VW * mp.f) * S, (Math.round(VH * 0.84) + 12 + mp.yo - 30) * S, P.orange, fs);
-    }
-    requestAnimationFrame(frame);
-  }
-
   /* ---------- кнопки меню ---------- */
   const net = CV.net;
   // новая игра под ником аккаунта (Pages) или под введённым ником (артефакт, без сервера)
@@ -1136,6 +1074,6 @@
     if (CV.saveWarning) ui.toast(_t("Не удалось проверить сохранение. Проверь доступ к хранилищу."));
     refreshMenu();
   });
-  requestAnimationFrame(frame);
+  CV.startLoop(update, () => CV.drawFrame({ ctx, cv, low, S, VW, VH, mode, shakeT, tr, mp, sk, P, renderMenu, renderWorld, renderLabels, labelPill }));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { /* перерисовка подписей с нужным шрифтом */ });
 })();

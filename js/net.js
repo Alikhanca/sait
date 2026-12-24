@@ -21,12 +21,14 @@
   function ghost(id, x) {
     if (!x || typeof x.nick !== 'string' || !x.levels || typeof x.levels !== 'object') return null;
     const levels = {};
-    for (const k of ['1', '2', '3', '4']) {
-      const g = x.levels[k];
-      if (g && Number.isFinite(g.len) && Number.isFinite(g.h) && Array.isArray(g.acts) && g.acts.length <= 8 && g.acts.every(a => typeof a === 'string' && /^[wph.x]{12}$/.test(a))) levels[k] = { len: Math.max(1, Math.round(g.len)), h: Math.round(g.h), acts: g.acts };
+    for (const level of CV.codeGarden?.LEVELS || []) {
+      const g = x.levels[level.id];
+      if (CV.codeGarden.validGhost(level, g)) levels[level.id] = { len:g.len, h:g.h, acts:g.acts };
     }
     return { id, nick: x.nick.trim().slice(0, 16) || _t("Игрок"), levels };
   }
+
+  net.parseGhost = ghost;
 
   /* ---------- ник: те же правила, что в supabase/accounts.sql ---------- */
   net.normNick = n => String(n || '').trim().replace(/\s+/g, ' ');
@@ -251,6 +253,10 @@
       let round = null;
       try {
         const data = await call('start_quiz', { ...auth, p_kind: kind }, false, ctrl.signal);
+        if (data?.err === 'slow') {
+          ui.toast(({ en:'Too many attempts. Try again in a minute.', kk:'Әрекет тым көп. Бір минуттан кейін қайталаңыз.' })[document.documentElement.lang] || 'Слишком много попыток. Повтори через минуту.');
+          return;
+        }
         if (!data || !data.id || data.deck.length !== (kind === 'demo' ? 3 : bank.length)) throw Error('deck');
         const questions = data.deck.map(({ idx, opts }) => {
           const q = bank[idx], o = opts.map(x => _t(x));
@@ -397,5 +403,8 @@
   net.flushSave = () => Promise.resolve();
   net.syncSave = () => Promise.resolve(null);
 
-  CV.saveReady.then(init);
+  CV.saveReady.then(() => {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once:true });
+    else init();
+  });
 })();

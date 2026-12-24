@@ -5,23 +5,29 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-async function setup() {
+const script = name => fs.readFileSync(path.join(__dirname, '../supabase', name + '.sql'), 'utf8');
+async function install(db) {
+  for (const name of ['limits','chat','guardrails']) await db.exec(script(name));
+}
+async function setup(full=true) {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec('create schema extensions; create role anon; create role authenticated;');
   for (const name of ['leaderboard', 'accounts', 'admin', 'verified', 'verified', 'progress']) {
     await db.exec(fs.readFileSync(path.join(__dirname, '../supabase', name + '.sql'), 'utf8'));
   }
+  if (full) await install(db);
   return db;
 }
 module.exports = setup;
 
 async function test() {
-  const db = await setup();
+  const db = await setup(false);
   const scalar = async (sql, args = []) => (await db.query('select ' + sql + ' as v', args)).rows[0].v;
   const player = await scalar("public.register('Test123','sample-test-pass')");
   assert.ok(player.ok);
   const auth = [player.id, player.secret];
   assert.equal((await scalar("public.login('Test123','sample-test-pass')")).id, player.id);
+  assert.equal((await scalar("public.login('Test123','incorrect')")).err,'wrong');
   const projects = {cs50:0,frontend:0,backend:0,mobile:0};
   const saved = {v:1,acc:player.id,day:1,coins:30,energy:100,codeLevel:0,inv:[],rocks:[],plots:[],
     projects,xp:{...projects,fullstack:0},stars:100,demoDone:false};
@@ -44,6 +50,7 @@ async function test() {
   assert.equal((await scalar("public.start_quiz($1,'invalid','demo')",[player.id])).err,'denied');
   await db.query("insert into public.scores(id,secret,nick,score) values ($1,$2,'Test123',999999)",auth);
   await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/verified.sql'),'utf8'));
+  await install(db);
   await db.exec('set role anon');
   const anonymous = await start('demo');
   assert.equal((await finish(anonymous,[0,0])).err,'answers');
@@ -69,7 +76,11 @@ async function test() {
   v[6]=wrong(v[6]);
   assert.equal((await finish(h,v)).score,2300);
   assert.equal(await scalar('(select max(score) from public.verified_hack)'),2300);
+  await db.exec(fs.readFileSync(path.join(__dirname,'limits.sql'),'utf8'));
+  await install(db);
+  await require('./access.cjs')(db,auth,scalar,start);
   await db.exec('update public.players set banned=true');
+  assert.equal(await scalar('(select count(*)::int from public.chat_public)'),0);
   assert.equal((await start('demo')).err,'denied');
   assert.equal(await scalar('(select max(score) from public.verified_scores)'),null);
   await db.close();

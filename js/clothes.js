@@ -4,7 +4,7 @@
    Сезонная одежда (шарф, шапка, шорты) надевается поверх выбранной, если это не выключено в шкафу. */
 (function () {
   const CV = window.CV, P = CV.P, ui = CV.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.CV.esc;
 
   // need: условие получения (функция и текст); season: даётся главным подарком сезона; price: покупка в шкафу
   const CAT = [

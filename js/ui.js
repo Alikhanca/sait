@@ -298,10 +298,29 @@
   };
 
   /* ---------- пауза ---------- */
+  const studyLabels = ({
+    en:['Study mode','Current lesson','Course plan','Code Garden','Find the bug','Back to the valley'],
+    kk:['Оқу режимі','Ағымдағы сабақ','Оқу жоспары','Код бағы','Қатені тап','Алқапқа оралу']
+  })[document.documentElement.lang] || ['Учебный режим','Текущий урок','Учебный план','Код-сад','Найди ошибку','Вернуться в долину'];
+  ui.study = function () {
+    const [title, lesson, plan, garden, bugs, back] = studyLabels;
+    const actions = [
+      [lesson, CV.course.study], [plan, CV.course.plan], [garden, () => CV.codeGarden.open()],
+      ['SQL', () => CV.mini.sql()], [bugs, () => CV.mini.bug()]
+    ];
+    const m = ui.open('pause study', `
+      <h3 class="px">${title} · ${CV.course.doneCount()}/${CV.course.LESSONS.length}</h3>
+      ${actions.map(([name],i)=>`<button class="btn px ${i?'':'orange'}" data-study="${i}">${name}</button>`).join('')}
+      <button class="btn px" data-x>${back}</button>`);
+    m.el.querySelectorAll('[data-study]').forEach(b => b.onclick = () => actions[b.dataset.study][1]());
+    m.el.querySelector('[data-x]').onclick = () => ui.close(m);
+  };
+
   ui.pause = function () {
     const m = ui.open('pause', `
       <h3 class="px">${_t("Пауза")}</h3>
       <button class="btn orange px" data-a="go">${_t("Продолжить")}</button>
+      <button class="btn px" data-a="study">${studyLabels[0]} · L</button>
       <button class="btn px" data-a="bag">${_t("Рюкзак и навыки")}</button>
       <button class="btn px" data-a="ach">${_t("Значки · {0}/{1}", CV.ACH.filter(a => (CV.state.ach || {})[a.id]).length, CV.ACH.length)}</button>
       <button class="btn px" data-a="plan">${_t("Учебный план · {0}/{1}", CV.course.doneCount(), CV.course.LESSONS.length)}</button>
@@ -319,6 +338,7 @@
     m.el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       CV.sfx('click');
       const a = b.dataset.a;
+      if (a === 'study') { ui.close(m); ui.study(); }
       if (a === 'go') ui.close(m);
       if (a === 'bag') { ui.close(m); ui.inventory(); }
       if (a === 'ach') { ui.close(m); ui.badges(); }

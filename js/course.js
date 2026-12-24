@@ -2,7 +2,7 @@
    Модуль = история ментора → конспект → проверка (3 вопроса, нужно 2) → практика в мини-игре долины или города. */
 (function () {
   const CV = window.CV, ui = CV.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.CV.esc;
 
   // where — где искать ментора; xp — куда идёт опыт за урок; practice — что сделать руками после теории
   const L = [
@@ -360,5 +360,11 @@
     });
   }
 
-  CV.course = { LESSONS: L, talk, wants, line, plan, check, doneCount, cur };
+  CV.course = { study() {
+    const i = cur();
+    if (i < 0) return plan();
+    const l = L[i];
+    if (st().learned[l.id]) return card(l, i);
+    lesson(l, i);
+  }, LESSONS: L, talk, wants, line, plan, check, doneCount, cur };
 })();

@@ -5,7 +5,7 @@
    Блюда сытнее обычной еды, а соседи любят их как подарок. */
 (function () {
   const CV = window.CV, P = CV.P, ui = CV.ui;
-  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.CV.esc;
 
   /* ---------- иконки ---------- */
   const ICONS = {
