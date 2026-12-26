@@ -5,6 +5,8 @@
    Ник у каждого аккаунта свой: второй аккаунт с таким же ником создать нельзя. */
 (function () {
   const CV = window.CV;
+  // Purge credentials from older clients even when launching in solo mode.
+  try { localStorage.removeItem('cv-acc'); } catch { /* storage disabled */ }
   const net = (CV.net = { mode: 'local', ready: false, rows: [], uid: null, acc: null, canLogin: false, listeners: [], hackReady: false, hackRows: [], ghostRows: [] });
   let db = null;
   net.withQuiz = (kind, bank, play) => play(null);
@@ -85,11 +87,8 @@
     const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
     // аккаунт: id (виден в таблице, чтобы подсветить «тебя») и секрет (выдаёт сервер после входа)
     let acc = null;
-    try { acc = JSON.parse(localStorage.getItem('cv-acc')); } catch (e) { acc = null; }
-    if (!acc || !UUID.test(acc.id || '') || typeof acc.secret !== 'string' || typeof acc.nick !== 'string') acc = null;
     const setAcc = a => {
       acc = a;
-      if (a) localStorage.setItem('cv-acc', JSON.stringify(a)); else localStorage.removeItem('cv-acc');
       net.acc = a ? { nick: a.nick, admin: !!a.admin } : null; net.uid = a ? a.id : null;
       emit();
     };
@@ -120,11 +119,12 @@
     async function watch() {
       try { const w = await get('world_public?select=*'); if (w && w[0] && CV.admin) CV.admin.world(w[0]); } catch (e) { /* admin.sql не установлен */ }
       if (!acc) return;
+      const checked = acc;
       let r = null;
       try { r = await call('my_status', { p_id: acc.id, p_secret: acc.secret }); } catch (e) { return; }
-      if (!r || !acc) return;
+      if (!r || acc !== checked) return;
       if (r.err === 'banned' || r.err === 'wrong') { // заблокирован или пароль сменили — выходим из аккаунта
-        S.reset(); setAcc(null); CV.clearSave();
+        S.reset(); setAcc(null); if (r.err === "banned") CV.clearSave();
         if (CV.admin) CV.admin.kicked(r.err, r.reason);
         return;
       }

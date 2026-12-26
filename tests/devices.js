@@ -20,7 +20,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 async function open(ctx, root, errors, tag) {
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(tag + ': ' + e.message));
-  const url = 'file://' + path.join(root, 'index.html');
+  const url = 'http://localhost/index.html';
   await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('cv-mode', 'multi'); }); await p.goto(url);
   await wait(800);
   return p;
@@ -59,7 +59,7 @@ const layout = () => {
 
   console.log('Телефоны и планшет');
   for (const [name, file, dev] of PHONES) {
-    const { b, ctx } = await browser({ deterministic: false, context: dev });
+    const { b, ctx } = await browser({ root:a.root, deterministic: false, context: dev });
     const p = await open(ctx, a.root, errors, name);
     const menuIssues = await p.evaluate(layout);
     await p.screenshot({ path: path.join(out, file + '_menu.png') });
@@ -94,7 +94,7 @@ const layout = () => {
 
   console.log('Слабый компьютер (1366×768, процессор замедлен)');
   for (const slow of [1, 4, 6]) {
-    const { b, ctx } = await browser({ deterministic: false, context: { viewport: { width: 1366, height: 768 } } });
+    const { b, ctx } = await browser({ root:a.root, deterministic: false, context: { viewport: { width: 1366, height: 768 } } });
     const p = await open(ctx, a.root, errors, 'cpu×' + slow);
     const cdp = await ctx.newCDPSession(p);
     await start(p);

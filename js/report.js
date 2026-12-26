@@ -52,6 +52,7 @@
     if (CV.herbarium) add(_t("Сезоны"), _t("Растений в гербарии"), _t("{0} из {1}", CV.herbarium.count(s), CV.herbarium.PLANTS.length));
     const got = s.ach || {};
     add(_t("Значки"), _t("Получено"), _t("{0} из {1}", CV.ACH.filter(a => got[a.id]).length, CV.ACH.length));
+    for (const [label,value] of CV.learning.rows(s)) add(CV.learning.title,label,value);
     return R;
   }
 

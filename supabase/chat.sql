@@ -31,7 +31,7 @@ grant select on public.chat_public to anon,authenticated;
 -- отправка: проверяем аккаунт, бан, мут, длину и паузу 2 секунды между сообщениями; храним последние 300
 create or replace function public.chat_send(p_id uuid, p_secret text, p_text text) returns json language plpgsql security definer set search_path = pg_catalog as $$
 declare p public.players; t text := trim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g')); last timestamptz; begin
-  select * into p from public.players where id = p_id and secret = p_secret for update;
+  select * into p from public.players where id = p_id and secret = public.session_hash(p_secret) for update;
   if p.id is null then return json_build_object('err', 'wrong'); end if;
   if p.banned then return json_build_object('err', 'banned'); end if;
   if p.muted_until is not null and p.muted_until > now() then return json_build_object('err', 'muted'); end if;

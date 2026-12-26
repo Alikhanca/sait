@@ -1,3 +1,8 @@
+create or replace function public.session_hash(token text)
+returns text language sql immutable strict set search_path = pg_catalog as $$
+  select 'sha256:' || encode(sha256(convert_to(token, 'UTF8')), 'hex')
+$$;
+
 -- CapEdu Valley: общая таблица лидеров для версии на GitHub Pages.
 -- Supabase → SQL Editor → New query → вставить всё → Run.
 -- Напрямую таблицы закрыты (RLS без политик). Читать можно только публичные
@@ -31,12 +36,12 @@ returns void language plpgsql security definer set search_path = public as $$
 declare n text := left(trim(coalesce(p_nick, '')), 16);
 begin
   if n = '' or p_score is null or p_score < 0 or p_score > 10000000 or length(coalesce(p_secret, '')) < 16 then return; end if;
-  insert into scores as s (id, secret, nick, score, dir) values (p_id, p_secret, n, p_score, left(coalesce(p_dir, ''), 24))
+  insert into scores as s (id, secret, nick, score, dir) values (p_id, public.session_hash(p_secret), n, p_score, left(coalesce(p_dir, ''), 24))
   on conflict (id) do update set
     nick = excluded.nick,
     dir = case when excluded.score >= s.score then excluded.dir else s.dir end,
     score = greatest(s.score, excluded.score), ts = now()
-  where s.secret = p_secret;
+  where s.secret = public.session_hash(p_secret);
 end $$;
 
 create or replace function public.submit_hack(p_id uuid, p_secret text, p_nick text, p_score integer, p_week text)
@@ -44,12 +49,12 @@ returns void language plpgsql security definer set search_path = public as $$
 declare n text := left(trim(coalesce(p_nick, '')), 16);
 begin
   if n = '' or p_score is null or p_score < 0 or p_score > 1000000 or length(coalesce(p_secret, '')) < 16 or coalesce(p_week, '') !~ '^\d{4}-W\d{2}$' then return; end if;
-  insert into hack as h (id, secret, nick, score, week) values (p_id, p_secret, n, p_score, p_week)
+  insert into hack as h (id, secret, nick, score, week) values (p_id, public.session_hash(p_secret), n, p_score, p_week)
   on conflict (id) do update set
     nick = excluded.nick,
     score = case when h.week = excluded.week then greatest(h.score, excluded.score) else excluded.score end,
     week = excluded.week, ts = now()
-  where h.secret = p_secret;
+  where h.secret = public.session_hash(p_secret);
 end $$;
 
 create or replace function public.submit_ghost(p_id uuid, p_secret text, p_nick text, p_levels jsonb)
@@ -57,9 +62,9 @@ returns void language plpgsql security definer set search_path = public as $$
 declare n text := left(trim(coalesce(p_nick, '')), 16);
 begin
   if n = '' or p_levels is null or jsonb_typeof(p_levels) <> 'object' or pg_column_size(p_levels) > 16000 or length(coalesce(p_secret, '')) < 16 then return; end if;
-  insert into ghosts as g (id, secret, nick, levels) values (p_id, p_secret, n, p_levels)
+  insert into ghosts as g (id, secret, nick, levels) values (p_id, public.session_hash(p_secret), n, p_levels)
   on conflict (id) do update set nick = excluded.nick, levels = excluded.levels, ts = now()
-  where g.secret = p_secret;
+  where g.secret = public.session_hash(p_secret);
 end $$;
 
 revoke all on function public.submit_score(uuid, text, text, integer, text) from public;

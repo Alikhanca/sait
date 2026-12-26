@@ -38,13 +38,13 @@ const SCENES = [
 
 async function shoot(root, out, only) {
   fs.mkdirSync(out, { recursive: true });
-  const { b, ctx } = await browser();
+  const { b, ctx } = await browser({root});
   await ctx.addInitScript(() => { if (!localStorage.getItem('cv-mode')) localStorage.setItem('cv-mode', 'multi'); });
   const errors = [];
   if (!only || only.some(s => '00b_menu_night'.includes(s))) { // меню: солнце утащили за горизонт — наступает ночь
     const p = await ctx.newPage();
     p.on('pageerror', e => errors.push('00b_menu_night: ' + e.message));
-    await p.goto('file://' + path.join(root, 'index.html'));
+    await p.goto('http://localhost/index.html');
     const step = ms => p.evaluate(ms => __step(ms), ms);
     await step(1500);
     const c = await (await p.$('canvas')).boundingBox();

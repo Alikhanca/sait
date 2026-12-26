@@ -244,6 +244,7 @@
 
   /* ---------- конспект урока ---------- */
   function card(l, i, onQuiz) {
+    if (i === 0 && CV.state) (CV.state.measure ||= {}).lessonSeen = true;
     const c = st(), learned = !!c.learned[l.id];
     const m = ui.open('lesson', `
       <div class="ls-head"><span class="px ls-n">${_t("Модуль {0}/{1}", i + 1, N)}</span><span class="tag px" style="background:${CV.DIRS[l.xp].color}">${esc(l.short)}</span></div>

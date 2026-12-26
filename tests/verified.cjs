@@ -11,7 +11,7 @@ async function install(db) {
 }
 async function setup(full=true) {
   const db = new PGlite({ extensions: { pgcrypto } });
-  await db.exec('create schema extensions; create role anon; create role authenticated;');
+  await db.exec('create schema extensions; create role anon; create role authenticated; create role service_role;');
   for (const name of ['leaderboard', 'accounts', 'admin', 'verified', 'verified', 'progress']) {
     await db.exec(fs.readFileSync(path.join(__dirname, '../supabase', name + '.sql'), 'utf8'));
   }
@@ -25,8 +25,22 @@ async function test() {
   const scalar = async (sql, args = []) => (await db.query('select ' + sql + ' as v', args)).rows[0].v;
   const player = await scalar("public.register('Test123','sample-test-pass')");
   assert.ok(player.ok);
-  const auth = [player.id, player.secret];
-  assert.equal((await scalar("public.login('Test123','sample-test-pass')")).id, player.id);
+  await db.exec(script('recovery'));
+  await db.exec(script('chat'));
+  await db.exec(script('guardrails'));
+  await db.query('update public.players set secret=$1 where id=$2',[player.secret,player.id]);
+  const upgrade = require('../tools/session-upgrade.cjs');
+  await db.exec(upgrade());
+  await db.exec(upgrade());
+  assert.equal((await scalar('public.my_status($1,$2)',[player.id,player.secret])).ok,true);
+  const stored = await scalar('(select secret from players where id=$1)',[player.id]);
+  assert.equal(stored, await scalar('public.session_hash($1)',[player.secret]));
+  const login = await scalar("public.login('Test123','sample-test-pass')");
+  assert.equal(login.id, player.id);
+  assert.notEqual(login.secret, player.secret);
+  const auth = [login.id, login.secret];
+  for (const invalid of [player.secret, await scalar('public.session_hash($1)',[login.secret])])
+    assert.equal((await scalar('public.my_status($1,$2)',[player.id,invalid])).err,'wrong');
   assert.equal((await scalar("public.login('Test123','incorrect')")).err,'wrong');
   const projects = {cs50:0,frontend:0,backend:0,mobile:0};
   const saved = {v:1,acc:player.id,day:1,coins:30,energy:100,codeLevel:0,inv:[],rocks:[],plots:[],

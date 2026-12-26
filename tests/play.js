@@ -5,7 +5,7 @@
 const { browser, startGame, checkout, args } = require('./lib');
 
 async function play(root) {
-  const { b, ctx } = await browser();
+  const { b, ctx } = await browser({root});
   const errors = [], log = [];
   const { p, step } = await startGame(ctx, root, m => errors.push(m));
   const snap = async tag => log.push(tag + ' ' + await p.evaluate(() => {

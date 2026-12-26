@@ -125,7 +125,7 @@
       mine: { pick: 0, day: 1, mined: {}, ores: 0, sold: 0, earned: 0, deep: 1 },
       met: {}, mail: { day: 0, unread: 0, n: 0 }, ate: 0,
       player: { x: 25 * 16, y: 23 * 16, dir: 0 },
-      played: 0,
+      played: 0, measure: {},
     };
   };
 
