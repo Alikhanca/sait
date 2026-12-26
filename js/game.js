@@ -461,8 +461,6 @@
   function leaveHome() {
     fadeTo(() => {
       home = false;
-      const s = CV.state;
-      if (s.measure && s.measure.exit == null) s.measure.exit = Math.round(s.playSec || 0);
       putAt(HOME_OUT());
       CV.hud.update();
       CV.save();
@@ -546,7 +544,6 @@
     const s = CV.state;
     n.dir = faceOf(n, pl);
     const first = !s.talked[n.id];
-    if (first && n.id === 'aidar' && s.measure) s.measure.mentor = Math.round(s.playSec || 0);
     s.talked[n.id] = true;
     CV.friends.met(n);
     if (n.id === 'aidar' && first) CV.addItem('book');

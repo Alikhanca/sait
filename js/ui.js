@@ -315,9 +315,7 @@
     const m = ui.open('pause study', `
       <h3 class="px">${title} · ${CV.course.doneCount()}/${CV.course.LESSONS.length}</h3>
       ${actions.map(([name],i)=>`<button class="btn px ${i?'':'orange'}" data-study="${i}">${name}</button>`).join('')}
-      <button class="btn px" data-measure>${CV.learning.title}</button>
       <button class="btn px" data-x>${back}</button>`);
-    m.el.querySelector('[data-measure]').onclick = CV.learning.open;
     m.el.querySelectorAll('[data-study]').forEach(b => b.onclick = () => actions[b.dataset.study][1]());
     m.el.querySelector('[data-x]').onclick = () => ui.close(m);
   };
