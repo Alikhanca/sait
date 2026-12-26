@@ -135,7 +135,7 @@ declare
   opts text[];
 begin
   if p_kind is null or p_kind not in ('demo','hack') or not exists (
-    select 1 from public.players where id=p_id and secret=p_secret and not banned
+    select 1 from public.players where id=p_id and secret = public.session_hash(p_secret) and not banned
       and (muted_until is null or muted_until <= now())
   ) then return '{"err":"denied"}'; end if;
 
@@ -166,7 +166,7 @@ declare
   wk text;
   i int;
 begin
-  select nick into n from public.players where id=p_id and secret=p_secret and not banned
+  select nick into n from public.players where id=p_id and secret = public.session_hash(p_secret) and not banned
     and (muted_until is null or muted_until <= now());
   if n is null then return '{"err":"denied"}'; end if;
   -- Consume once, including malformed attempts. Concurrent submissions cannot both win.
@@ -193,7 +193,7 @@ begin
     if hits<2 then return jsonb_build_object('ok',true,'right',hits,'score',0); end if;
     points := 150+60*hits;
     insert into public.scores as s(id,secret,nick,score,dir,verified)
-      values(p_id,p_secret,n,points,'fullstack',true)
+      values(p_id,public.session_hash(p_secret),n,points,'fullstack',true)
       on conflict(id) do update set secret=excluded.secret,nick=excluded.nick,score=excluded.score,
         dir=excluded.dir,verified=true,ts=now() where not s.verified or excluded.score>s.score;
   else
@@ -202,7 +202,7 @@ begin
         +(len-1)*0.35) >= 180 then return '{"err":"time"}'; end if;
     wk := to_char(now() at time zone 'Asia/Almaty','IYYY-"W"IW');
     insert into public.hack as h(id,secret,nick,score,week,verified)
-      values(p_id,p_secret,n,points,wk,true)
+      values(p_id,public.session_hash(p_secret),n,points,wk,true)
       on conflict(id) do update set secret=excluded.secret,nick=excluded.nick,score=excluded.score,
         week=excluded.week,verified=true,ts=now() where not h.verified or h.week<>wk or excluded.score>h.score;
   end if;

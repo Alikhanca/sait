@@ -17,7 +17,7 @@ returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
 declare t timestamptz:=clock_timestamp();
 begin
   if p_kind is null or p_kind not in ('demo','hack') or not exists (
-    select 1 from public.players where id=p_id and secret=p_secret and not banned
+    select 1 from public.players where id=p_id and secret = public.session_hash(p_secret) and not banned
   ) then return '{"err":"denied"}'; end if;
   insert into valley_private.quiz_quota as q values(p_id,t,1)
   on conflict(player) do update set

@@ -32,7 +32,7 @@ async function test() {
     await ctx.addInitScript(()=>localStorage.setItem('cv-mode','multi'));
     const p = await ctx.newPage();
     p.on('pageerror', e=>errors.push(e.message));
-    await p.goto(require('node:url').pathToFileURL(REPO+'/index.html').href);
+    await p.goto('http://localhost/index.html');
     const step = ms => p.evaluate(ms=>__step(ms),ms);
     await p.evaluate(()=>CV.saveReady);
     await step(1600);
@@ -49,8 +49,11 @@ async function test() {
     assert.equal(await ev(()=>CV.net.mode),'supa');
     const reg = await ev(()=>CV.net.register('Test123','sample-test-pass'));
     assert.ok(reg.ok, JSON.stringify([reg, errors]));
+    assert.equal(await ev(()=>localStorage.getItem('cv-acc')),null);
     await p.click('#btn-play');
     await step(2500);
+    assert.match(await p.locator('#h-quests').innerText(),/1\/2/);
+    assert.equal(await ev(()=>CV.state.measure),undefined);
     const checks = await ev(()=>{
       const {tasks,accepts} = CV.mini.sqlCheck;
       const expected = [[1,1,0,0],[2,2,0,0],[2,0,1,2],[4,4,0,0],[1,5,1,1],[3,3,0,0],[1,6,3,0]];

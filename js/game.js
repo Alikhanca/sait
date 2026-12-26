@@ -462,6 +462,7 @@
     fadeTo(() => {
       home = false;
       putAt(HOME_OUT());
+      CV.hud.update();
       CV.save();
     });
   }
@@ -759,8 +760,7 @@
     CV.hud.build();
     updateTouch();
     CV.save();
-    if (!state.talked.aidar) setTimeout(() => ui.toast(_t("Ты у себя дома. Выйди через дверь внизу и найди ментора Айдара у библиотеки с фиолетовой крышей"), P.purple), 600);
-    else {
+    if (state.talked.aidar) {
       setTimeout(() => ui.toast(_t("Ты дома. Выход — дверь внизу"), P.orange), 600);
       if (!(state.daily && state.daily.day === state.day && state.daily.done)) CV.daily.announce();
     }
@@ -1013,7 +1013,9 @@
     const b = $('#btn-account');
     b.hidden = net.mode !== 'supa';
     b.textContent = net.acc ? '👤 ' + net.acc.nick : _t("Войти");
-    $('#btn-continue').disabled = !CV.hasSave() && !(net.mode === 'supa' && net.acc);
+    const resume = $('#btn-continue');
+    resume.disabled = !CV.hasSave() && !(net.mode === 'supa' && net.acc);
+    resume.hidden = resume.disabled;
   }
   net.onChange(refreshMenu);
   // режим выбирается при первом запуске и меняется кнопкой «Режим»; смена перезагружает игру (сеть подключается при загрузке)
@@ -1042,6 +1044,7 @@
     if (net.acc) { b.disabled = true; await net.syncSave(); b.disabled = false; }
     const s = CV.load();
     if (!s) return refreshMenu();
+    if (net.mode === 'supa' && s.acc && !net.acc) return ui.account(afterAuth);
     if (net.acc && s.acc === net.uid) { s.name = net.acc.nick; return startGame(s); }
     if (net.mode === 'supa') {
       if (net.acc) return adopt(s); // сохранение без аккаунта на устройстве вошедшего игрока

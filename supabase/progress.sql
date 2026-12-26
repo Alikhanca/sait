@@ -27,7 +27,7 @@ begin
   ) then return false; end if;
   update public.players set save=p_save || jsonb_build_object('name',nick,
     'saved',floor(extract(epoch from clock_timestamp())*1000)::bigint),save_ts=now()
-    where id=p_id and secret=p_secret and not banned;
+    where id=p_id and secret = public.session_hash(p_secret) and not banned;
   return found;
 end
 $save$;

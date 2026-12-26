@@ -1,9 +1,18 @@
 -- CapEdu Valley: защита таблиц рекордов. После accounts, admin, verified и progress.
 -- Если повторно установлены старые функции, повторите verified, progress и limits в этом порядке.
 -- Активный клиент использует finish_quiz. Прямые отправки баллов остаются закрытыми.
-do $$ begin if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'players' and column_name = 'play_sec') then alter table public.players add column play_sec double precision not null default 0; update public.players set play_sec = greatest(0, least(36000, extract(epoch from now() - ts)::double precision, (save->>'playSec')::double precision)) where jsonb_typeof(save->'playSec') = 'number'; end if; end $$;
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'players' and column_name = 'play_sec') then
+    alter table public.players add column play_sec double precision not null default 0;
+    update public.players set play_sec = greatest(0, least(36000, extract(epoch from now() - ts)::double precision, (save->>'playSec')::double precision)) where jsonb_typeof(save->'playSec') = 'number';
+  end if;
+end $$;
 
-create or replace function public.score_cap(p_sec double precision) returns integer language sql immutable set search_path=pg_catalog as $$ select least(10000000, 5000 + floor(greatest(0, coalesce(p_sec, 0)) / 60 * 1000))::integer $$;
+create or replace function public.score_cap(p_sec double precision)
+returns integer language sql immutable set search_path=pg_catalog as $$
+  select least(10000000, 5000 + floor(greatest(0, coalesce(p_sec, 0)) / 60 * 1000))::integer
+$$;
 
 create or replace function public.week_ok(p_week text) returns boolean
 language sql stable set search_path=pg_catalog as $$

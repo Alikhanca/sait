@@ -135,7 +135,11 @@
       const cl = CV.course && CV.course.line(); // учебный курс CapEdu — главная строка
       $('#h-quests').innerHTML = `${((cl ? `<li class="course ${cl.done ? 'ok' : ''}" title="${_t("Учебный план")}">${icon('book', 'xs')}<span>${esc(cl.t)}</span></li>` : '') + (hl ? `<li class="daily">${esc(hl.t)}</li>` : '') + (dl ? `<li class="daily ${dl.done ? 'ok' : ''}">${esc(dl.t)}</li>` : '') + todo.slice(0, cl ? 1 : 2).map(x => `<li class="${x.lock ? 'lock' : ''} ${x.extra ? 'extra' : ''}"><i></i>${esc(x.t)}</li>`).join('')
         + (todo.length > (cl ? 1 : 2) ? `<li class="more">${_t("и ещё {0}…", todo.length - (cl ? 1 : 2))}</li>` : ''))}<li class="count">${_t("Выполнено: {0} из {1}", done, q.length)}</li>`;
-      const cli = $('#h-quests .course'); if (cli) cli.onclick = e => { e.stopPropagation(); CV.course.plan(); };
+      const guide = CV.learning.guide(s);
+      if (guide) {
+        $('#h-quests').innerHTML = '<li class="course"><span>' + esc(guide) + '</span></li>';
+      }
+      const cli = $('#h-quests .course'); if (cli) cli.onclick = e => { e.stopPropagation(); if (guide) ui.study(); else CV.course.plan(); };
       CV.course && CV.course.check();
       const hb = $('#hotbar');
       let html = '';

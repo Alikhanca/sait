@@ -35,13 +35,21 @@ function deterministic() {
 
 // браузер без сети: config.js с ключами подменяется пустым (игра работает офлайн), шрифты не грузятся
 async function browser(opts = {}) {
-  const b = await chromium.launch();
+  const b = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   const ctx = await b.newContext(Object.assign({ viewport: { width: 1152, height: 648 }, deviceScaleFactor: 1 }, opts.context));
-  await ctx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CV = window.CV || {};' }));
+
   await ctx.route(/^https?:/, r => r.abort());
+  // Chromium installations may disable file://. Serve only local fixtures, without a listener.
+  await ctx.route('http://localhost/**', r => {
+    const name = new URL(r.request().url()).pathname;
+    if (name === '/js/config.js') return r.fallback();
+    if (!/^\/(index\.html|version\.txt|(?:js|lang|css)\/[\w.-]+)$/.test(name)) return r.abort();
+    return r.fulfill({ path: path.join(opts.root || REPO, name) });
+  });
   if (opts.deterministic !== false) await ctx.addInitScript(deterministic);
   // CV_LANG=en|kk — прогнать тесты на другом языке (переживает localStorage.clear при старте)
   if (process.env.CV_LANG) await ctx.addInitScript(l => localStorage.setItem('capedu-valley-lang', l), process.env.CV_LANG);
+  await ctx.route('**/js/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CV = window.CV || {};' }));
   return { b, ctx };
 }
 
@@ -49,7 +57,7 @@ async function browser(opts = {}) {
 async function startGame(ctx, root, onError) {
   const p = await ctx.newPage();
   p.on('pageerror', e => onError(e.message));
-  const url = 'file://' + path.join(root, 'index.html');
+  const url = 'http://localhost/index.html';
   await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('cv-mode', 'multi'); }); await p.goto(url);
   // сохранение прошлой страницы может записаться уже после clear(): тогда «Играть» спросит «Новая игра?» вместо имени
   await p.evaluate(async () => { await CV.saveReady; await CV.clearSave(); });
